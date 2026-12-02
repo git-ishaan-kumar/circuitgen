@@ -115,6 +115,10 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "config"))
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    symbols_parser = subparsers.add_parser("symbols", help="List built-in symbols.")
+    symbols_parser.add_argument("--json", action="store_true", help="Print symbols as JSON.")
+    symbols_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     return parser
 
 
@@ -195,6 +199,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command in ("generate", "render", "validate"):
         return _run_direct(args, parser)
+
+    if args.command == "symbols":
+        from circuitgen import list_symbols
+        if getattr(args, "json", False):
+            sys.stdout.write(json.dumps(list_symbols(), indent=2) + "\n")
+        else:
+            for name in list_symbols():
+                sys.stdout.write(name + "\n")
+        return 0
 
     if args.command == "config":
         if args.show or not (sys.stdin.isatty() and sys.stdout.isatty()):
