@@ -94,6 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate_parser.add_argument("--provider", help="AI provider ID; required unless saved in Settings.")
     generate_parser.add_argument("--model", help="Exact model ID; required unless saved in Settings.")
     generate_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
+    generate_parser.add_argument("--color", default="#000000", help="Ink color, e.g. #000000 or #cc0000.")
     generate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     render_parser = subparsers.add_parser("render", help="Make a schematic from a JSON netlist.")
@@ -101,6 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     render_parser.add_argument("-o", "--output", help="Output file (default: circuit.<format> in this folder).")
     render_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
+    render_parser.add_argument("--color", default="#000000", help="Ink color, e.g. #000000 or #cc0000.")
     render_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
@@ -299,9 +301,11 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                                        clarify=config.essential_clarifications,
                                        timeout=config.request_timeout, on_model=actual_model.append)
             result = from_netlist(netlist, output=None, style=config.schematic_style(),
+                                  color=getattr(args, "color", "#000000"),
                                   output_format=destination.suffix[1:])
         else:
             result = from_netlist(data, output=None, style=config.schematic_style(),
+                                  color=getattr(args, "color", "#000000"),
                                   output_format=destination.suffix[1:])
         ok, message = FileIOService.save_output(result.encode(), destination, args.force)
         if not ok:
