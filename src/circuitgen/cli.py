@@ -107,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     validate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+    validate_parser.add_argument("--json", action="store_true", help="Print validation result as JSON.")
 
     config_parser = subparsers.add_parser("config", help="Open Settings or show saved preferences.")
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
@@ -269,7 +270,14 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 raise ValueError("Netlist JSON must be an object.")
             if args.command == "validate":
                 result = validate(data)
-                if result.valid:
+                if getattr(args, "json", False):
+                    payload = {"valid": result.valid, "errors": result.errors}
+                    if result.model is not None:
+                        payload["components"] = len(result.model.components)
+                        payload["nets"] = len(result.model.nets)
+                    sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+                    return 0 if result.valid else 1
+            if result.valid:
                     sys.stdout.write("Netlist structure is valid.\n")
                     report = result.electrical_report
                     if report and report.issues:
@@ -281,9 +289,9 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                         return 1 if report.errors else 0
                     sys.stdout.write("No electrical issues found by the available checks.\n")
                     return 0
-                for error in result.errors:
-                    sys.stderr.write(f"Error: {error}\n")
-                return 1
+            for error in result.errors:
+                sys.stderr.write(f"Error: {error}\n")
+            return 1
 
         config = ConfigService.load()
         destination = Path(args.output or f"circuit.{config.output_format}").expanduser().resolve()
