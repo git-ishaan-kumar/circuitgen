@@ -76,6 +76,8 @@ class FileIOService:
         Returns:
             (netlist_dict, error_message, (line, col) or None)
         """
+        if path is None:
+            return None, "Invalid file path: no path provided", None
         try:
             target = Path(path).expanduser().resolve()
         except Exception as exc:
