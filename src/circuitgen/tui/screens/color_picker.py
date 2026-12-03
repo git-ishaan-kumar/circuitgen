@@ -56,7 +56,9 @@ class ColorGrid(Static, can_focus=True):
         for row, colors in enumerate(PALETTE):
             for column, color in enumerate(colors):
                 selected = (column, row) == (self.column, self.row) and self.color == color
-                ink = "black" if int(color[3:5], 16) >= 128 else "white"
+                luminance = (0.299 * int(color[1:3], 16) + 0.587 * int(color[3:5], 16) +
+                             0.114 * int(color[5:7], 16))
+                ink = "black" if luminance >= 128 else "white"
                 text.append("\u00d7 " if selected else "  ", style=f"bold {ink} on {color}")
             if row < len(PALETTE) - 1:
                 text.append("\n")
