@@ -44,7 +44,7 @@ class NetlistCheck:
 def perform_validation(data: dict[str, Any]) -> NetlistCheck:
     try:
         model = validate_model(data)
-    except (CircuitError, ValueError, TypeError, KeyError) as exc:
+    except (CircuitError, ValueError, TypeError, KeyError, AttributeError) as exc:
         comps = len(data.get("components", [])) if isinstance(data.get("components"), list) else 0
         nets = len(data.get("nets", [])) if isinstance(data.get("nets"), list) else 0
         return NetlistCheck(comps, nets, [str(exc)], [], "Electrical checks were skipped.")
