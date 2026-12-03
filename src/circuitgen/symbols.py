@@ -148,7 +148,7 @@ def pin_positions(symbol: SymbolSpec, x: float = 0, y: float = 0,
                   rotation: int = 0, mirror: bool = False) -> dict[str, tuple[float, float]]:
     """Return exact grid-unit endpoint positions for the future wire router."""
     _check_orientation(rotation, mirror)
-    if not all(math.isfinite(v) for v in (x, y)):
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (x, y)):
         raise ValueError("Position must be finite")
     return {pin.name: tuple(a + b for a, b in zip((x, y),
             transform_point(pin.x, pin.y, rotation, mirror))) for pin in symbol.pins}
