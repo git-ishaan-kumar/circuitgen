@@ -107,7 +107,9 @@ class FileIOService:
     ) -> str:
         """Sanitize an output filename to be portable and safe against path traversal."""
         # Strip path separators to prevent directory traversal
-        base = Path(filename.strip()).name
+        if filename is None:
+            filename = ""
+        base = Path(str(filename).strip()).name
 
         # Remove illegal filename characters across Windows/POSIX: < > : " / \ | ? *
         cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", base).strip(". ")
