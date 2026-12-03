@@ -108,6 +108,13 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     validate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    erc_parser = subparsers.add_parser("erc", help="Run electrical rule checks on a JSON netlist.")
+    erc_parser.add_argument("input", nargs="?", help="JSON netlist file.")
+    erc_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
+    erc_parser.add_argument("--json", action="store_true", help="Print report as JSON.")
+    erc_parser.add_argument("--fail-on-warning", action="store_true", help="Exit non-zero on warnings.")
+    erc_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     config_parser = subparsers.add_parser("config", help="Open Settings or show saved preferences.")
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
     config_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
@@ -193,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
         return 0
 
-    if args.command in ("generate", "render", "validate"):
+    if args.command in ("generate", "render", "validate", "erc"):
         return _run_direct(args, parser)
 
     if args.command == "config":
@@ -284,6 +291,15 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 for error in result.errors:
                     sys.stderr.write(f"Error: {error}\n")
                 return 1
+
+        if args.command == "erc":
+            from circuitgen.erc import check_electrical_rules
+            report = check_electrical_rules(data)
+            if getattr(args, "json", False):
+                sys.stdout.write(json.dumps(report.as_dict(), indent=2) + "\n")
+            else:
+                sys.stdout.write(report.format_text() + "\n")
+            return 1 if report.errors or (getattr(args, "fail_on_warning", False) and report.warnings) else 0
 
         config = ConfigService.load()
         destination = Path(args.output or f"circuit.{config.output_format}").expanduser().resolve()
