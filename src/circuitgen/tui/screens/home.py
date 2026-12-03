@@ -33,7 +33,7 @@ def get_ai_status() -> tuple[str, str]:
     _, source = CredentialService.resolve_key(config.default_provider)
     if source == "none":
         return "AI: Not configured", ""
-    provider = PROVIDER_DISPLAY_NAMES[config.default_provider].replace("Google ", "")
+    provider = PROVIDER_DISPLAY_NAMES.get(config.default_provider, config.default_provider).replace("Google ", "")
     return f"Provider: {provider}", f"Model: {config.explicit_model or 'Not selected'}"
 
 
