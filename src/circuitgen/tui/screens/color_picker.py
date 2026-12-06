@@ -29,6 +29,13 @@ PALETTE = (
 SWATCH_WIDTH = 2
 
 
+def _swatch_ink(color: str) -> str:
+    """Choose readable black or white text using the swatch's luminance."""
+    red, green, blue = (int(color[index:index + 2], 16) for index in (1, 3, 5))
+    luminance = round(0.299 * red + 0.587 * green + 0.114 * blue)
+    return "black" if luminance >= 128 else "white"
+
+
 class ColorGrid(Static, can_focus=True):
     BINDINGS = [
         Binding("left", "move(-1, 0)", show=False),
@@ -56,7 +63,7 @@ class ColorGrid(Static, can_focus=True):
         for row, colors in enumerate(PALETTE):
             for column, color in enumerate(colors):
                 selected = (column, row) == (self.column, self.row) and self.color == color
-                ink = "black" if int(color[3:5], 16) >= 128 else "white"
+                ink = _swatch_ink(color)
                 text.append("\u00d7 " if selected else "  ", style=f"bold {ink} on {color}")
             if row < len(PALETTE) - 1:
                 text.append("\n")

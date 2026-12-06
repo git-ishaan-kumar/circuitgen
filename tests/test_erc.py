@@ -181,6 +181,34 @@ class TestElectricalRules(unittest.TestCase):
                               cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    def test_module_cli_requires_a_file_or_explicit_stdin_marker(self):
+        proc = subprocess.run([sys.executable, "-m", "circuitgen.erc"],
+                              cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("usage:", proc.stderr.lower())
+        self.assertEqual("", proc.stdout)
+
+    def test_module_cli_reads_explicit_stdin_marker(self):
+        raw = example("wheatstone.json")
+        proc = subprocess.run([sys.executable, "-m", "circuitgen.erc", "-", "--json"],
+                              cwd=ROOT, input=json.dumps(raw), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(json.loads(proc.stdout)["ok"])
+
+    def test_module_cli_invalid_stdin_is_json_and_uses_input_error_code(self):
+        proc = subprocess.run([sys.executable, "-m", "circuitgen.erc", "-", "--json"],
+                              cwd=ROOT, input="{", capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        report = json.loads(proc.stdout)
+        self.assertFalse(report["ok"])
+        self.assertIn("validation_error", report)
+
+    def test_module_cli_invalid_file_is_json_and_uses_input_error_code(self):
+        proc = subprocess.run([sys.executable, "-m", "circuitgen.erc", "missing-erc-input.json", "--json"],
+                              cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertFalse(json.loads(proc.stdout)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

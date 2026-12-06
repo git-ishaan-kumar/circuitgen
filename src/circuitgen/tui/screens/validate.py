@@ -41,12 +41,17 @@ class NetlistCheck:
         return not self.errors and not self.incomplete
 
 
-def perform_validation(data: dict[str, Any]) -> NetlistCheck:
+def perform_validation(data: Any) -> NetlistCheck:
     try:
         model = validate_model(data)
     except (CircuitError, ValueError, TypeError, KeyError) as exc:
-        comps = len(data.get("components", [])) if isinstance(data.get("components"), list) else 0
-        nets = len(data.get("nets", [])) if isinstance(data.get("nets"), list) else 0
+        if isinstance(data, dict):
+            components = data.get("components")
+            net_rows = data.get("nets")
+            comps = len(components) if isinstance(components, list) else 0
+            nets = len(net_rows) if isinstance(net_rows, list) else 0
+        else:
+            comps = nets = 0
         return NetlistCheck(comps, nets, [str(exc)], [], "Electrical checks were skipped.")
 
     counts = len(model.components), len(model.nets)
