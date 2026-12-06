@@ -41,6 +41,63 @@ class TestDirectCommands(unittest.TestCase):
             ],
         }
 
+    def test_validate_json_reports_structure_and_electrical_results(self):
+        code, output, error = self.run_cli(["validate", "examples/wheatstone.json", "--json"])
+        payload = json.loads(output)
+        self.assertEqual(0, code)
+        self.assertTrue(payload["valid"])
+        self.assertTrue(payload["structural"]["valid"])
+        self.assertEqual(6, payload["structural"]["components"])
+        self.assertEqual(4, payload["structural"]["nets"])
+        self.assertEqual(0, payload["electrical"]["summary"]["errors"])
+        self.assertEqual("", error)
+
+    def test_validate_json_returns_failure_for_electrical_errors(self):
+        bad_short = {
+            "components": [{"id": "V1", "type": "battery", "value": "9 V"}],
+            "nets": [{"name": "SHORT", "pins": ["V1.p", "V1.n"]}],
+        }
+        code, output, error = self.run_cli(
+            ["validate", "--stdin", "--json"], json.dumps(bad_short)
+        )
+        payload = json.loads(output)
+        self.assertEqual(1, code)
+        self.assertTrue(payload["structural"]["valid"])
+        self.assertFalse(payload["valid"])
+        self.assertGreater(payload["electrical"]["summary"]["errors"], 0)
+        self.assertEqual("", error)
+
+    def test_validate_json_warning_only_netlist_is_valid(self):
+        code, output, error = self.run_cli(
+            ["validate", "--stdin", "--json"], json.dumps(self.warning_only_netlist())
+        )
+        payload = json.loads(output)
+        self.assertEqual(0, code)
+        self.assertTrue(payload["valid"])
+        self.assertEqual(0, payload["electrical"]["summary"]["errors"])
+        self.assertGreater(payload["electrical"]["summary"]["warnings"], 0)
+        self.assertEqual("", error)
+
+    def test_validate_json_structural_and_parse_errors_stay_json_only(self):
+        for source in ('{"components": [], "nets": []}', "{"):
+            with self.subTest(source=source):
+                code, output, error = self.run_cli(
+                    ["validate", "--stdin", "--json"], source
+                )
+                payload = json.loads(output)
+                self.assertEqual(1, code)
+                self.assertFalse(payload["valid"])
+                self.assertFalse(payload["structural"]["valid"])
+                self.assertIsNone(payload["electrical"])
+                self.assertEqual("", error)
+
+    def test_validate_human_output_is_unchanged_without_json_flag(self):
+        code, output, error = self.run_cli(["validate", "examples/wheatstone.json"])
+        self.assertEqual(0, code)
+        self.assertIn("Netlist structure is valid.", output)
+        self.assertNotIn('"structural"', output)
+        self.assertEqual("", error)
+
     def test_erc_command_reports_errors_and_warning_policy(self):
         bad_short = {
             "components": [{"id": "V1", "type": "battery", "value": "9 V"}],
@@ -74,12 +131,6 @@ class TestDirectCommands(unittest.TestCase):
         self.assertIn("validation_error", payload)
         self.assertEqual("", error)
 
-    def test_erc_is_available_in_command_help(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            self.assertEqual(0, main(["help", "erc"]))
-        self.assertIn("--fail-on-warning", output.getvalue())
-
     def test_example_topologies_render(self):
         components = [
             {"id": "B1", "type": "battery", "value": "9V"},
@@ -111,6 +162,12 @@ class TestDirectCommands(unittest.TestCase):
                 main(["--version"])
         self.assertEqual(caught.exception.code, 0)
         self.assertEqual(f"CircuitGen {__version__}\n", output.getvalue())
+
+    def test_erc_is_available_in_command_help(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(0, main(["help", "erc"]))
+        self.assertIn("--fail-on-warning", output.getvalue())
 
     def test_validate_stdin_exit_codes(self):
         output = io.StringIO()

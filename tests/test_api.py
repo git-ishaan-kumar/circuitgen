@@ -61,6 +61,7 @@ class TestPublicAPI(unittest.TestCase):
     def test_list_providers(self):
         providers = list_providers()
         self.assertIsInstance(providers, list)
+        self.assertEqual(providers, sorted(providers))
         self.assertIn("gemini", providers)
         self.assertIn("openai", providers)
         self.assertIn("anthropic", providers)

@@ -42,12 +42,21 @@ class SetupProviderScreen(Screen[None]):
         # Build menu items from actual provider registry
         registered_providers = list_providers()
         menu_items: list[MenuItem] = []
+        # The provider registry is alphabetically ordered for stable output.
+        # Keep Gemini as the first-run choice when no provider is configured,
+        # matching the previous setup behavior without changing that ordering.
+        initial_provider = current_provider
+        if not initial_provider:
+            if "gemini" in registered_providers:
+                initial_provider = "gemini"
+            elif registered_providers:
+                initial_provider = registered_providers[0]
         initial_index = 0
 
         for idx, pid in enumerate(registered_providers):
             display_name = PROVIDER_DISPLAY_NAMES.get(pid, pid.title())
             menu_items.append(MenuItem(pid, display_name, f"Use {display_name} for AI generation"))
-            if pid == current_provider:
+            if pid == initial_provider:
                 initial_index = idx
 
         yield Header(show_clock=False)
