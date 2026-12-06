@@ -7,7 +7,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 
 def get_version() -> str:
@@ -107,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     validate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+    validate_parser.add_argument("--json", action="store_true", help="Print validation result as JSON.")
 
     config_parser = subparsers.add_parser("config", help="Open Settings or show saved preferences.")
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
@@ -231,6 +232,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     return launch_tui(debug_mode=debug_mode, no_color=args.no_color)
 
 
+def _validation_json_payload(result: Any) -> dict[str, Any]:
+    """Serialize structural and electrical validation without conflating them."""
+    report = result.electrical_report
+    model = result.model
+    structural_valid = result.valid
+    structural = {
+        "valid": structural_valid,
+        "errors": list(result.errors),
+        "components": len(model.components) if model is not None else None,
+        "nets": len(model.nets) if model is not None else None,
+    }
+    electrical = report.as_dict() if report is not None else None
+    return {
+        "valid": structural_valid and (report is None or report.ok),
+        "structural": structural,
+        "electrical": electrical,
+    }
+
+
 def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from circuitgen import CircuitError, from_netlist, validate
     from circuitgen.ai import generate_netlist
@@ -269,6 +289,10 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 raise ValueError("Netlist JSON must be an object.")
             if args.command == "validate":
                 result = validate(data)
+                if getattr(args, "json", False):
+                    payload = _validation_json_payload(result)
+                    sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+                    return 0 if payload["valid"] else 1
                 if result.valid:
                     sys.stdout.write("Netlist structure is valid.\n")
                     report = result.electrical_report
@@ -318,6 +342,19 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 sys.stdout.write(f"{issue.severity.title()}: {issue.message}\n")
         return 0
     except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        if args.command == "validate" and getattr(args, "json", False):
+            payload = {
+                "valid": False,
+                "structural": {
+                    "valid": False,
+                    "errors": [str(exc)],
+                    "components": None,
+                    "nets": None,
+                },
+                "electrical": None,
+            }
+            sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+            return 1
         sys.stderr.write(f"Error: {exc}\n")
         return 1
 
