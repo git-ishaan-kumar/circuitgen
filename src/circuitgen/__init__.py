@@ -16,7 +16,7 @@ from .api import (
     render,
     validate,
 )
-from .engine import CircuitError, CircuitModel, LayoutUnavailable
+from .engine import CircuitError, CircuitModel
 from .ai import (ClarificationRequired, NetlistGenerationError,
                  RequestDecision, RequestDecisionError, decide_request)
 from .export import SchematicStyle
@@ -33,7 +33,6 @@ __all__ = [
     "validate",
     "CircuitError",
     "CircuitModel",
-    "LayoutUnavailable",
     "SchematicStyle",
     "ClarificationRequired",
     "RequestDecision",

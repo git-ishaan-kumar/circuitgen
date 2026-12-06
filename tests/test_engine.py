@@ -1,5 +1,6 @@
 import copy
 import unittest
+from unittest.mock import patch
 
 from circuitgen.engine import CircuitError, layout, make_svg_from_netlist, segment_cells, validate
 
@@ -181,6 +182,77 @@ class TestEngine(unittest.TestCase):
             [["V1.p", "R1.a"], ["V1.n"]],
         )
         self.assertIn('CircuitGen routed schematic', make_svg_from_netlist(raw))
+
+
+class TestCompactLayoutFallback(unittest.TestCase):
+    def simple_circuit(self):
+        return netlist(
+            [("V1", "battery", "9V"), ("R1", "resistor", "330R")],
+            [["V1.p", "R1.a"], ["R1.b", "V1.n"]],
+        )
+
+    def test_supported_series_circuit_keeps_compact_layout(self):
+        from circuitgen.engine import make_routed_svg_from_netlist
+
+        with patch("circuitgen.engine.make_routed_svg_from_netlist",
+                   wraps=make_routed_svg_from_netlist) as routed:
+            artwork = make_svg_from_netlist(self.simple_circuit())
+        self.assertNotIn("CircuitGen routed schematic", artwork)
+        routed.assert_not_called()
+
+    def test_valid_bridge_uses_general_router(self):
+        from circuitgen.engine import make_routed_svg_from_netlist
+
+        raw = netlist(
+            [("V1", "battery", "9V"), ("R1", "resistor", "1k"),
+             ("R2", "resistor", "2k"), ("R3", "resistor", "3k"),
+             ("R4", "resistor", "4k"), ("R5", "resistor", "5k")],
+            [["V1.p", "R1.a", "R3.a"], ["R1.b", "R2.a", "R5.a"],
+             ["R3.b", "R4.a", "R5.b"], ["R2.b", "R4.b", "V1.n"]],
+        )
+        with patch("circuitgen.engine.make_routed_svg_from_netlist",
+                   wraps=make_routed_svg_from_netlist) as routed:
+            artwork = make_svg_from_netlist(raw)
+        self.assertIn("CircuitGen routed schematic", artwork)
+        routed.assert_called_once()
+
+    def invalid_compact_candidates(self):
+        dangling = netlist(
+            [("V1", "battery", "9V"), ("R1", "resistor", "1k"),
+             ("R2", "resistor", "2k")],
+            [["V1.p", "R1.a"], ["R1.b", "V1.n"], ["R2.a"], ["R2.b"]],
+        )
+        bypassed = netlist(
+            [("V1", "battery", "9V"), ("R1", "resistor", "1k"),
+             ("R2", "resistor", "2k")],
+            [["V1.p", "R1.a", "R1.b"], ["V1.n", "R2.a", "R2.b"]],
+        )
+        disconnected = netlist(
+            [("V1", "battery", "9V"), ("R1", "resistor", "1k"),
+             ("R2", "resistor", "2k"), ("R3", "resistor", "3k")],
+            [["V1.p", "R1.a"], ["R1.b", "V1.n"],
+             ["R2.a", "R3.a"], ["R2.b", "R3.b"]],
+        )
+        return (
+            ("dangling", dangling, "is dangling"),
+            ("bypassed", bypassed, "shorted/bypassed"),
+            ("disconnected", disconnected, "disconnected subcircuit"),
+        )
+
+    def test_invalid_compact_circuits_raise_without_general_fallback(self):
+        for name, raw, message in self.invalid_compact_candidates():
+            with self.subTest(case=name), \
+                    patch("circuitgen.engine.make_routed_svg_from_netlist") as routed, \
+                    self.assertRaisesRegex(CircuitError, message):
+                make_svg_from_netlist(raw)
+            routed.assert_not_called()
+
+    def test_unexpected_compact_layout_exception_does_not_fall_back(self):
+        with patch("circuitgen.engine.layout", side_effect=RuntimeError("layout defect")), \
+                patch("circuitgen.engine.make_routed_svg_from_netlist") as routed, \
+                self.assertRaisesRegex(RuntimeError, "layout defect"):
+            make_svg_from_netlist(self.simple_circuit())
+        routed.assert_not_called()
 
 
 if __name__ == "__main__":

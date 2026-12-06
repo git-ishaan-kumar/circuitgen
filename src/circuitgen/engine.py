@@ -137,7 +137,7 @@ class CircuitError(Exception):
     """Reject invalid/unrenderable circuits rather than inventing connections."""
 
 
-class LayoutUnavailable(CircuitError):
+class _LayoutUnavailable(CircuitError):
     """The legible two-terminal layout cannot draw this netlist, but the general router may."""
 
 
@@ -215,9 +215,9 @@ def validate(raw: dict[str, Any]) -> Circuit:
     if not isinstance(rows, list) or not isinstance(net_rows, list):
         raise CircuitError("components and nets must both be arrays")
     if not 2 <= len(rows) <= MAX_COMPONENTS:
-        raise LayoutUnavailable(f"Expected 2–{MAX_COMPONENTS} supported components")
+        raise CircuitError(f"Expected 2–{MAX_COMPONENTS} supported components")
     if not 2 <= len(net_rows) <= MAX_NETS:
-        raise LayoutUnavailable(f"Expected 2–{MAX_NETS} electrical nets")
+        raise CircuitError(f"Expected 2–{MAX_NETS} electrical nets")
 
     definitions: dict[str, tuple[str, str]] = {}
     for row in rows:
@@ -231,12 +231,12 @@ def validate(raw: dict[str, Any]) -> Circuit:
         if not isinstance(kind, str) or kind not in VALID_TYPES:
             raise CircuitError(f"Unsupported component type {kind!r} ({cid})")
         if not isinstance(value, str) or len(value) > 28 or any(ord(c) < 32 for c in value):
-            raise LayoutUnavailable(f"Invalid/overlong value for {cid}")
+            raise CircuitError(f"Invalid/overlong value for {cid}")
         definitions[cid] = (kind, value)
 
     sources = [cid for cid, (kind, _) in definitions.items() if kind in SOURCE_TYPES]
     if len(sources) != 1:
-        raise LayoutUnavailable("This version requires exactly ONE battery/DC voltage source")
+        raise CircuitError("This version requires exactly ONE battery/DC voltage source")
 
     nets: dict[str, tuple[str, ...]] = {}
     pin_to_net: dict[str, str] = {}
@@ -249,7 +249,7 @@ def validate(raw: dict[str, Any]) -> Circuit:
         if name in nets:
             raise CircuitError(f"Duplicate net: {name}")
         if not isinstance(pins, list) or len(pins) < 2:
-            raise LayoutUnavailable(f"Net {name} is dangling (fewer than 2 pins)")
+            raise CircuitError(f"Net {name} is dangling (fewer than 2 pins)")
         if any(not isinstance(pin, str) for pin in pins):
             raise CircuitError(f"Net {name} contains a non-string terminal reference")
         if len(pins) != len(set(pins)):
@@ -277,7 +277,7 @@ def validate(raw: dict[str, Any]) -> Circuit:
                 raise CircuitError(f"Disconnected terminal: {cid}.{terminal}")
         p = {t: pin_to_net[f"{cid}.{t}"] for t in names}
         if p[names[0]] == p[names[1]]:
-            raise LayoutUnavailable(f"{cid} has both pins on the same net (shorted/bypassed)")
+            raise CircuitError(f"{cid} has both pins on the same net (shorted/bypassed)")
         components[cid] = Component(cid, kind, value, p)
 
     adj: dict[str, set[str]] = {name: set() for name in nets}
@@ -294,7 +294,7 @@ def validate(raw: dict[str, Any]) -> Circuit:
                 stack.append(nxt)
                 visited.add(nxt)
     if len(visited) != len(adj):
-        raise LayoutUnavailable("Circuit contains an electrically disconnected subcircuit")
+        raise CircuitError("Circuit contains an electrically disconnected subcircuit")
     return Circuit(components, nets, sources[0])
 
 
@@ -378,7 +378,7 @@ def expression(circuit: Circuit) -> Network:
             break
 
     if len(edges) != 1 or {edges[0].u, edges[0].v} != {positive, negative}:
-        raise LayoutUnavailable(
+        raise _LayoutUnavailable(
             "Unsupported topology: this draft can draw series/parallel "
             "two-terminal networks, but not bridge or arbitrary feedback circuits"
         )
@@ -719,7 +719,7 @@ def make_svg_from_netlist(raw: dict[str, Any], *, optimize: bool = False, color:
             circuit = validate(raw)
             ink = layout(circuit)
             return apply_ink_color(svg(circuit, ink), color)
-        except LayoutUnavailable:
+        except _LayoutUnavailable:
             pass
     return make_routed_svg_from_netlist(raw, optimize=optimize, color=color)
 
