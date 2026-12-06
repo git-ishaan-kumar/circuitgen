@@ -269,7 +269,7 @@ PROVIDER_DISPLAY_NAMES: dict[str, str] = {
 
 def list_providers() -> list[str]:
     """Return supported provider identifiers."""
-    return list(PROVIDERS)
+    return sorted(PROVIDERS)
 
 
 class ClarificationRequired(CircuitError):

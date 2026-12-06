@@ -37,6 +37,8 @@ class PathPickerModal(ModalScreen[Path | None]):
                 self.current_path = p.parent.resolve()
             elif p.is_dir():
                 self.current_path = p.resolve()
+            elif mode == "file" and p.parent.is_dir():
+                self.current_path = p.parent.resolve()
             else:
                 self.current_path = Path.cwd().resolve()
         else:
