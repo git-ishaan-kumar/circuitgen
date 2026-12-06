@@ -19,6 +19,7 @@ from circuitgen.tui.screens.validate import (
     ValidateModeScreen,
     ValidatePasteScreen,
     ValidateResultScreen,
+    perform_validation,
 )
 from circuitgen.tui.services.config import AppConfig, ConfigService
 from circuitgen.tui.widgets.enhanced_input import EnhancedInput
@@ -49,6 +50,16 @@ SAMPLE_ELECTRICAL_SHORT = """{
     {"name": "SHORT", "pins": ["B1.p", "B1.n"]}
   ]
 }"""
+
+
+@pytest.mark.parametrize("data", [None, [], "not a netlist", 7])
+def test_perform_validation_reports_non_object_roots_without_crashing(data):
+    result = perform_validation(data)
+
+    assert result.components_count == 0
+    assert result.nets_count == 0
+    assert result.errors == ["Netlist must contain exactly components and nets"]
+    assert result.checks_note == "Electrical checks were skipped."
 
 
 @pytest.fixture(autouse=True)
