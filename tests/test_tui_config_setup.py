@@ -240,17 +240,17 @@ class TestFirstRunSetupScreens:
                 all_provider_keys = [item.key for item in menu.items]
                 # Must match registered providers from circuitgen.ai
                 assert all_provider_keys == list_providers()
-                assert menu.cursor_index == 0  # Gemini is default
+                assert menu.items[menu.cursor_index].key == "gemini"
 
-                # Navigate down to OpenAI (index 1)
-                await pilot.press("down")
-                assert menu.cursor_index == 1
-                assert menu.items[1].key == "openai"
+                # Navigate to providers by key; registry order is stable but
+                # the initial selection is independent of alphabetical order.
+                for _ in range((all_provider_keys.index("openai") - menu.cursor_index) % len(all_provider_keys)):
+                    await pilot.press("down")
+                assert menu.items[menu.cursor_index].key == "openai"
 
-                # Navigate down to Anthropic (index 2)
-                await pilot.press("down")
-                assert menu.cursor_index == 2
-                assert menu.items[2].key == "anthropic"
+                for _ in range((all_provider_keys.index("anthropic") - menu.cursor_index) % len(all_provider_keys)):
+                    await pilot.press("down")
+                assert menu.items[menu.cursor_index].key == "anthropic"
 
                 # Press Esc to go back to S0 (Welcome)
                 await pilot.press("escape")
@@ -273,10 +273,12 @@ class TestFirstRunSetupScreens:
                 await pilot.pause()
 
                 assert isinstance(app.screen, SetupProviderScreen)
-                # Select Anthropic
-                await pilot.press("down")
-                await pilot.press("down")
                 menu = app.screen.query_one(SelectableMenu)
+                assert menu.items[menu.cursor_index].key == "gemini"
+                # Select Anthropic
+                provider_keys = [item.key for item in menu.items]
+                for _ in range((provider_keys.index("anthropic") - menu.cursor_index) % len(provider_keys)):
+                    await pilot.press("down")
                 assert menu.items[menu.cursor_index].key == "anthropic"
 
                 # Press Enter to choose Anthropic
