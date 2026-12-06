@@ -119,7 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
     config_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
     help_parser = subparsers.add_parser("help", help="Show command help.")
-    help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "config"))
+    help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "erc", "config"))
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     return parser
@@ -334,8 +334,11 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 sys.stdout.write(f"{issue.severity.title()}: {issue.message}\n")
         return 0
     except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        if args.command == "erc" and getattr(args, "json", False):
+            sys.stdout.write(json.dumps({"ok": False, "validation_error": str(exc)}, indent=2) + "\n")
+            return 2
         sys.stderr.write(f"Error: {exc}\n")
-        return 1
+        return 2 if args.command == "erc" else 1
 
 
 if __name__ == "__main__":

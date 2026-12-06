@@ -19,6 +19,67 @@ from circuitgen.tui.widgets import JsonEditor, SelectableMenu
 
 
 class TestDirectCommands(unittest.TestCase):
+    @staticmethod
+    def run_cli(args, input_text=""):
+        output = io.StringIO()
+        error = io.StringIO()
+        with (patch("sys.stdin", io.StringIO(input_text)),
+              redirect_stdout(output), redirect_stderr(error)):
+            code = main(args)
+        return code, output.getvalue(), error.getvalue()
+
+    @staticmethod
+    def warning_only_netlist():
+        return {
+            "components": [
+                {"id": "V1", "type": "battery", "value": "9 V"},
+                {"id": "V2", "type": "battery", "value": "9 V"},
+            ],
+            "nets": [
+                {"name": "POS", "pins": ["V1.p", "V2.p"]},
+                {"name": "RETURN", "pins": ["V1.n", "V2.n"]},
+            ],
+        }
+
+    def test_erc_command_reports_errors_and_warning_policy(self):
+        bad_short = {
+            "components": [{"id": "V1", "type": "battery", "value": "9 V"}],
+            "nets": [{"name": "SHORT", "pins": ["V1.p", "V1.n"]}],
+        }
+        code, output, error = self.run_cli(
+            ["erc", "--stdin", "--json"], json.dumps(bad_short)
+        )
+        self.assertEqual(1, code)
+        self.assertGreater(json.loads(output)["summary"]["errors"], 0)
+        self.assertEqual("", error)
+
+        warning = json.dumps(self.warning_only_netlist())
+        code, output, error = self.run_cli(["erc", "--stdin", "--json"], warning)
+        self.assertEqual(0, code)
+        self.assertGreater(json.loads(output)["summary"]["warnings"], 0)
+        self.assertEqual("", error)
+
+        code, output, error = self.run_cli(
+            ["erc", "--stdin", "--json", "--fail-on-warning"], warning
+        )
+        self.assertEqual(1, code)
+        self.assertGreater(json.loads(output)["summary"]["warnings"], 0)
+        self.assertEqual("", error)
+
+    def test_erc_command_invalid_input_is_json_and_input_error_exit_code(self):
+        code, output, error = self.run_cli(["erc", "--stdin", "--json"], "{")
+        payload = json.loads(output)
+        self.assertEqual(2, code)
+        self.assertFalse(payload["ok"])
+        self.assertIn("validation_error", payload)
+        self.assertEqual("", error)
+
+    def test_erc_is_available_in_command_help(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(0, main(["help", "erc"]))
+        self.assertIn("--fail-on-warning", output.getvalue())
+
     def test_example_topologies_render(self):
         components = [
             {"id": "B1", "type": "battery", "value": "9V"},
