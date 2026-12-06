@@ -7,7 +7,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 
 def get_version() -> str:
@@ -94,6 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
     generate_parser.add_argument("--provider", help="AI provider ID; required unless saved in Settings.")
     generate_parser.add_argument("--model", help="Exact model ID; required unless saved in Settings.")
     generate_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
+    generate_parser.add_argument("--color", default="#000000", help="Six-digit hexadecimal ink color, e.g. #CC0000.")
+
+    generate_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success information.")
     generate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     render_parser = subparsers.add_parser("render", help="Make a schematic from a JSON netlist.")
@@ -101,19 +104,29 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     render_parser.add_argument("-o", "--output", help="Output file (default: circuit.<format> in this folder).")
     render_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
-    render_parser.add_argument("--optimize", action="store_true", help="Try verified compact placements.")
+    render_parser.add_argument("--color", default="#000000", help="Six-digit hexadecimal ink color, e.g. #3366AA.")
+    render_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success information.")
+    render_parser.add_argument("--optimize", action="store_true", help="Try verified compact placements; may take longer.")
     render_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     validate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+    validate_parser.add_argument("--json", action="store_true", help="Print validation result as JSON.")
+
+    erc_parser = subparsers.add_parser("erc", help="Run electrical rule checks on a JSON netlist.")
+    erc_parser.add_argument("input", nargs="?", help="JSON netlist file.")
+    erc_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
+    erc_parser.add_argument("--json", action="store_true", help="Print report as JSON.")
+    erc_parser.add_argument("--fail-on-warning", action="store_true", help="Exit non-zero on warnings.")
+    erc_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     config_parser = subparsers.add_parser("config", help="Open Settings or show saved preferences.")
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
     config_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
     help_parser = subparsers.add_parser("help", help="Show command help.")
-    help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "config"))
+    help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "erc", "config"))
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     return parser
@@ -194,7 +207,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
         return 0
 
-    if args.command in ("generate", "render", "validate"):
+    if args.command in ("generate", "render", "validate", "erc"):
         return _run_direct(args, parser)
 
     if args.command == "config":
@@ -232,6 +245,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     return launch_tui(debug_mode=debug_mode, no_color=args.no_color)
 
 
+def _validation_json_payload(result: Any) -> dict[str, Any]:
+    """Serialize structural and electrical validation without conflating them."""
+    report = result.electrical_report
+    model = result.model
+    structural_valid = result.valid
+    structural = {
+        "valid": structural_valid,
+        "errors": list(result.errors),
+        "components": len(model.components) if model is not None else None,
+        "nets": len(model.nets) if model is not None else None,
+    }
+    electrical = report.as_dict() if report is not None else None
+    return {
+        "valid": structural_valid and (report is None or report.ok),
+        "structural": structural,
+        "electrical": electrical,
+    }
+
+
 def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from circuitgen import CircuitError, from_netlist, validate
     from circuitgen.ai import generate_netlist
@@ -245,6 +277,11 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     elif bool(args.input) == bool(args.stdin):
         parser.error(f"{args.command} needs a JSON file or --stdin")
     try:
+        ink_color = None
+        if args.command in ("generate", "render"):
+            from circuitgen.colors import normalize_color
+
+            ink_color = normalize_color(args.color)
         if args.command == "generate":
             description = sys.stdin.read() if args.stdin else args.description
             if not description.strip():
@@ -270,6 +307,10 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 raise ValueError("Netlist JSON must be an object.")
             if args.command == "validate":
                 result = validate(data)
+                if getattr(args, "json", False):
+                    payload = _validation_json_payload(result)
+                    sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+                    return 0 if payload["valid"] else 1
                 if result.valid:
                     sys.stdout.write("Netlist structure is valid.\n")
                     report = result.electrical_report
@@ -286,6 +327,15 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                     sys.stderr.write(f"Error: {error}\n")
                 return 1
 
+        if args.command == "erc":
+            from circuitgen.erc import check_electrical_rules
+            report = check_electrical_rules(data)
+            if getattr(args, "json", False):
+                sys.stdout.write(json.dumps(report.as_dict(), indent=2) + "\n")
+            else:
+                sys.stdout.write(report.format_text() + "\n")
+            return 1 if report.errors or (getattr(args, "fail_on_warning", False) and report.warnings) else 0
+
         config = ConfigService.load()
         destination = Path(args.output or f"circuit.{config.output_format}").expanduser().resolve()
         if destination.exists() and not args.force:
@@ -300,29 +350,55 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                                        clarify=config.essential_clarifications,
                                        timeout=config.request_timeout, on_model=actual_model.append)
             result = from_netlist(netlist, output=None, style=config.schematic_style(),
-                                  optimize=getattr(args, "optimize", False),
+                                  color=ink_color,
                                   output_format=destination.suffix[1:])
         else:
             result = from_netlist(data, output=None, style=config.schematic_style(),
+                                  color=ink_color,
                                   optimize=getattr(args, "optimize", False),
                                   output_format=destination.suffix[1:])
         ok, message = FileIOService.save_output(result.encode(), destination, args.force)
         if not ok:
             raise OSError(message)
-        sys.stdout.write(f"Saved {destination}\n")
-        if args.command == "generate" and actual_model:
+        if not getattr(args, "quiet", False):
+            sys.stdout.write(f"Saved {destination}\n")
+        if args.command == "generate" and actual_model and not getattr(args, "quiet", False):
             sys.stdout.write(f"Model: {actual_model[0]}\n")
         report = result.electrical_report
         if report and report.issues:
-            sys.stdout.write(f"Electrical checks: {len(report.errors)} error(s), "
-                             f"{len(report.warnings)} warning(s), "
-                             f"{len(report.infos)} note(s).\n")
-            for issue in (*report.errors, *report.warnings, *report.infos):
+            issues = (*report.errors, *report.warnings, *report.infos)
+            if getattr(args, "quiet", False):
+                issues = (*report.errors, *report.warnings)
+                if not issues:
+                    return 0
+                sys.stdout.write(f"Electrical checks: {len(report.errors)} error(s), "
+                                 f"{len(report.warnings)} warning(s).\n")
+            else:
+                sys.stdout.write(f"Electrical checks: {len(report.errors)} error(s), "
+                                 f"{len(report.warnings)} warning(s), "
+                                 f"{len(report.infos)} note(s).\n")
+            for issue in issues:
                 sys.stdout.write(f"{issue.severity.title()}: {issue.message}\n")
         return 0
     except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        if args.command == "validate" and getattr(args, "json", False):
+            payload = {
+                "valid": False,
+                "structural": {
+                    "valid": False,
+                    "errors": [str(exc)],
+                    "components": None,
+                    "nets": None,
+                },
+                "electrical": None,
+            }
+            sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+            return 1
+        if args.command == "erc" and getattr(args, "json", False):
+            sys.stdout.write(json.dumps({"ok": False, "validation_error": str(exc)}, indent=2) + "\n")
+            return 2
         sys.stderr.write(f"Error: {exc}\n")
-        return 1
+        return 2 if args.command == "erc" else 1
 
 
 if __name__ == "__main__":

@@ -101,11 +101,16 @@ class FileIOService:
     @classmethod
     def sanitize_filename(
         cls,
-        filename: str,
+        filename: str | None,
         default_stem: str = "circuit",
         default_suffix: str = ".svg",
     ) -> str:
-        """Sanitize an output filename to be portable and safe against path traversal."""
+        """Sanitize a string filename, using defaults for ``None`` or blank input."""
+        if filename is None:
+            filename = ""
+        elif not isinstance(filename, str):
+            raise TypeError("filename must be a string or None")
+
         # Strip path separators to prevent directory traversal
         base = Path(filename.strip()).name
 

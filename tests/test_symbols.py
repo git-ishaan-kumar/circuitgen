@@ -1,4 +1,5 @@
 import copy
+from fractions import Fraction
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -17,6 +18,21 @@ class TestSymbolLibrary(unittest.TestCase):
         spec = get_symbol("resistor")
         self.assertEqual(pin_positions(spec), {"a": (-2, 0), "b": (2, 0)})
         self.assertEqual(pin_positions(spec, x=5, y=7), {"a": (3, 7), "b": (7, 7)})
+
+    def test_pin_positions_accepts_supported_real_coordinate_types(self):
+        spec = get_symbol("resistor")
+        self.assertEqual(pin_positions(spec, x=3, y=Fraction(1, 2)),
+                         {"a": (1, 0.5), "b": (5, 0.5)})
+
+    def test_pin_positions_rejects_invalid_coordinate_types_and_values(self):
+        spec = get_symbol("resistor")
+        invalid = (True, False, "1", None, float("nan"), float("inf"), -float("inf"))
+        for value in invalid:
+            for axis in ("x", "y"):
+                with self.subTest(axis=axis, value=value), self.assertRaisesRegex(
+                    ValueError, "Position must be finite"
+                ):
+                    pin_positions(spec, **{axis: value})
 
     def test_clockwise_rotation(self):
         spec = get_symbol("resistor")

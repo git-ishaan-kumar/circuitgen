@@ -155,7 +155,7 @@ class ConfigService:
     @classmethod
     def get_config_dir(cls, override_dir: Path | str | None = None) -> Path:
         """Return the configuration directory, respecting overrides and environment variables."""
-        if override_dir:
+        if override_dir and str(override_dir).strip():
             return Path(override_dir).resolve()
         env_override = os.environ.get(CONFIG_DIR_ENV_VAR)
         if env_override:

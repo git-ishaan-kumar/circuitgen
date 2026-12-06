@@ -13,7 +13,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
   <strong>TL;DR</strong>
   <ul>
     <li><strong>Interactive CLI:</strong> Run <code>circuit</code> and choose Generate (AI, provider and model required), Render (draw JSON), or Validate (check JSON). Render and Validate work offline.</li>
-    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, or <code>circuit validate FILE.json</code>. Add <code>-o FILE</code> to choose an output path and <code>--force</code> to replace an existing file.</li>
+    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>. Add <code>-o FILE</code> to choose an output path and <code>--force</code> to replace an existing file.</li>
     <li><strong>Keys and models:</strong> Generate uses the provider and model saved in Settings unless you pass flags. Keys come from the provider environment variable first, then the CLI's secure credential store. New settings have no provider or model selected.</li>
     <li><strong>Setup help:</strong> Run <code>python -m circuitgen doctor</code> to check Python, installation, PATH, dependencies, settings, and credential storage.</li>
   </ul>
@@ -81,7 +81,7 @@ Choose **Validate** to inspect a JSON netlist without creating a schematic. Open
 
 The result reports structural errors and any warnings from CircuitGen's available electrical checks. If validation fails, use **View details** for the full report, then **Edit JSON** or **Change file** to fix the input. You can also validate another netlist or return home.
 
-Validation checks netlist structure and selected electrical rules. It does not render the schematic, simulate analog behavior, guarantee electrical safety, or certify a design for manufacturing.
+Validation checks netlist structure and selected electrical rules. It does not render the schematic, simulate analog behavior, guarantee electrical safety, or certify a design for manufacturing. The direct `circuit validate` command reports both structural and electrical findings; use `circuit erc` when you only want the electrical-rule report.
 
 ## Settings
 
@@ -121,6 +121,8 @@ circuit generate "A 9 V battery connected to an LED through a resistor." --provi
 | `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory; the format comes from Settings. |
 | `--force` | Replace an existing output file without stopping for confirmation. Without this flag, an existing file causes an error. |
 | `--stdin` | Read the description from standard input instead of the positional description. These input forms cannot be used together. |
+| `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#CC0000"`. Saved component, wire, and text color overrides still apply. |
+| `--quiet`, `-q` | Suppress the saved-file path, generated model name, and informational electrical notes. Errors and electrical warnings remain visible. |
 | `--no-color` | Print plain text without terminal colors. |
 
 For example, pipe a description from a file:
@@ -143,7 +145,16 @@ circuit render led.json -o led.pdf
 | `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, with the format from Settings. `.svg`, `.png`, or `.pdf` selects the output type. |
 | `--force` | Replace an existing output file. Otherwise, the command stops with an error if the path already exists. |
 | `--stdin` | Read JSON from standard input instead of a file path. These input forms cannot be used together. |
+| `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#3366AA"`. Saved component, wire, and text color overrides still apply. |
+| `--quiet`, `-q` | Suppress the saved-file path and informational electrical notes. Errors and warnings remain visible. |
+| `--optimize` | Try extra verified compact placements. This can take longer on dense circuits; it keeps the default layout unchanged when omitted. |
 | `--no-color` | Print plain text without terminal colors. |
+
+For example, render with a quoted color and optimized placement:
+
+```sh
+circuit render led.json --color "#3366AA" --optimize -o led.svg
+```
 
 Rendering is offline. It applies saved schematic appearance settings and does not use provider keys.
 
@@ -159,7 +170,37 @@ circuit validate led.json
 | `--stdin` | Read JSON from standard input instead of a file path. |
 | `--no-color` | Print plain text without terminal colors. |
 
-Validation prints structural errors or available electrical findings. It does not write an output file. To validate piped JSON, use `type led.json | circuit validate --stdin` in Windows Command Prompt or PowerShell; use `cat led.json | circuit validate --stdin` on macOS or Linux.
+Validation checks structure and the available electrical rules. It does not write an output file. A structurally invalid netlist or a definite electrical error exits with code `1`; warnings alone do not fail the command. `--json` writes one JSON result to stdout, including separate structural and electrical results. Its top-level `valid` is false for either a structural failure or a definite electrical error.
+
+```sh
+circuit validate led.json --json
+```
+
+To validate piped JSON, use `type led.json | circuit validate --stdin --json` in Windows Command Prompt or PowerShell; use `cat led.json | circuit validate --stdin --json` on macOS or Linux. In JSON mode, malformed or unreadable input is also reported as JSON on stdout, with exit code `1`.
+
+### Check electrical rules
+
+```sh
+circuit erc led.json
+circuit erc led.json --json
+```
+
+`erc` runs the electrical-rule checker and prints its error, warning, and informational findings. It does not replace `validate`: `validate` reports both structure and electrical checks, while `erc` focuses on electrical findings. Both commands require a file or `--stdin`.
+
+| Option | Meaning |
+| --- | --- |
+| `--json` | Print only the structured ERC report to stdout. Invalid input is returned as a JSON error object. |
+| `--fail-on-warning` | Return exit code `1` when any warning is present. Without it, warnings alone return `0`. |
+| `--stdin` | Read the JSON netlist from standard input instead of a file. Do not also provide a filename. |
+
+For `circuit erc`, exit code `0` means no definite electrical errors (and warnings are allowed unless strict mode is enabled); `1` means electrical errors or strict-mode warnings; `2` means the file, JSON, or netlist could not be read or validated. To pipe JSON, use `type led.json | circuit erc --stdin --json` on Windows or `cat led.json | circuit erc --stdin --json` on macOS or Linux.
+
+The equivalent module command requires an explicit file path or `-` for standard input. Omitting the argument is a usage error (exit code `2`):
+
+```sh
+python -m circuitgen.erc led.json --json
+cat led.json | python -m circuitgen.erc - --json
+```
 
 ### Show or open Settings
 
