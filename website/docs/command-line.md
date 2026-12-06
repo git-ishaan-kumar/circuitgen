@@ -147,12 +147,13 @@ circuit render led.json -o led.pdf
 | `--stdin` | Read JSON from standard input instead of a file path. These input forms cannot be used together. |
 | `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#3366AA"`. Saved component, wire, and text color overrides still apply. |
 | `--quiet`, `-q` | Suppress the saved-file path and informational electrical notes. Errors and warnings remain visible. |
+| `--optimize` | Try extra verified compact placements. This can take longer on dense circuits; it keeps the default layout unchanged when omitted. |
 | `--no-color` | Print plain text without terminal colors. |
 
-For example, render with a quoted color:
+For example, render with a quoted color and optimized placement:
 
 ```sh
-circuit render led.json --color "#3366AA" -o led.svg
+circuit render led.json --color "#3366AA" --optimize -o led.svg
 ```
 
 Rendering is offline. It applies saved schematic appearance settings and does not use provider keys.

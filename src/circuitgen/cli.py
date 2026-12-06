@@ -106,6 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
     render_parser.add_argument("--color", default="#000000", help="Six-digit hexadecimal ink color, e.g. #3366AA.")
     render_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success information.")
+    render_parser.add_argument("--optimize", action="store_true", help="Try verified compact placements; may take longer.")
     render_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
@@ -127,6 +128,10 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser = subparsers.add_parser("help", help="Show command help.")
     help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "erc", "config"))
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
+    symbols_parser = subparsers.add_parser("symbols", help="List built-in symbols.")
+    symbols_parser.add_argument("--json", action="store_true", help="Print symbols as JSON.")
+    symbols_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     return parser
 
@@ -208,6 +213,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command in ("generate", "render", "validate", "erc"):
         return _run_direct(args, parser)
+
+    if args.command == "symbols":
+        from circuitgen import list_symbols
+        if getattr(args, "json", False):
+            sys.stdout.write(json.dumps(list_symbols(), indent=2) + "\n")
+        else:
+            for name in list_symbols():
+                sys.stdout.write(name + "\n")
+        return 0
 
     if args.command == "config":
         if args.show or not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -354,6 +368,7 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         else:
             result = from_netlist(data, output=None, style=config.schematic_style(),
                                   color=ink_color,
+                                  optimize=getattr(args, "optimize", False),
                                   output_format=destination.suffix[1:])
         ok, message = FileIOService.save_output(result.encode(), destination, args.force)
         if not ok:
