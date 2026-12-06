@@ -138,6 +138,16 @@ def test_sanitize_filename_and_resolve_output_path(tmp_path: Path):
     assert abs_resolved == abs_dir / "test.svg"
 
 
+def test_sanitize_filename_none_uses_default():
+    assert FileIOService.sanitize_filename(None) == "circuit.svg"
+    assert FileIOService.sanitize_filename(None, default_stem="schematic", default_suffix=".png") == "schematic.png"
+
+
+@pytest.mark.parametrize("filename", [0, 123, False, b"circuit.svg", object()])
+def test_sanitize_filename_rejects_non_string_values(filename):
+    with pytest.raises(TypeError, match="filename must be a string or None"):
+        FileIOService.sanitize_filename(filename)
+
 def test_check_destination_statuses(tmp_path: Path):
     """Test check_destination status outcomes."""
     existing_file = tmp_path / "existing.svg"
