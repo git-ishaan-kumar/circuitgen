@@ -137,6 +137,10 @@ class CircuitError(Exception):
     """Reject invalid/unrenderable circuits rather than inventing connections."""
 
 
+class _LayoutUnavailable(CircuitError):
+    """The legible two-terminal layout cannot draw this netlist, but the general router may."""
+
+
 @dataclasses.dataclass(frozen=True)
 class Component:
     cid: str
@@ -374,7 +378,7 @@ def expression(circuit: Circuit) -> Network:
             break
 
     if len(edges) != 1 or {edges[0].u, edges[0].v} != {positive, negative}:
-        raise CircuitError(
+        raise _LayoutUnavailable(
             "Unsupported topology: this draft can draw series/parallel "
             "two-terminal networks, but not bridge or arbitrary feedback circuits"
         )
@@ -715,9 +719,8 @@ def make_svg_from_netlist(raw: dict[str, Any], *, optimize: bool = False, color:
             circuit = validate(raw)
             ink = layout(circuit)
             return apply_ink_color(svg(circuit, ink), color)
-        except CircuitError as error:
-            if "Unsupported topology" not in str(error):
-                raise
+        except _LayoutUnavailable:
+            pass
     return make_routed_svg_from_netlist(raw, optimize=optimize, color=color)
 
 
