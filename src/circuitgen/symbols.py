@@ -6,6 +6,7 @@ import dataclasses
 import math
 import re
 from collections.abc import Sequence
+from numbers import Real
 from unicodedata import east_asian_width
 from xml.sax.saxutils import escape as xml_escape
 
@@ -146,9 +147,10 @@ def transform_point(x: float, y: float, rotation: int = 0, mirror: bool = False)
 
 def pin_positions(symbol: SymbolSpec, x: float = 0, y: float = 0,
                   rotation: int = 0, mirror: bool = False) -> dict[str, tuple[float, float]]:
-    """Return exact grid-unit endpoint positions for the future wire router."""
+    """Return grid-unit pin coordinates for finite real centers and orientation."""
     _check_orientation(rotation, mirror)
-    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (x, y)):
+    if any(isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value)
+           for value in (x, y)):
         raise ValueError("Position must be finite")
     return {pin.name: tuple(a + b for a, b in zip((x, y),
             transform_point(pin.x, pin.y, rotation, mirror))) for pin in symbol.pins}
