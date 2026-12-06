@@ -243,6 +243,24 @@ class TestDirectCommands(unittest.TestCase):
         self.assertEqual("", output)
         self.assertIn("Error:", error)
 
+    def test_render_optimize_is_forwarded_only_when_requested(self):
+        with (patch("circuitgen.from_netlist", wraps=from_netlist) as render,
+              patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                    return_value=(True, "saved")) as save):
+            code, _, error = self.run_cli(
+                ["render", "examples/layout_optimization.json", "--optimize", "-o", "optimized.svg"]
+            )
+        self.assertEqual(0, code, error)
+        self.assertTrue(render.call_args.kwargs["optimize"])
+        self.assertTrue(save.call_args.args[0].startswith("<svg"))
+
+        with (patch("circuitgen.from_netlist", wraps=from_netlist) as render,
+              patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                    return_value=(True, "saved"))):
+            code, _, error = self.run_cli(["render", "examples/layout_optimization.json", "-o", "default.svg"])
+        self.assertEqual(0, code, error)
+        self.assertFalse(render.call_args.kwargs["optimize"])
+
     def test_example_topologies_render(self):
         components = [
             {"id": "B1", "type": "battery", "value": "9V"},
