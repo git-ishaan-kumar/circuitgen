@@ -8,8 +8,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 from .engine import CircuitError, CircuitModel, validate_model
@@ -276,17 +276,14 @@ def check_electrical_rules(raw: dict[str, Any]) -> ERCReport:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check a CircuitGen netlist for electrical rule issues")
-    parser.add_argument("netlist", nargs="?", default="-",
-                        help="Netlist JSON file, or - for standard input")
+    parser.add_argument("netlist", help="Netlist JSON file, or - to read standard input")
     parser.add_argument("--json", action="store_true", help="Print a structured JSON report")
     parser.add_argument("--fail-on-warning", action="store_true",
                         help="Return a nonzero exit code when warnings are present")
     args = parser.parse_args()
     try:
-        if args.netlist == "-":
-            raw = json.loads(sys.stdin.read())
-        else:
-            raw = json.loads(Path(args.netlist).read_text(encoding="utf-8"))
+        text = sys.stdin.read() if args.netlist == "-" else Path(args.netlist).read_text(encoding="utf-8")
+        raw = json.loads(text)
         report = check_electrical_rules(raw)
     except (OSError, ValueError, CircuitError) as error:
         if args.json:
