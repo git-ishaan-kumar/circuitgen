@@ -98,6 +98,39 @@ class TestDirectCommands(unittest.TestCase):
         self.assertNotIn('"structural"', output)
         self.assertEqual("", error)
 
+    def test_erc_command_reports_errors_and_warning_policy(self):
+        bad_short = {
+            "components": [{"id": "V1", "type": "battery", "value": "9 V"}],
+            "nets": [{"name": "SHORT", "pins": ["V1.p", "V1.n"]}],
+        }
+        code, output, error = self.run_cli(
+            ["erc", "--stdin", "--json"], json.dumps(bad_short)
+        )
+        self.assertEqual(1, code)
+        self.assertGreater(json.loads(output)["summary"]["errors"], 0)
+        self.assertEqual("", error)
+
+        warning = json.dumps(self.warning_only_netlist())
+        code, output, error = self.run_cli(["erc", "--stdin", "--json"], warning)
+        self.assertEqual(0, code)
+        self.assertGreater(json.loads(output)["summary"]["warnings"], 0)
+        self.assertEqual("", error)
+
+        code, output, error = self.run_cli(
+            ["erc", "--stdin", "--json", "--fail-on-warning"], warning
+        )
+        self.assertEqual(1, code)
+        self.assertGreater(json.loads(output)["summary"]["warnings"], 0)
+        self.assertEqual("", error)
+
+    def test_erc_command_invalid_input_is_json_and_input_error_exit_code(self):
+        code, output, error = self.run_cli(["erc", "--stdin", "--json"], "{")
+        payload = json.loads(output)
+        self.assertEqual(2, code)
+        self.assertFalse(payload["ok"])
+        self.assertIn("validation_error", payload)
+        self.assertEqual("", error)
+
     def test_example_topologies_render(self):
         components = [
             {"id": "B1", "type": "battery", "value": "9V"},
@@ -129,6 +162,12 @@ class TestDirectCommands(unittest.TestCase):
                 main(["--version"])
         self.assertEqual(caught.exception.code, 0)
         self.assertEqual(f"CircuitGen {__version__}\n", output.getvalue())
+
+    def test_erc_is_available_in_command_help(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(0, main(["help", "erc"]))
+        self.assertIn("--fail-on-warning", output.getvalue())
 
     def test_validate_stdin_exit_codes(self):
         output = io.StringIO()
