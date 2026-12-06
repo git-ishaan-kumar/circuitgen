@@ -7,7 +7,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 
 def get_version() -> str:
@@ -232,6 +232,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     return launch_tui(debug_mode=debug_mode, no_color=args.no_color)
 
 
+def _validation_json_payload(result: Any) -> dict[str, Any]:
+    """Serialize structural and electrical validation without conflating them."""
+    report = result.electrical_report
+    model = result.model
+    structural_valid = result.valid
+    structural = {
+        "valid": structural_valid,
+        "errors": list(result.errors),
+        "components": len(model.components) if model is not None else None,
+        "nets": len(model.nets) if model is not None else None,
+    }
+    electrical = report.as_dict() if report is not None else None
+    return {
+        "valid": structural_valid and (report is None or report.ok),
+        "structural": structural,
+        "electrical": electrical,
+    }
+
+
 def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from circuitgen import CircuitError, from_netlist, validate
     from circuitgen.ai import generate_netlist
@@ -271,13 +290,10 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             if args.command == "validate":
                 result = validate(data)
                 if getattr(args, "json", False):
-                    payload = {"valid": result.valid, "errors": result.errors}
-                    if result.model is not None:
-                        payload["components"] = len(result.model.components)
-                        payload["nets"] = len(result.model.nets)
+                    payload = _validation_json_payload(result)
                     sys.stdout.write(json.dumps(payload, indent=2) + "\n")
-                    return 0 if result.valid else 1
-            if result.valid:
+                    return 0 if payload["valid"] else 1
+                if result.valid:
                     sys.stdout.write("Netlist structure is valid.\n")
                     report = result.electrical_report
                     if report and report.issues:
@@ -289,9 +305,9 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                         return 1 if report.errors else 0
                     sys.stdout.write("No electrical issues found by the available checks.\n")
                     return 0
-            for error in result.errors:
-                sys.stderr.write(f"Error: {error}\n")
-            return 1
+                for error in result.errors:
+                    sys.stderr.write(f"Error: {error}\n")
+                return 1
 
         config = ConfigService.load()
         destination = Path(args.output or f"circuit.{config.output_format}").expanduser().resolve()
@@ -326,6 +342,19 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 sys.stdout.write(f"{issue.severity.title()}: {issue.message}\n")
         return 0
     except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        if args.command == "validate" and getattr(args, "json", False):
+            payload = {
+                "valid": False,
+                "structural": {
+                    "valid": False,
+                    "errors": [str(exc)],
+                    "components": None,
+                    "nets": None,
+                },
+                "electrical": None,
+            }
+            sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+            return 1
         sys.stderr.write(f"Error: {exc}\n")
         return 1
 
