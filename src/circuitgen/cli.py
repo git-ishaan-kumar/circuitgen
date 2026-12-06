@@ -94,7 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
     generate_parser.add_argument("--provider", help="AI provider ID; required unless saved in Settings.")
     generate_parser.add_argument("--model", help="Exact model ID; required unless saved in Settings.")
     generate_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
-    generate_parser.add_argument("--color", default="#000000", help="Ink color, e.g. #000000 or #cc0000.")
+    generate_parser.add_argument("--color", default="#000000", help="Six-digit hexadecimal ink color, e.g. #CC0000.")
+
+    generate_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success information.")
     generate_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     render_parser = subparsers.add_parser("render", help="Make a schematic from a JSON netlist.")
@@ -102,7 +104,8 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
     render_parser.add_argument("-o", "--output", help="Output file (default: circuit.<format> in this folder).")
     render_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
-    render_parser.add_argument("--color", default="#000000", help="Ink color, e.g. #000000 or #cc0000.")
+    render_parser.add_argument("--color", default="#000000", help="Six-digit hexadecimal ink color, e.g. #3366AA.")
+    render_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success information.")
     render_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
@@ -273,6 +276,11 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     elif bool(args.input) == bool(args.stdin):
         parser.error(f"{args.command} needs a JSON file or --stdin")
     try:
+        ink_color = None
+        if args.command in ("generate", "render"):
+            from circuitgen.colors import normalize_color
+
+            ink_color = normalize_color(args.color)
         if args.command == "generate":
             description = sys.stdin.read() if args.stdin else args.description
             if not description.strip():
@@ -341,24 +349,33 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                                        clarify=config.essential_clarifications,
                                        timeout=config.request_timeout, on_model=actual_model.append)
             result = from_netlist(netlist, output=None, style=config.schematic_style(),
-                                  color=getattr(args, "color", "#000000"),
+                                  color=ink_color,
                                   output_format=destination.suffix[1:])
         else:
             result = from_netlist(data, output=None, style=config.schematic_style(),
-                                  color=getattr(args, "color", "#000000"),
+                                  color=ink_color,
                                   output_format=destination.suffix[1:])
         ok, message = FileIOService.save_output(result.encode(), destination, args.force)
         if not ok:
             raise OSError(message)
-        sys.stdout.write(f"Saved {destination}\n")
-        if args.command == "generate" and actual_model:
+        if not getattr(args, "quiet", False):
+            sys.stdout.write(f"Saved {destination}\n")
+        if args.command == "generate" and actual_model and not getattr(args, "quiet", False):
             sys.stdout.write(f"Model: {actual_model[0]}\n")
         report = result.electrical_report
         if report and report.issues:
-            sys.stdout.write(f"Electrical checks: {len(report.errors)} error(s), "
-                             f"{len(report.warnings)} warning(s), "
-                             f"{len(report.infos)} note(s).\n")
-            for issue in (*report.errors, *report.warnings, *report.infos):
+            issues = (*report.errors, *report.warnings, *report.infos)
+            if getattr(args, "quiet", False):
+                issues = (*report.errors, *report.warnings)
+                if not issues:
+                    return 0
+                sys.stdout.write(f"Electrical checks: {len(report.errors)} error(s), "
+                                 f"{len(report.warnings)} warning(s).\n")
+            else:
+                sys.stdout.write(f"Electrical checks: {len(report.errors)} error(s), "
+                                 f"{len(report.warnings)} warning(s), "
+                                 f"{len(report.infos)} note(s).\n")
+            for issue in issues:
                 sys.stdout.write(f"{issue.severity.title()}: {issue.message}\n")
         return 0
     except (CircuitError, OSError, UnicodeError, ValueError) as exc:

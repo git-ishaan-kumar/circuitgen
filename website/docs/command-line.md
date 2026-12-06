@@ -13,7 +13,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
   <strong>TL;DR</strong>
   <ul>
     <li><strong>Interactive CLI:</strong> Run <code>circuit</code> and choose Generate (AI, provider and model required), Render (draw JSON), or Validate (check JSON). Render and Validate work offline.</li>
-    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, or <code>circuit erc FILE.json</code>. Add <code>-o FILE</code> to choose an output path and <code>--force</code> to replace an existing file.</li>
+    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>. Add <code>-o FILE</code> to choose an output path and <code>--force</code> to replace an existing file.</li>
     <li><strong>Keys and models:</strong> Generate uses the provider and model saved in Settings unless you pass flags. Keys come from the provider environment variable first, then the CLI's secure credential store. New settings have no provider or model selected.</li>
     <li><strong>Setup help:</strong> Run <code>python -m circuitgen doctor</code> to check Python, installation, PATH, dependencies, settings, and credential storage.</li>
   </ul>
@@ -121,6 +121,8 @@ circuit generate "A 9 V battery connected to an LED through a resistor." --provi
 | `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory; the format comes from Settings. |
 | `--force` | Replace an existing output file without stopping for confirmation. Without this flag, an existing file causes an error. |
 | `--stdin` | Read the description from standard input instead of the positional description. These input forms cannot be used together. |
+| `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#CC0000"`. Saved component, wire, and text color overrides still apply. |
+| `--quiet`, `-q` | Suppress the saved-file path, generated model name, and informational electrical notes. Errors and electrical warnings remain visible. |
 | `--no-color` | Print plain text without terminal colors. |
 
 For example, pipe a description from a file:
@@ -143,7 +145,15 @@ circuit render led.json -o led.pdf
 | `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, with the format from Settings. `.svg`, `.png`, or `.pdf` selects the output type. |
 | `--force` | Replace an existing output file. Otherwise, the command stops with an error if the path already exists. |
 | `--stdin` | Read JSON from standard input instead of a file path. These input forms cannot be used together. |
+| `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#3366AA"`. Saved component, wire, and text color overrides still apply. |
+| `--quiet`, `-q` | Suppress the saved-file path and informational electrical notes. Errors and warnings remain visible. |
 | `--no-color` | Print plain text without terminal colors. |
+
+For example, render with a quoted color:
+
+```sh
+circuit render led.json --color "#3366AA" -o led.svg
+```
 
 Rendering is offline. It applies saved schematic appearance settings and does not use provider keys.
 

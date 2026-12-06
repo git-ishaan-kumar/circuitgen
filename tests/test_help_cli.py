@@ -131,6 +131,118 @@ class TestDirectCommands(unittest.TestCase):
         self.assertIn("validation_error", payload)
         self.assertEqual("", error)
 
+    def test_render_color_is_validated_and_keeps_saved_component_colors(self):
+        config = AppConfig(
+            component_color="#FF0000",
+            wire_color="#00AA00",
+            text_color="#0000FF",
+        )
+        with (patch.object(ConfigService, "load", return_value=config),
+              patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                    return_value=(True, "saved")) as save):
+            code, output, error = self.run_cli(
+                ["render", "examples/led.json", "--color", "#12ABEF", "-o", "color.svg"]
+            )
+        self.assertEqual(0, code, error)
+        svg = save.call_args.args[0]
+        self.assertIn("#12ABEF", svg)
+        self.assertIn("stroke:#FF0000", svg)
+        self.assertIn("stroke:#00AA00", svg)
+        self.assertIn("fill:#0000FF", svg)
+
+    def test_render_color_defaults_to_black_and_rejects_invalid_values(self):
+        with (patch("circuitgen.from_netlist", wraps=from_netlist) as render,
+              patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                    return_value=(True, "saved"))):
+            code, _, error = self.run_cli(["render", "examples/led.json", "-o", "default.svg"])
+        self.assertEqual(0, code, error)
+        self.assertEqual("#000000", render.call_args.kwargs["color"])
+
+        with patch("circuitgen.tui.services.file_io.FileIOService.save_output") as save:
+            code, _, error = self.run_cli(
+                ["render", "examples/led.json", "--color", "not-a-color", "-o", "invalid.svg"]
+            )
+        self.assertEqual(1, code)
+        self.assertIn("six-digit hex", error)
+        save.assert_not_called()
+
+    def test_generate_color_is_forwarded_and_invalid_color_stops_before_provider(self):
+        def generate_netlist(*args, on_model=None, **kwargs):
+            if on_model:
+                on_model("test-model")
+            return LED_NETLIST
+
+        with (patch("circuitgen.ai.generate_netlist", side_effect=generate_netlist),
+              patch("circuitgen.tui.services.credentials.CredentialService.resolve_key",
+                    return_value=("test-key", "test")),
+              patch("circuitgen.from_netlist", wraps=from_netlist) as render,
+              patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                    return_value=(True, "saved"))):
+            code, _, error = self.run_cli(
+                ["generate", "an LED circuit", "--provider", "gemini", "--model", "test-model",
+                 "--color", "#aabbcc", "-o", "generated.svg"]
+            )
+        self.assertEqual(0, code, error)
+        self.assertEqual("#aabbcc", render.call_args.kwargs["color"])
+
+        with patch("circuitgen.ai.generate_netlist") as request:
+            code, _, error = self.run_cli(
+                ["generate", "an LED circuit", "--provider", "gemini", "--model", "test-model",
+                 "--color", "xyz"]
+            )
+        self.assertEqual(1, code)
+        self.assertIn("six-digit hex", error)
+        request.assert_not_called()
+
+    def test_render_quiet_suppresses_success_summary_but_keeps_warnings(self):
+        with patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                   return_value=(True, "saved")):
+            code, normal, error = self.run_cli(
+                ["render", "examples/wheatstone.json", "-o", "normal.svg"]
+            )
+            self.assertEqual(0, code, error)
+            self.assertIn("Saved ", normal)
+            self.assertIn("normal.svg", normal)
+
+            code, quiet, error = self.run_cli(
+                ["render", "examples/wheatstone.json", "-q", "-o", "quiet.svg"]
+            )
+        self.assertEqual(0, code, error)
+        self.assertEqual("", quiet)
+
+        with patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                   return_value=(True, "saved")):
+            code, output, error = self.run_cli(
+                ["render", "--stdin", "--quiet", "-o", "warning.svg"],
+                json.dumps(self.warning_only_netlist()),
+            )
+        self.assertEqual(0, code, error)
+        self.assertNotIn("Saved", output)
+        self.assertIn("Warning:", output)
+
+    def test_generate_quiet_hides_saved_path_and_model_but_not_errors(self):
+        def generate_netlist(*args, on_model=None, **kwargs):
+            if on_model:
+                on_model("test-model")
+            return LED_NETLIST
+
+        with (patch("circuitgen.ai.generate_netlist", side_effect=generate_netlist),
+              patch("circuitgen.tui.services.credentials.CredentialService.resolve_key",
+                    return_value=("test-key", "test")),
+              patch("circuitgen.tui.services.file_io.FileIOService.save_output",
+                    return_value=(True, "saved"))):
+            code, output, error = self.run_cli(
+                ["generate", "an LED circuit", "--provider", "gemini", "--model", "test-model",
+                 "--quiet", "-o", "quiet-generated.svg"]
+            )
+        self.assertEqual(0, code, error)
+        self.assertEqual("", output)
+
+        code, output, error = self.run_cli(["render", "missing-quiet-input.json", "--quiet"])
+        self.assertEqual(1, code)
+        self.assertEqual("", output)
+        self.assertIn("Error:", error)
+
     def test_example_topologies_render(self):
         components = [
             {"id": "B1", "type": "battery", "value": "9V"},
