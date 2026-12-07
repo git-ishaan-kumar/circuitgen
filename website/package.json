@@ -6,7 +6,7 @@
     "docusaurus": "docusaurus",
     "copy-assets": "node scripts/copy-assets.mjs",
     "start": "npm run copy-assets && docusaurus start",
-    "build": "npm run copy-assets && docusaurus build",
+    "build": "npm run copy-assets && docusaurus build && node scripts/generate-llms.mjs",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",

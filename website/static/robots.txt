@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /circuitgen/
-
-Sitemap: https://git-ishaan-kumar.github.io/circuitgen/sitemap.xml
