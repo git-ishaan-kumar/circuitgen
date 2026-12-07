@@ -13,7 +13,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
   <strong>TL;DR</strong>
   <ul>
     <li><strong>Interactive CLI:</strong> Run <code>circuit</code> and choose Generate (AI, provider and model required), Render (draw JSON), or Validate (check JSON). Render and Validate work offline.</li>
-    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>. Add <code>-o FILE</code> to choose an output path and <code>--force</code> to replace an existing file.</li>
+    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>, and <code>circuit symbols</code>. Use <code>--json</code> for structured validation or ERC output, <code>--fail-on-warning</code> to make ERC warnings fail, <code>-o FILE</code> to choose an output path, and <code>--force</code> to replace an existing file.</li>
     <li><strong>Keys and models:</strong> Generate uses the provider and model saved in Settings unless you pass flags. Keys come from the provider environment variable first, then the CLI's secure credential store. New settings have no provider or model selected.</li>
     <li><strong>Setup help:</strong> Run <code>python -m circuitgen doctor</code> to check Python, installation, PATH, dependencies, settings, and credential storage.</li>
   </ul>

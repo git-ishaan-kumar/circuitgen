@@ -150,4 +150,4 @@ Interactive and direct CLI workflows use the CLI's saved appearance preferences.
 
 ### Optional layout optimization
 
-The Python functions `generate()`, `from_netlist()`, and `render()` accept `optimize: bool = False`. Set it to `True` to try a bounded set of more compact placements. The engine keeps a candidate only when it routes and passes its connectivity checks; otherwise it keeps the original verified layout. There is no CLI setting or `circuit` flag for this option.
+The Python functions `generate()`, `from_netlist()`, and `render()` accept `optimize: bool = False`. Set it to `True` to try a bounded set of more compact placements. The engine keeps a candidate only when it routes and passes its connectivity checks; otherwise it keeps the original verified layout. For the CLI, `circuit render` supports `--optimize`; there is no equivalent flag for `circuit generate` or a saved CLI setting.

@@ -57,6 +57,8 @@ function cleanMdx(source, sourceUrl) {
   text = text
     .replace(/^import\s+.+;\s*$/gm, '')
     .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<div className="docs-reading-time">[\s\S]*?<\/div>/gi, '')
+    .replace(/^#\s+.+\r?\n/gm, '')
     .replace(/<br\s*\/?\s*>/gi, ' / ')
     .replace(/<(?:td|th)\b[^>]*>/gi, '')
     .replace(/<\/(?:td|th)>/gi, ' | ')
@@ -97,9 +99,6 @@ for (const filename of docNames) {
 const apiText = await readFile(apiSource, 'utf8');
 pages.push({...parseFrontmatter(apiText, 'src/pages/api.mdx'), url: pageUrl('api'), filename: 'api.mdx'});
 
-const gettingStarted = pages.find((page) => page.filename === 'getting-started.md');
-if (!gettingStarted) throw new Error('Getting Started documentation was not found.');
-
 const llms = [
   '# CircuitGen',
   '',
@@ -107,10 +106,7 @@ const llms = [
   '',
   'AI providers can draft netlists from text. CircuitGen locally validates, places, routes, and renders them; supplied netlists can be checked and rendered offline.',
   '',
-  '## Getting started',
-  '',
-  `- [${gettingStarted.title}](${gettingStarted.url}): ${gettingStarted.description}`,
-  '- [PyPI package](https://pypi.org/project/circuitgen/): Install with `python -m pip install circuitgen`.',
+  'Install with `python -m pip install circuitgen`.',
   '',
   '## Documentation',
   '',
