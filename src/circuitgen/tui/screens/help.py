@@ -39,15 +39,24 @@ EXAMPLES = {
 COMMANDS = {
     "generate": ("circuit generate \"A 9V battery connected to an LED through a 330Ω resistor.\" -o led.svg",
                  "Use a description and an AI provider. Set a provider and key in Settings first.\n"
-                 "Options: --stdin, --provider, --model, -o/--output, --force."),
+                 "Options: --stdin, --provider, --model, -o/--output, --force, --color HEX, --quiet/-q, --no-color."),
     "render": ("circuit render circuit.json -o circuit.svg",
                "Turn a JSON netlist into SVG, PNG, or PDF. No AI key needed.\n"
-               "Options: --stdin, -o/--output, --force."),
+               "Options: --stdin, -o/--output, --force, --color HEX, --quiet/-q, --optimize, --no-color."),
     "validate": ("circuit validate circuit.json",
-                 "Check a JSON netlist without making a file. No AI key needed.\nOption: --stdin."),
+                 "Check netlist structure and electrical rules without making a file. No AI key needed.\n"
+                 "Options: --stdin, --json, --no-color. Exit: 0 valid; 1 invalid or definite electrical error."),
+    "erc": ("circuit erc circuit.json --json\ncircuit erc circuit.json --fail-on-warning",
+            "Report electrical errors, warnings, and notes.\n"
+            "Options: FILE or --stdin (choose one), --json (report only), --fail-on-warning, --no-color.\n"
+            "Exit: 0 no errors (warnings allowed by default); 1 errors or strict warnings; 2 input/validation error."),
+    "symbols": ("circuit symbols\ncircuit symbols --json",
+                "List built-in component symbol names, one per line or as a JSON array. No netlist or network is needed.\n"
+                "Options: --json for a JSON array; --no-color (text is already plain).\n"
+                "Exit: 0 on success; 2 for invalid command-line arguments."),
     "config": ("circuit config --show",
                "Show saved preferences without API keys. Run circuit config in a terminal to open Settings."),
-    "help": ("circuit help render", "Show help for a command. Use circuit --help for the full list."),
+    "help": ("circuit help symbols", "Show help for a command. Use circuit --help for the full list."),
 }
 
 TROUBLESHOOTING = {

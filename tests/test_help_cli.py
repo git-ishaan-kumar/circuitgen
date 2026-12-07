@@ -299,6 +299,25 @@ class TestDirectCommands(unittest.TestCase):
             self.assertEqual(0, main(["help", "erc"]))
         self.assertIn("--fail-on-warning", output.getvalue())
 
+    def test_symbols_is_available_in_command_help(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(0, main(["help", "symbols"]))
+        self.assertIn("--json", output.getvalue())
+        self.assertIn("--no-color", output.getvalue())
+
+    def test_symbols_json_and_text_output(self):
+        code, output, error = self.run_cli(["symbols", "--json"])
+        symbols = json.loads(output)
+        self.assertEqual(0, code)
+        self.assertIn("resistor", symbols)
+        self.assertEqual("", error)
+
+        code, output, error = self.run_cli(["symbols"])
+        self.assertEqual(0, code)
+        self.assertIn("resistor\n", output)
+        self.assertEqual("", error)
+
     def test_validate_stdin_exit_codes(self):
         output = io.StringIO()
         with patch("sys.stdin", io.StringIO(json.dumps(LED_NETLIST))), redirect_stdout(output):
@@ -363,6 +382,32 @@ class TestDirectCommands(unittest.TestCase):
 
 
 class TestHelpNavigation(unittest.TestCase):
+    def test_commands_menu_opens_erc_and_symbols_help(self):
+        async def run():
+            with patch.object(ConfigService, "load", return_value=AppConfig(onboarding_status="completed")):
+                app = CircuitGenApp()
+                async with app.run_test(size=(80, 24)) as pilot:
+                    app.push_screen(HelpScreen("commands"))
+                    await pilot.pause()
+                    menu = app.screen.query_one(SelectableMenu)
+                    keys = [item.key for item in menu.items]
+                    self.assertIn("command:erc", keys)
+                    self.assertIn("command:symbols", keys)
+
+                    for name, expected in (("erc", "--fail-on-warning"),
+                                           ("symbols", "--json")):
+                        menu.selected_index = keys.index(f"command:{name}")
+                        menu.focus()
+                        await pilot.press("enter")
+                        await pilot.pause()
+                        self.assertEqual(app.screen.topic, f"command:{name}")
+                        body = str(app.screen.query_one(".help-body").render())
+                        self.assertIn(expected, body)
+                        self.assertIn("Exit:", body)
+                        await pilot.press("escape")
+                        await pilot.pause()
+        asyncio.run(run())
+
     def test_no_color_environment_is_respected(self):
         async def run():
             with (patch.dict(os.environ, {"NO_COLOR": "1"}),

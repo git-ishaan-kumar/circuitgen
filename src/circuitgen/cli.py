@@ -126,7 +126,11 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
     config_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
     help_parser = subparsers.add_parser("help", help="Show command help.")
-    help_parser.add_argument("topic", nargs="?", choices=("generate", "render", "validate", "erc", "config"))
+    help_parser.add_argument(
+        "topic",
+        nargs="?",
+        choices=("generate", "render", "validate", "erc", "symbols", "config"),
+    )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     symbols_parser = subparsers.add_parser("symbols", help="List built-in symbols.")
