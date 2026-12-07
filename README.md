@@ -31,7 +31,7 @@ CircuitGen is a Python library and CLI for generating circuit schematics from te
 - **Automatic Layout and Routing**
   > Place components and route wires automatically from a netlist.
 - **Interactive CLI**
-  > Generate, render, and validate circuits directly from your terminal.
+  > Generate, render, and validate circuits; check electrical rules with `circuit erc`; discover built-in symbols with `circuit symbols`.
 - **Offline Rendering**
   > Render existing netlists without an API key or internet connection.
 - **Flexible Export**
@@ -78,6 +78,17 @@ generate(
 
 
 ## Command-line interface
+
+The CLI also supports JSON validation reports, quiet output, custom schematic colors, and optional layout optimization. For example:
+
+```sh
+circuit validate circuit.json --json
+circuit erc circuit.json --fail-on-warning
+circuit symbols --json
+circuit render circuit.json --color "#3366AA" --optimize -o circuit.svg
+```
+
+See the [command-line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/command-line) for all commands, options, input forms, and exit codes.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/git-ishaan-kumar/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive command-line interface" width="680" style="border-radius:8px">

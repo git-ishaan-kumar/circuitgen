@@ -193,7 +193,7 @@ circuit erc led.json --json
 | `--fail-on-warning` | Return exit code `1` when any warning is present. Without it, warnings alone return `0`. |
 | `--stdin` | Read the JSON netlist from standard input instead of a file. Do not also provide a filename. |
 
-For `circuit erc`, exit code `0` means no definite electrical errors (and warnings are allowed unless strict mode is enabled); `1` means electrical errors or strict-mode warnings; `2` means the file, JSON, or netlist could not be read or validated. To pipe JSON, use `type led.json | circuit erc --stdin --json` on Windows or `cat led.json | circuit erc --stdin --json` on macOS or Linux.
+For `circuit erc`, exit code `0` means no definite electrical errors (warnings are allowed unless `--fail-on-warning` is set); `1` means electrical errors or warnings with that option; `2` means the file, JSON, or netlist could not be read or validated. To pipe JSON, use `type led.json | circuit erc --stdin --json` on Windows or `cat led.json | circuit erc --stdin --json` on macOS or Linux.
 
 The equivalent module command requires an explicit file path or `-` for standard input. Omitting the argument is a usage error (exit code `2`):
 
@@ -201,6 +201,23 @@ The equivalent module command requires an explicit file path or `-` for standard
 python -m circuitgen.erc led.json --json
 cat led.json | python -m circuitgen.erc - --json
 ```
+
+### List built-in symbols
+
+Use `symbols` to discover the built-in component symbol names accepted by CircuitGen. It does not require a netlist, provider key, or network connection.
+
+```sh
+circuit symbols
+circuit symbols --json
+circuit help symbols
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--json` | Print the names as a JSON array, one string per built-in symbol. |
+| `--no-color` | Request plain text output. The default text output is already uncolored; JSON remains machine-readable. |
+
+The command prints one name per line by default and exits with code `0`. Invalid command-line arguments, such as an unknown option, use argparse's usage error exit code `2`.
 
 ### Show or open Settings
 
