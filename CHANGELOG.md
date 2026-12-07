@@ -2,7 +2,7 @@
 
 All notable changes to CircuitGen are documented in this file.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-06
 
 ### Added
 
@@ -149,7 +149,8 @@ Initial public prerelease of CircuitGen, originally developed as SchemAI.
 
 - Established automated engine tests and expanded validation coverage.
 
-[Unreleased]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v0.1.0...v0.2.0
