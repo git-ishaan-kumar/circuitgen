@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api import index
+
+
+ROOT = Path(__file__).resolve().parents[2]
+CLIENT = TestClient(index.app)
+
+
+def example(name: str = "led.json") -> dict:
+    return json.loads((ROOT / "examples" / name).read_text(encoding="utf-8"))
+
+
+def body(netlist: dict | None = None, **extra) -> dict:
+    return {"netlist": example() if netlist is None else netlist, **extra}
+
+
+def test_render_returns_svg_erc_version_and_duration_without_saving():
+    response = CLIENT.post("/api/render", json=body())
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["svg"].startswith("<svg")
+    assert result["electrical"]["summary"] == {"errors": 0, "warnings": 0, "info": 0}
+    assert result["engine_version"] == index.__version__ == "1.1.0"
+    assert result["duration_ms"] >= 0
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize(
+    ("output_format", "media_type", "signature"),
+    [("svg", "image/svg+xml", b"<svg"),
+     ("png", "image/png", b"\x89PNG\r\n\x1a\n"),
+     ("pdf", "application/pdf", b"%PDF-")],
+)
+def test_export_returns_engine_output_as_attachment(output_format, media_type, signature):
+    response = CLIENT.post("/api/export", json=body(format=output_format))
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith(media_type)
+    assert response.headers["content-disposition"] == f'attachment; filename="circuit.{output_format}"'
+    assert response.content.startswith(signature)
+
+
+def test_render_reports_structural_errors_as_json():
+    invalid = {"components": [], "nets": []}
+
+    response = CLIENT.post("/api/render", json=body(invalid))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_netlist"
+    assert response.json()["error"]["diagnostics"]
+
+
+def test_erc_errors_are_reported_without_blocking_structurally_valid_render():
+    shorted = {
+        "components": [{"id": "U1", "type": "opamp", "value": "LM358"}],
+        "nets": [
+            {"name": "POWER", "pins": ["U1.V+", "U1.V-"]},
+            {"name": "INP", "pins": ["U1.IN+"]},
+            {"name": "INM", "pins": ["U1.IN-"]},
+            {"name": "OUT", "pins": ["U1.OUT"]},
+        ],
+    }
+
+    response = CLIENT.post("/api/render", json=body(shorted))
+
+    assert response.status_code == 200
+    assert response.json()["electrical"]["summary"]["errors"] == 1
+    assert response.json()["svg"].startswith("<svg")
+
+
+@pytest.mark.parametrize(
+    ("data", "status", "code"),
+    [
+        (b"{", 400, "invalid_json"),
+        (b'{"netlist":NaN}', 400, "invalid_json"),
+        (json.dumps(body(extra_field=True)).encode(), 422, "invalid_request"),
+        (json.dumps(body(settings={"optimize": 1})).encode(), 422, "invalid_settings"),
+        (json.dumps(body(settings={"wire_color": "red"})).encode(), 422, "invalid_settings"),
+    ],
+)
+def test_request_errors_use_stable_json(data, status, code):
+    response = CLIENT.post("/api/render", content=data, headers={"content-type": "application/json"})
+
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
+    assert "traceback" not in response.text.lower()
+
+
+def test_rejects_unsupported_content_type():
+    response = CLIENT.post("/api/render", content="{}", headers={"content-type": "text/plain"})
+
+    assert response.status_code == 415
+    assert response.json()["error"]["code"] == "unsupported_media_type"
+
+
+def test_request_body_limit_is_checked_before_json_parsing():
+    response = CLIENT.post(
+        "/api/render",
+        content=b" " * (index.MAX_REQUEST_BYTES + 1),
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "request_too_large"
+
+
+def test_component_and_pin_limits_are_enforced_before_structural_validation():
+    too_many_components = {"components": [{}] * (index.MAX_COMPONENTS + 1), "nets": []}
+    response = CLIENT.post("/api/render", json=body(too_many_components))
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "component_limit_exceeded"
+
+    pins = [f"P{i}" for i in range(128)]
+    too_many_pins = {
+        "components": [{"id": f"X{i}", "type": "custom", "value": "x", "pins": pins}
+                       for i in range(5)],
+        "nets": [],
+    }
+    response = CLIENT.post("/api/render", json=body(too_many_pins))
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "pin_limit_exceeded"
+
+    too_many_refs = {
+        "components": [],
+        "nets": [{"name": "N", "pins": ["bad"] * (index.MAX_PIN_REFERENCES + 1)}],
+    }
+    response = CLIENT.post("/api/render", json=body(too_many_refs))
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "pin_reference_limit_exceeded"
+
+
+def test_invalid_export_format_is_rejected():
+    response = CLIENT.post("/api/export", json=body(format="html"))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "unsupported_format"
+
+
+def test_custom_appearance_is_applied_before_export():
+    settings = {"background": "#FFFFFF", "component_color": "#123456"}
+
+    response = CLIENT.post("/api/render", json=body(settings=settings))
+
+    assert response.status_code == 200
+    assert "#123456" in response.json()["svg"]
+    assert '<rect width="100%" height="100%" fill="#FFFFFF"/>' in response.json()["svg"]
+
+
+def test_optimize_setting_is_forwarded_to_engine(monkeypatch):
+    seen = {}
+    report = SimpleNamespace(as_dict=lambda: {"ok": True, "summary": {}, "issues": []})
+
+    def fake_render(netlist, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(svg="<svg></svg>", electrical_report=report)
+
+    monkeypatch.setattr(index, "from_netlist", fake_render)
+    response = CLIENT.post("/api/render", json=body(settings={"optimize": True}))
+
+    assert response.status_code == 200
+    assert seen["optimize"] is True
+    assert seen["output"] is None
+
+
+def test_render_response_size_cap_is_enforced(monkeypatch):
+    report = SimpleNamespace(as_dict=lambda: {"ok": True, "summary": {}, "issues": []})
+    monkeypatch.setattr(
+        index,
+        "from_netlist",
+        lambda *args, **kwargs: SimpleNamespace(
+            svg="x" * index.MAX_RENDER_RESPONSE_BYTES,
+            electrical_report=report,
+        ),
+    )
+
+    response = CLIENT.post("/api/render", json=body())
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "output_too_large"
+
+
+def test_export_response_size_cap_is_enforced(monkeypatch):
+    result = SimpleNamespace(
+        svg="<svg></svg>",
+        encode=lambda output_format: b"x" * (index.MAX_EXPORT_RESPONSE_BYTES + 1),
+    )
+    monkeypatch.setattr(index, "from_netlist", lambda *args, **kwargs: result)
+
+    response = CLIENT.post("/api/export", json=body(format="pdf"))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "output_too_large"
+
+
+def test_svg_values_are_xml_escaped_and_download_is_sandboxed():
+    netlist = example()
+    netlist["components"][0]["value"] = "<script>alert(1)</script>"
+
+    response = CLIENT.post("/api/export", json=body(netlist, format="svg"))
+
+    assert response.status_code == 200
+    assert b"<script>" not in response.content
+    assert b"&lt;script&gt;" in response.content
+    assert "sandbox" in response.headers["content-security-policy"]
+
+
+def test_render_failure_does_not_return_local_paths_or_exception_text(monkeypatch):
+    def fail(*args, **kwargs):
+        raise index.NetlistRenderError("Routing failed at C:\\private\\home\\secret.json\nretry", {})
+
+    monkeypatch.setattr(index, "from_netlist", fail)
+
+    response = CLIENT.post("/api/render", json=body())
+
+    assert response.status_code == 422
+    assert "C:\\private" not in response.text
+    assert "[local path]" in response.text
+    assert "\n" not in response.json()["error"]["diagnostics"][0]["message"]
+
+
+def test_missing_required_export_field_is_json_error():
+    response = CLIENT.post("/api/export", json=body())
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_request"
