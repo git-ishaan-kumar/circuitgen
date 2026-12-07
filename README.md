@@ -108,4 +108,4 @@ Explore the documentation for installation guides, usage examples, and technical
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](https://github.com/git-ishaan-kumar/circuitgen/blob/main/LICENSE).

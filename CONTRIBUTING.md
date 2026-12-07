@@ -1,50 +1,50 @@
 # Contributing to CircuitGen
 
-Thank you for your interest in contributing to CircuitGen! Contributions of all kinds are welcome, including bug fixes, new features, documentation improvements, and suggestions.
+Contributions are welcome! Whether you're fixing a bug, adding a feature, or improving the documentation, feel free to open an issue or pull request.
 
 ## Reporting Bugs
 
-When opening a bug report, please include:
+If something isn't working as expected, open an issue with:
 
-- A clear description of the issue.
-- Steps to reproduce the issue.
-- Expected and actual behavior.
-- Your CircuitGen version, Python version, and operating system.
-- Relevant error messages or example netlists, if applicable.
+- A description of the problem
+- Steps to reproduce it
+- Expected and actual behavior
+- CircuitGen version, Python version, and operating system
+- Relevant error messages or example netlists
 
 ## Suggesting Features
 
-Open a GitHub issue describing the proposed feature, the problem it solves, and any relevant examples. For substantial changes, please discuss your proposal before beginning implementation.
+Have an idea for CircuitGen? Open an issue explaining what you'd like to see and why it would be useful.
+
+For larger changes, it's best to discuss the idea before spending time implementing it.
 
 ## Development Setup
 
-Fork and clone the repository, install CircuitGen in editable mode, and install the required development dependencies.
+Fork and clone the repository, install CircuitGen in editable mode, and install the development dependencies.
 
 ## Development Guidelines
 
-- Follow the existing project structure and coding conventions.
-- Maintain backward compatibility whenever possible.
-- Add or update tests for new features and bug fixes.
-- Update relevant documentation when changing public functionality.
-- Avoid committing API keys, credentials, or generated build artifacts.
-- Ensure generated schematics remain electrically and structurally consistent.
+- Follow the existing code style and project structure.
+- Avoid breaking existing functionality.
+- Add tests for new features and bug fixes.
+- Update the documentation if your changes affect how CircuitGen is used.
+- Make sure changes to the schematic engine preserve circuit connectivity and correctness.
+- Don't commit API keys, credentials, or generated build files.
 
-## Submitting Pull Requests
+## Pull Requests
 
-1. Create a branch for your changes.
-2. Make focused changes related to a single feature or issue.
-3. Run the test suite.
-4. Write clear, descriptive commit messages.
-5. Submit a pull request explaining your changes and their purpose.
+Create a branch for your changes, run the tests, and open a pull request with a brief explanation of what you changed and why.
 
-Conventional commit messages are encouraged:
+Try to keep each pull request focused on one feature or fix.
 
-- `feat: add new functionality`
-- `fix: resolve an issue`
-- `docs: update documentation`
-- `test: add regression tests`
-- `refactor: improve internal implementation`
+Short, lowercase conventional commit messages are preferred. For example:
+
+- `feat: add component support`
+- `fix: resolve wire routing issue`
+- `docs: update installation guide`
+- `test: add validation tests`
+- `refactor: simplify layout logic`
 
 ## License
 
-By contributing to CircuitGen, you agree that your contributions will be licensed under the project's MIT License.
+All contributions to CircuitGen are licensed under the [MIT License](https://github.com/git-ishaan-kumar/circuitgen/blob/main/LICENSE).
