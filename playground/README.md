@@ -2,6 +2,19 @@
 
 This folder contains the same-origin Python API for the browser playground. It calls the released CircuitGen engine directly. It does not generate netlists with AI, read provider credentials, execute commands, or save submitted circuits on the server.
 
+## Frontend workspace
+
+The React, TypeScript, Vite, and Monaco app lives in `src/`. From this directory:
+
+```powershell
+npm install
+npm run typecheck
+npm run dev
+npm run build
+```
+
+The development server proxies `/api` to `http://127.0.0.1:8000`. The Phase 3 editor can load the eight checked-in examples, edit and format JSON, import and download files, and preview the project's existing schematic images. Until Phase 4, the preview is labeled as a sample and does not represent a render of edited text or appearance settings. Example JSON and preview SVGs are copied from their canonical repository sources by `npm run copy-assets`; generated copies are ignored by Git.
+
 ## Local development
 
 From this directory, install the API and test dependencies:

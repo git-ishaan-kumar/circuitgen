@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+/public/examples/
+/public/schematics/
+/public/circuitgen-mark.svg
+/public/favicon.ico
