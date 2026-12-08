@@ -83,10 +83,25 @@ body.panning { cursor:grabbing; user-select:none; }
 .preview-canvas.pan-enabled { cursor:grab; }
 .schematic-stage { position:absolute; left:50%; top:50%; width:max-content; height:max-content; transform-origin:center; touch-action:none; }
 .schematic-stage img { display:block; width:auto; height:auto; max-width:none; max-height:none; user-select:none; -webkit-user-drag:none; }
-.preview-error { position:absolute; inset:0; margin:auto; width:max-content; max-width:min(480px,90%); max-height:90%; padding:16px; display:flex; flex-direction:column; gap:8px; overflow:auto; color:var(--muted); font-size:12px; }
-.preview-error strong { color:var(--text); font-weight:600; }
+.preview-error { position:absolute; z-index:4; inset:0; margin:0; width:auto; max-width:none; max-height:none; padding:22px 24px; display:flex; flex-direction:column; align-items:flex-start; gap:10px; overflow:auto; border-left:3px solid #cf222e; background:#fff1f0; color:#6c2222; font-size:13px; }
+.dark .preview-error { background:#321b1b; color:#ffb4ab; }
+.preview-error strong { color:#8a1c1c; font-size:14px; font-weight:600; text-transform:capitalize; }
+.dark .preview-error strong { color:#ffd5d2; }
 .preview-error span { line-height:1.5; }
 .preview-error button { align-self:flex-start; padding:4px 0; border:0; background:transparent; color:var(--text); font-size:11px; text-decoration:underline; }
+.preview-error .error-close { position:absolute; top:12px; right:12px; width:30px; height:30px; padding:6px; display:grid; place-items:center; border-radius:4px; color:inherit; text-decoration:none; }
+.preview-error .error-close:hover { background:#cf222e22; }
+.error-diagnostic { display:flex; flex-direction:column; gap:3px; padding:5px 0; border-top:1px solid var(--border-soft); }
+.preview-progress { position:absolute; z-index:2; top:10px; left:50%; transform:translateX(-50%); padding:5px 9px; border:1px solid var(--border); border-radius:4px; background:var(--surface); color:var(--muted); font-size:11px; }
+.preview-empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--subtle); font-size:12px; }
+.preview-stale,.erc-indicator { color:var(--subtle); font-size:10px; font-weight:400; }
+.erc-indicator { padding:2px 4px; border:0; border-radius:3px; background:transparent; color:var(--muted); cursor:pointer; }
+.erc-indicator:hover { background:var(--hover); color:var(--text); }
+.electrical-details { position:absolute; z-index:3; top:8px; right:8px; width:min(360px,calc(100% - 16px)); max-height:45%; overflow:auto; padding:6px 10px; border:1px solid var(--border); border-radius:4px; background:var(--surface); color:var(--muted); box-shadow:0 4px 12px #0002; font-size:11px; }
+.electrical-issue { display:grid; grid-template-columns:58px minmax(0,1fr); gap:4px 8px; padding:6px 0; border-bottom:1px solid var(--border-soft); }
+.electrical-issue:last-child { border-bottom:0; }
+.electrical-issue strong { color:var(--text); font-weight:550; text-transform:capitalize; }
+.electrical-issue small { grid-column:2; color:var(--subtle); line-height:1.4; }
 .toast { position:fixed; z-index:30; left:50%; bottom:18px; transform:translateX(-50%); padding:7px 11px; border:1px solid var(--border); border-radius:4px; background:var(--surface); color:var(--text); font-size:11px; }
 .modal-backdrop { position:fixed; z-index:20; inset:0; padding:18px; display:grid; place-items:center; background:#0007; }
 .settings-modal { width:min(440px,100%); max-height:min(90vh,680px); overflow:auto; padding:17px 19px 14px; border:1px solid var(--border); border-radius:4px; background:var(--surface); }

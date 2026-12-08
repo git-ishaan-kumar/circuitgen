@@ -13,7 +13,7 @@ npm run dev
 npm run build
 ```
 
-The development server proxies `/api` to `http://127.0.0.1:8000`. The Phase 3 editor can load the eight checked-in examples, edit and format JSON, import and download files, and preview the project's existing schematic images. Until Phase 4, the preview is labeled as a sample and does not represent a render of edited text or appearance settings. Example JSON and preview SVGs are copied from their canonical repository sources by `npm run copy-assets`; generated copies are ignored by Git.
+The development server serves the frontend below `/playground/` and proxies `/api` to `http://127.0.0.1:8000`. The editor loads the eight checked-in examples, supports editing, formatting, importing, and JSON downloads, and sends explicit render requests to the local Python API. The preview shows the deterministic CircuitGen render for the current netlist and customization settings. SVG, PNG, and PDF downloads are enabled only for the current successfully rendered snapshot. Example JSON and gallery thumbnails are copied from canonical repository sources by `npm run copy-assets`; generated copies are ignored by Git.
 
 ## Local development
 
@@ -29,6 +29,8 @@ $env:PYTHONPATH = (Resolve-Path ..\src).Path
 ```
 
 The API is available at `http://127.0.0.1:8000/api/render` and `/api/export`. `PYTHONPATH` points at the repository's `src` directory so tests exercise the checked-out engine. Remove the temporary environment after local verification is finished.
+
+For an end-to-end local session, keep Uvicorn running in one terminal and start `npm run dev` in another. Open the Vite URL under `/playground/`; rendering and schematic export use the proxied API. No provider keys are needed, and the render/export API does not call AI providers.
 
 Vercel project configuration should use this folder as the project root. Install the Python runtime from `requirements.txt`; `vercel.json` limits API functions to 30 seconds. Enable Fluid Compute in the Vercel project before preview testing.
 
