@@ -8,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import index
+from api.export import app as vercel_export_app
+from api.render import app as vercel_render_app
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,6 +35,24 @@ def test_render_returns_svg_erc_version_and_duration_without_saving():
     assert result["duration_ms"] >= 0
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize("function_path", ["/", "/render", "/api/render"])
+def test_vercel_render_entrypoint_forwards_to_shared_fastapi_route(function_path):
+    response = TestClient(vercel_render_app).post(function_path, json=body())
+
+    assert response.status_code == 200
+    assert response.json()["svg"].startswith("<svg")
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("function_path", ["/", "/export", "/api/export"])
+def test_vercel_export_entrypoint_forwards_to_shared_fastapi_route(function_path):
+    response = TestClient(vercel_export_app).post(function_path, json=body(format="svg"))
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.content.startswith(b"<svg")
 
 
 @pytest.mark.parametrize(
