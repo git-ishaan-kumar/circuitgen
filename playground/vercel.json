@@ -5,9 +5,37 @@
       "maxDuration": 30
     }
   },
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://git-ishaan-kumar.github.io/circuitgen/",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/playground",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/playground/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/playground/:path*",
+      "destination": "/:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/favicon.ico",
+      "headers": [
+        { "key": "Content-Type", "value": "image/x-icon" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/playground/favicon.ico",
       "headers": [
         { "key": "Content-Type", "value": "image/x-icon" },
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
