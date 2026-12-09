@@ -7,7 +7,8 @@
     "copy-assets": "node scripts/copy-assets.mjs",
     "dev": "npm run copy-assets && vite",
     "build": "npm run copy-assets && tsc -b && vite build",
-    "typecheck": "tsc -b --pretty"
+    "typecheck": "tsc -b --pretty",
+    "test": "node --experimental-strip-types tests/export-payload.test.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

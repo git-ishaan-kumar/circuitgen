@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type W
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod } from "monaco-editor";
 import * as monaco from "monaco-editor";
+import { exportPayloadFor } from "./exportPayload";
 
 loader.config({ monaco });
 
@@ -465,8 +466,9 @@ export default function App() {
   };
 
   const exportSchematic = async (format: "svg" | "png" | "pdf") => {
-    const payload = successfulPayloadRef.current;
-    if (!payload || successfulSnapshotRef.current !== currentSnapshot || rendering) return;
+    const renderedPayload = successfulPayloadRef.current;
+    if (!renderedPayload || successfulSnapshotRef.current !== currentSnapshot || rendering) return;
+    const payload = exportPayloadFor(renderedPayload, settingsRef.current);
     const submittedSnapshot = successfulSnapshotRef.current;
     try {
       const response = await fetch("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, format }) });
@@ -663,7 +665,7 @@ export default function App() {
       {settingsOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div className="modal-header"><h2 id="settings-title">Customization</h2><button className="icon-button" aria-label="Close customization" onClick={() => setSettingsOpen(false)}><Icon name="close" /></button></div>
-          <div className="setting-row"><label htmlFor="background-setting">Background</label><select id="background-setting" value={settingsDraft.background} onChange={(event) => updateDraft("background", event.target.value as Settings["background"])}><option value="theme">Automatic (theme)</option><option value="transparent">Transparent</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select></div>
+          <div className="setting-row"><label htmlFor="background-setting">Background</label><select id="background-setting" value={settingsDraft.background} onChange={(event) => updateDraft("background", event.target.value as Settings["background"])}><option value="theme">Same as Theme</option><option value="transparent">Transparent</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select></div>
           {settingsDraft.background === "custom" && <ColorSetting label="Custom background" value={settingsDraft.customBackground} onChange={(value) => updateDraft("customBackground", value)} />}
           <ColorSetting label="Base foreground" value={settingsDraft.color} optional onChange={(value) => updateDraft("color", value)} />
           <ColorSetting label="Component color" value={settingsDraft.componentColor} optional onChange={(value) => updateDraft("componentColor", value)} />

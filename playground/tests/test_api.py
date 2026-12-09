@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from api import index
 from api.export import app as vercel_export_app
@@ -174,6 +176,46 @@ def test_custom_appearance_is_applied_before_export():
     assert response.status_code == 200
     assert "#123456" in response.json()["svg"]
     assert '<rect width="100%" height="100%" fill="#FFFFFF"/>' in response.json()["svg"]
+
+
+def test_default_and_transparent_svg_exports_have_no_background_rect():
+    for settings in ({}, {"background": "transparent"}):
+        response = CLIENT.post("/api/export", json=body(settings=settings, format="svg"))
+        assert response.status_code == 200
+        assert '<rect width="100%" height="100%"' not in response.text
+
+
+@pytest.mark.parametrize("settings", [{}, {"background": "transparent"}])
+def test_transparent_png_export_preserves_alpha(settings):
+    response = CLIENT.post("/api/export", json=body(settings=settings, format="png"))
+
+    assert response.status_code == 200
+    with Image.open(BytesIO(response.content)) as image:
+        rgba = image.convert("RGBA")
+        assert rgba.getchannel("A").getextrema()[0] == 0
+        assert rgba.getchannel("A").getextrema()[1] == 255
+
+
+def test_transparent_pdf_export_starts_from_svg_without_background_fill():
+    settings = index._validate_settings({"background": "transparent"})
+    result = index._render(example(), settings)
+
+    assert '<rect width="100%" height="100%"' not in result.svg
+    assert result.encode("pdf").startswith(b"%PDF-")
+
+
+def test_custom_background_is_exported_as_solid_svg_and_png():
+    color = "#123456"
+    svg_response = CLIENT.post("/api/export", json=body(settings={"background": color}, format="svg"))
+    assert svg_response.status_code == 200
+    assert f'<rect width="100%" height="100%" fill="{color}"/>' in svg_response.text
+
+    png_response = CLIENT.post("/api/export", json=body(settings={"background": color}, format="png"))
+    assert png_response.status_code == 200
+    with Image.open(BytesIO(png_response.content)) as image:
+        rgba = image.convert("RGBA")
+        assert rgba.getchannel("A").getextrema() == (255, 255)
+        assert rgba.getpixel((0, 0)) == (0x12, 0x34, 0x56, 255)
 
 
 def test_optimize_setting_is_forwarded_to_engine(monkeypatch):
