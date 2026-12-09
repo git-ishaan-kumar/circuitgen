@@ -185,6 +185,17 @@ def test_default_and_transparent_svg_exports_have_no_background_rect():
         assert '<rect width="100%" height="100%"' not in response.text
 
 
+def test_default_svg_export_uses_circuitgen_cli_black_ink():
+    response = CLIENT.post("/api/export", json=body(format="svg"))
+
+    assert response.status_code == 200
+    assert ".wire{stroke:#000000;" in response.text
+    assert ".symbol{stroke:#000000;" in response.text
+    assert ".label{fill:#000000;" in response.text
+    assert ".value{fill:#000000;" in response.text
+    assert '<rect width="100%" height="100%"' not in response.text
+
+
 @pytest.mark.parametrize("settings", [{}, {"background": "transparent"}])
 def test_transparent_png_export_preserves_alpha(settings):
     response = CLIENT.post("/api/export", json=body(settings=settings, format="png"))
@@ -194,6 +205,44 @@ def test_transparent_png_export_preserves_alpha(settings):
         rgba = image.convert("RGBA")
         assert rgba.getchannel("A").getextrema()[0] == 0
         assert rgba.getchannel("A").getextrema()[1] == 255
+
+
+def test_default_png_export_has_transparent_background_and_black_ink():
+    response = CLIENT.post("/api/export", json=body(format="png"))
+
+    assert response.status_code == 200
+    with Image.open(BytesIO(response.content)) as image:
+        rgba = image.convert("RGBA")
+        assert rgba.getchannel("A").getextrema()[0] == 0
+        assert rgba.getchannel("A").getextrema()[1] == 255
+        visible_pixels = [pixel[:3] for pixel in rgba.get_flattened_data() if pixel[3] > 0]
+        assert visible_pixels
+        assert set(visible_pixels) == {(0, 0, 0)}
+
+
+def test_explicit_foreground_colors_are_retained_in_svg_and_png_exports():
+    color = "#123456"
+    settings = {
+        "color": color,
+        "component_color": color,
+        "wire_color": color,
+        "text_color": color,
+        "background": "transparent",
+    }
+    svg_response = CLIENT.post("/api/export", json=body(settings=settings, format="svg"))
+    assert svg_response.status_code == 200
+    assert ".wire{stroke:#123456;" in svg_response.text
+    assert ".symbol{stroke:#123456;" in svg_response.text
+    assert ".label,.value,.pin,.mark{fill:#123456}" in svg_response.text
+
+    png_response = CLIENT.post("/api/export", json=body(settings=settings, format="png"))
+    assert png_response.status_code == 200
+    with Image.open(BytesIO(png_response.content)) as image:
+        rgba = image.convert("RGBA")
+        assert rgba.getpixel((0, 0))[3] == 0
+        opaque_pixels = [pixel[:3] for pixel in rgba.get_flattened_data() if pixel[3] == 255]
+        assert opaque_pixels
+        assert set(opaque_pixels) == {(0x12, 0x34, 0x56)}
 
 
 def test_transparent_pdf_export_starts_from_svg_without_background_fill():

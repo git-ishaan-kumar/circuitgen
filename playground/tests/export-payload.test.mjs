@@ -1,45 +1,85 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exportBackgroundFor, exportPayloadFor } from "../src/exportPayload.ts";
+import { exportBackgroundFor, exportPayloadFor, previewAppearanceFor } from "../src/exportPayload.ts";
 
-test("Same as Theme exports transparently", () => {
-  assert.equal(exportBackgroundFor({ background: "theme", customBackground: "#123456" }), "transparent");
+const defaults = {
+  background: "theme",
+  customBackground: "#123456",
+  color: "",
+  componentColor: "",
+  wireColor: "",
+  textColor: "",
+};
+
+test("theme-aware preview colors do not change the CLI-default export appearance", () => {
+  for (const theme of ["light", "dark"]) {
+    const preview = previewAppearanceFor(defaults, theme);
+    assert.equal(preview.background, theme === "dark" ? "#111111" : "#ffffff");
+    assert.equal(preview.color, theme === "dark" ? "#ffffff" : "#000000");
+
+    const exported = exportPayloadFor({ netlist: {}, settings: preview }, defaults);
+    assert.equal(exported.settings.background, "transparent");
+    assert.equal(exported.settings.color, "#000000");
+    assert.equal(exported.settings.component_color, null);
+    assert.equal(exported.settings.wire_color, null);
+    assert.equal(exported.settings.text_color, null);
+  }
 });
 
-test("Transparent stays transparent on export", () => {
-  assert.equal(exportBackgroundFor({ background: "transparent", customBackground: "#123456" }), "transparent");
+test("Same as Theme and Transparent use transparent export backgrounds", () => {
+  assert.equal(exportBackgroundFor(defaults), "transparent");
+  assert.equal(exportBackgroundFor({ ...defaults, background: "transparent" }), "transparent");
 });
 
-test("an explicit custom background is retained on export", () => {
-  assert.equal(exportBackgroundFor({ background: "custom", customBackground: "#123456" }), "#123456");
+test("explicit backgrounds apply in preview and export", () => {
+  for (const background of ["white", "black", "custom"]) {
+    const preferences = { ...defaults, background };
+    const preview = previewAppearanceFor(preferences, "dark");
+    const exported = exportPayloadFor({ netlist: {}, settings: preview }, preferences);
+    const expected = background === "custom" ? "#123456" : background === "white" ? "#ffffff" : "#000000";
+    assert.equal(preview.background, expected);
+    assert.equal(exported.settings.background, expected);
+  }
 });
 
-test("built-in solid color choices remain explicit export colors", () => {
-  assert.equal(exportBackgroundFor({ background: "white", customBackground: "#123456" }), "#ffffff");
-  assert.equal(exportBackgroundFor({ background: "black", customBackground: "#123456" }), "#000000");
-});
-
-test("export changes only the background in the successful render payload", () => {
-  const payload = {
-    netlist: { components: [], nets: [] },
-    settings: {
-      background: "#0d1117",
-      color: "#ffffff",
-      component_color: "#123456",
-      wire_color: "#654321",
-      text_color: "#abcdef",
-      show_component_ids: true,
-      show_component_values: false,
-      optimize: true,
-    },
+test("explicit foreground choices are retained in both preview and export", () => {
+  const preferences = {
+    ...defaults,
+    color: "#112233",
+    componentColor: "#223344",
+    wireColor: "#334455",
+    textColor: "#445566",
   };
+  for (const theme of ["light", "dark"]) {
+    const preview = previewAppearanceFor(preferences, theme);
+    const exported = exportPayloadFor({ netlist: {}, settings: preview }, preferences);
+    assert.equal(preview.color, "#112233");
+    assert.equal(exported.settings.color, "#112233");
+    assert.equal(exported.settings.component_color, "#223344");
+    assert.equal(exported.settings.wire_color, "#334455");
+    assert.equal(exported.settings.text_color, "#445566");
+  }
+});
 
-  const exported = exportPayloadFor(payload, { background: "theme", customBackground: "#123456" });
-
-  assert.deepEqual(exported, {
-    ...payload,
-    settings: { ...payload.settings, background: "transparent" },
+test("reset preferences restore theme-aware preview and CLI-default export values", () => {
+  const reset = { ...defaults };
+  assert.deepEqual(previewAppearanceFor(reset, "dark"), {
+    background: "#111111", color: "#ffffff", component_color: null, wire_color: null, text_color: null,
   });
+  const exported = exportPayloadFor({ netlist: {}, settings: previewAppearanceFor(reset, "dark") }, reset);
+  assert.equal(exported.settings.color, "#000000");
+  assert.equal(exported.settings.background, "transparent");
+});
+
+test("export resolution preserves the successful payload's netlist and non-appearance settings", () => {
+  const payload = {
+    netlist: { components: [{ id: "R1" }], nets: [] },
+    settings: { ...previewAppearanceFor(defaults, "dark"), show_component_ids: true, optimize: true },
+  };
+  const exported = exportPayloadFor(payload, defaults);
+  assert.deepEqual(exported.netlist, payload.netlist);
+  assert.equal(exported.settings.optimize, true);
+  assert.equal(exported.settings.show_component_ids, true);
   assert.notEqual(exported, payload);
   assert.notEqual(exported.settings, payload.settings);
 });

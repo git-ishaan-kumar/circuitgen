@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type W
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod } from "monaco-editor";
 import * as monaco from "monaco-editor";
-import { exportPayloadFor } from "./exportPayload";
+import { exportPayloadFor, previewAppearanceFor } from "./exportPayload";
 
 loader.config({ monaco });
 
@@ -283,18 +283,8 @@ export default function App() {
 
   const payloadFor = (text: string, appearance: Settings, selectedTheme: "light" | "dark"): RenderPayload => {
     const netlist: unknown = JSON.parse(text);
-    const automaticInk = selectedTheme === "dark" ? "#ffffff" : "#000000";
-    const background = appearance.background === "theme"
-      ? (selectedTheme === "dark" ? "#111111" : "#ffffff")
-      : appearance.background === "custom" ? appearance.customBackground
-        : appearance.background === "white" ? "#ffffff"
-          : appearance.background === "black" ? "#000000" : "transparent";
     return { netlist, settings: {
-      background,
-      color: appearance.color || automaticInk,
-      component_color: appearance.componentColor || null,
-      wire_color: appearance.wireColor || null,
-      text_color: appearance.textColor || null,
+      ...previewAppearanceFor(appearance, selectedTheme),
       show_component_ids: appearance.showIds,
       show_component_values: appearance.showValues,
       optimize: appearance.optimize,
@@ -665,6 +655,7 @@ export default function App() {
       {settingsOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div className="modal-header"><h2 id="settings-title">Customization</h2><button className="icon-button" aria-label="Close customization" onClick={() => setSettingsOpen(false)}><Icon name="close" /></button></div>
+          <p className="settings-help">Automatic theme colors are for preview. Exports use CircuitGen's default colors unless you choose explicit colors.</p>
           <div className="setting-row"><label htmlFor="background-setting">Background</label><select id="background-setting" value={settingsDraft.background} onChange={(event) => updateDraft("background", event.target.value as Settings["background"])}><option value="theme">Same as Theme</option><option value="transparent">Transparent</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select></div>
           {settingsDraft.background === "custom" && <ColorSetting label="Custom background" value={settingsDraft.customBackground} onChange={(value) => updateDraft("customBackground", value)} />}
           <ColorSetting label="Base foreground" value={settingsDraft.color} optional onChange={(value) => updateDraft("color", value)} />
