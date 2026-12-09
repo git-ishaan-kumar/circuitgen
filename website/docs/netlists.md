@@ -33,6 +33,8 @@ A netlist is a JSON object with two arrays: `components` and `nets`. Start with 
 
 Each item in `components` describes one part. Each item in `nets` describes one electrical connection shared by one or more component terminals.
 
+To edit and render a netlist interactively, open the [CircuitGen Playground](https://circuitgen.vercel.app/playground). It provides a browser-based JSON editor, schematic customization, and SVG, PNG, PDF, and JSON downloads.
+
 ## Built-in components
 
 Use a built-in `type` when CircuitGen already has a symbol for the part. Its pin names are predefined, so you do not need to add a `pins` field. The [Components reference](./components.md) lists built-in types and their exact pins.

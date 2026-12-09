@@ -23,6 +23,8 @@ import TabItem from '@theme/TabItem';
 
 CircuitGen is a Python library and CLI for generating circuit schematics from text descriptions or netlists.
 
+Want to try netlist rendering in your browser without installing CircuitGen? The [CircuitGen Playground](https://circuitgen.vercel.app/playground) is an interactive JSON netlist editor and schematic renderer with appearance customization and SVG, PNG, PDF, and JSON downloads. Netlist rendering works without an API key; natural-language AI generation is not part of the playground.
+
 ## Install
 
 CircuitGen requires Python 3.10 or newer. Install the library and CLI together:

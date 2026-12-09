@@ -2,6 +2,12 @@
 
 All notable changes to CircuitGen are documented in this file.
 
+## [Unreleased]
+
+### Added
+ 
+- Browser-based CircuitGen Playground for editing JSON netlists, rendering and customizing schematics, and downloading SVG, PNG, PDF, and JSON files.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

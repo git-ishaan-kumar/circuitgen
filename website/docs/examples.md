@@ -16,6 +16,8 @@ circuit render FILE.json -o FILE.svg
 
 Validation checks the netlist and available electrical rules. It does not simulate the circuit or guarantee electrical safety.
 
+You can also load and render these built-in circuits in the [CircuitGen Playground](https://circuitgen.vercel.app/playground), an interactive JSON netlist editor and schematic renderer.
+
 ## Battery, resistor, and LED
 
 <span className="docs-gallery-meta">3 components · 3 nets</span>

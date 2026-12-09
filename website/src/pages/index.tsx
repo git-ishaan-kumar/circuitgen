@@ -49,8 +49,8 @@ export default function Home(): ReactNode {
 
   return (
     <Layout
-      title="CircuitGen"
-      description="CircuitGen is a Python library and CLI for AI schematic generation from text descriptions and JSON netlist-to-schematic conversion, with automatic layout and wire routing.">
+      title="Circuit Schematic Generator and Browser Playground"
+      description="CircuitGen is a Python library and CLI for AI schematic generation and offline JSON netlist rendering. Try netlists in the browser playground without installing CircuitGen or using an API key.">
       <main className={styles.main}>
         <section className={styles.hero}>
           <div className={styles.brand}>
@@ -61,7 +61,7 @@ export default function Home(): ReactNode {
           <div className={styles.actions}>
             <Link className="button button--primary button--lg" to="/docs/getting-started">Get Started</Link>
             <Link className="button button--secondary button--lg" to="/api">API Reference</Link>
-            <Link className="button button--secondary button--lg" to="/help">Help</Link>
+            <a className="button button--secondary button--lg" href="https://circuitgen.vercel.app/playground">Try Playground</a>
           </div>
           <div className={styles.install}>
             <code>{installCommand}</code>
@@ -93,6 +93,7 @@ export default function Home(): ReactNode {
           <figure className={styles.schematic}>
             <img className={styles.darkSchematic} src={darkSchematic} alt="Battery, 360 ohm resistor, and red LED in a closed circuit" />
             <img className={styles.lightSchematic} src={lightSchematic} alt="" aria-hidden="true" />
+            <a className={`button button--secondary ${styles.playgroundLink}`} href="https://circuitgen.vercel.app/playground">Try in Playground</a>
           </figure>
         </section>
       </main>

@@ -156,6 +156,7 @@ const config: Config = {
       items: [
         {to: '/docs/getting-started', label: 'Docs', position: 'right'},
         {to: '/api', label: 'API', position: 'right'},
+        {href: 'https://circuitgen.vercel.app/playground', label: 'Playground', position: 'right'},
         {to: '/help', label: 'Help', position: 'right'},
         {
           type: 'html',

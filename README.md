@@ -41,6 +41,12 @@ CircuitGen is a Python library and CLI for generating circuit schematics from te
 
 ## Quickstart
 
+### Playground
+
+Render and customize schematics in your browser without installing CircuitGen.
+
+[Open Playground](https://circuitgen.vercel.app/playground)
+
 ### Python library
 
 ```sh
