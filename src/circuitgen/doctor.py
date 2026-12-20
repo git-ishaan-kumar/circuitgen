@@ -8,6 +8,7 @@ import platform
 import shutil
 import sys
 import sysconfig
+import tempfile
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
@@ -288,14 +289,13 @@ def check_runtime_dependencies() -> list[CheckResult]:
 def check_config_directory() -> CheckResult:
     """Check if the user configuration directory is writable."""
     try:
-        import platformdirs
+        from circuitgen.tui.services.config import ConfigService
 
-        config_dir = Path(platformdirs.user_config_dir("CircuitGen", "CircuitGen"))
-        config_dir.mkdir(parents=True, exist_ok=True)
-        test_file = config_dir / ".doctor_write_test"
+        config_dir = ConfigService.get_config_dir()
         try:
-            test_file.write_text("test", encoding="utf-8")
-            test_file.unlink()
+            config_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=config_dir) as probe:
+                probe.write(b"test")
         except OSError as exc:
             return CheckResult(
                 status="WARNING",

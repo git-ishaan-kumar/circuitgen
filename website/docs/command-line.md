@@ -275,7 +275,7 @@ python -m pip install --upgrade circuitgen
 
 ### Settings cannot be saved
 
-If the **Config Directory** check warns or fails, make sure the reported folder is writable by your account.
+The **Config Directory** check uses the same folder as Settings, including any override set through `CIRCUITGEN_CONFIG_DIR`. If it warns or fails, make sure the reported folder is writable by your account.
 
 ### Secure API key storage is unavailable
 

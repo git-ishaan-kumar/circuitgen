@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import circuitgen
@@ -160,6 +161,7 @@ class TestPathAndEnvironmentUtilities(unittest.TestCase):
             self.assertEqual(found.resolve(), dummy_exe.resolve())
 
 
+@patch.dict(sys.modules, winreg=SimpleNamespace(REG_SZ=1, REG_EXPAND_SZ=2))
 class TestWindowsRegistryPathSetup(unittest.TestCase):
     """Test Windows PATH setup with mocks. Never modifies real user PATH."""
 
@@ -276,7 +278,7 @@ class TestWindowsRegistryPathSetup(unittest.TestCase):
                  patch("circuitgen.syspath.get_persistent_windows_user_path", return_value=("C:\\Existing", 2)), \
                  patch("circuitgen.syspath.get_effective_path_entries", return_value=[]), \
                  patch("circuitgen.syspath.write_persistent_windows_user_path", side_effect=fake_write), \
-                 patch("circuitgen.syspath.broadcast_environment_change", return_value=True):
+                 patch("circuitgen.syspath.broadcast_environment_change", return_value=True) as broadcast:
                 out = io.StringIO()
                 err = io.StringIO()
                 code = setup_windows_path(yes=True, stdout=out, stderr=err)
@@ -286,6 +288,8 @@ class TestWindowsRegistryPathSetup(unittest.TestCase):
                 written_val, reg_type = written_paths[0]
                 self.assertTrue(written_val.startswith("C:\\Existing;"))
                 self.assertIn(str(dummy_dir), written_val)
+                self.assertEqual(reg_type, 2)
+                broadcast.assert_called_once_with()
 
     @patch("circuitgen.syspath.is_windows", return_value=True)
     @patch("circuitgen.syspath.is_wsl", return_value=False)
@@ -298,12 +302,14 @@ class TestWindowsRegistryPathSetup(unittest.TestCase):
             with patch("circuitgen.syspath.find_installed_launcher", return_value=dummy_exe), \
                  patch("circuitgen.syspath.get_persistent_windows_user_path", return_value=("", 2)), \
                  patch("circuitgen.syspath.get_effective_path_entries", return_value=[]), \
-                 patch("circuitgen.syspath.write_persistent_windows_user_path", side_effect=PermissionError("Access denied")):
+                 patch("circuitgen.syspath.write_persistent_windows_user_path", side_effect=PermissionError("Access denied")), \
+                 patch("circuitgen.syspath.broadcast_environment_change") as broadcast:
                 out = io.StringIO()
                 err = io.StringIO()
                 code = setup_windows_path(yes=True, stdout=out, stderr=err)
                 self.assertEqual(code, 1)
                 self.assertIn("[FAIL] Failed to update Windows User PATH", err.getvalue())
+                broadcast.assert_not_called()
 
 
 class TestDoctorDiagnostics(unittest.TestCase):
@@ -347,6 +353,20 @@ class TestDoctorDiagnostics(unittest.TestCase):
     def test_check_config_directory(self):
         res = check_config_directory()
         self.assertIn(res.status, ("PASS", "WARNING"))
+
+    def test_doctor_checks_config_override_without_clobbering_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            configured = Path(td).resolve() / "custom settings"
+            configured.mkdir()
+            existing = configured / ".doctor_write_test"
+            existing.write_text("keep", encoding="utf-8")
+            with patch.dict(os.environ, CIRCUITGEN_CONFIG_DIR=str(configured)), \
+                 patch("platformdirs.user_config_dir", return_value=str(Path(td) / "default")):
+                result = check_config_directory()
+            self.assertEqual(result.status, "PASS")
+            self.assertIn(str(configured), result.message)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
+            self.assertEqual(list(configured.iterdir()), [existing])
 
     def test_check_credential_store_does_not_expose_secrets(self):
         res = check_credential_store()
