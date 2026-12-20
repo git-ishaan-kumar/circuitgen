@@ -1,3 +1,4 @@
+
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {PrismTheme} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
@@ -115,6 +116,10 @@ const config: Config = {
           ignorePatterns: ['**/search'],
         },
         blog: false,
+        gtag: {
+          trackingID: 'G-M34S539HW3',
+          anonymizeIP: true,
+        },
         theme: {
           customCss: './src/css/custom.css',
         },
