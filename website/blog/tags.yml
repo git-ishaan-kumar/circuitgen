@@ -1,0 +1,27 @@
+python:
+  label: Python
+  permalink: /python
+netlists:
+  label: Netlists
+  permalink: /netlists
+routing:
+  label: Routing
+  permalink: /routing
+ai:
+  label: AI
+  permalink: /ai
+open-source:
+  label: Open source
+  permalink: /open-source
+tutorials:
+  label: Tutorials
+  permalink: /tutorials
+electronics:
+  label: Electronics
+  permalink: /electronics
+algorithms:
+  label: Algorithms
+  permalink: /algorithms
+playground:
+  label: Playground
+  permalink: /playground

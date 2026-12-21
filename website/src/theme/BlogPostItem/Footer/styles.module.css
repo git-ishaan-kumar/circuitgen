@@ -1,0 +1,38 @@
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: .75rem 1rem;
+  margin-top: 1.25rem;
+}
+
+.topics {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .875rem;
+  min-width: 0;
+}
+
+.more {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--prose-link);
+  white-space: nowrap;
+}
+
+.more::after {
+  content: ' →';
+}
+
+.more:hover {
+  color: var(--prose-link-hover);
+  text-underline-offset: .2em;
+}
+
+@media (max-width: 576px) {
+  .footer, .topics {
+    flex-wrap: wrap;
+  }
+}

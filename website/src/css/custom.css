@@ -272,24 +272,29 @@
   color: #a5d6ff;
 }
 
-main article a:not(.button):not(.pagination-nav__link) {
-  color: #0969da;
+/* Keep blog titles and metadata outside the prose link treatment. */
+:root {
+  --prose-link: #0969da;
+  --prose-link-hover: #0550ae;
+}
+
+[data-theme='dark'] {
+  --prose-link: #58a6ff;
+  --prose-link-hover: #79c0ff;
+}
+
+:where(html:not(.blog-wrapper)) main article a:not(.button):not(.pagination-nav__link),
+.blog-wrapper main article .markdown a:not(.button):not(.pagination-nav__link) {
+  color: var(--prose-link);
   text-decoration: underline;
   text-underline-offset: 0.16em;
   text-decoration-thickness: 0.08em;
 }
 
-[data-theme='dark'] main article a:not(.button):not(.pagination-nav__link) {
-  color: #58a6ff;
-}
-
-main article a:not(.button):not(.pagination-nav__link):hover {
-  color: #0550ae;
+:where(html:not(.blog-wrapper)) main article a:not(.button):not(.pagination-nav__link):hover,
+.blog-wrapper main article .markdown a:not(.button):not(.pagination-nav__link):hover {
+  color: var(--prose-link-hover);
   text-decoration-thickness: 0.12em;
-}
-
-[data-theme='dark'] main article a:not(.button):not(.pagination-nav__link):hover {
-  color: #79c0ff;
 }
 
 .docs-download {
@@ -529,4 +534,46 @@ body:has(.api-reference) .table-of-contents code {
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+.blog-post-page figure {
+  margin: 2rem 0;
+}
+
+.blog-post-page figure p {
+  margin-bottom: .65rem;
+}
+
+.blog-post-page figcaption {
+  color: var(--ifm-color-emphasis-700);
+  font-size: .9rem;
+  text-align: center;
+}
+
+.blog-post-page figure img {
+  display: block;
+  margin: 0 auto;
+  width: auto;
+  max-width: min(100%, 40rem);
+  max-height: 30rem;
+  height: auto;
+  object-fit: contain;
+}
+
+.blog-post-page .markdown > p:first-child + figure img {
+  max-height: 18rem;
+}
+
+/* Docusaurus inlines smaller SVGs. Keep screenshots in their original colors. */
+.blog-post-page[data-theme='dark'] .markdown img:is([src^="data:image/svg+xml"], [src$=".svg"]) {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.blog-post-page .markdown table {
+  font-size: .94rem;
+  overflow-x: auto;
+}
+
+.blog-post-page .markdown td {
+  vertical-align: top;
 }

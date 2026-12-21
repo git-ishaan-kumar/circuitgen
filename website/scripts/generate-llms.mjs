@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const buildRoot = join(websiteRoot, 'build');
 const docsRoot = join(websiteRoot, 'docs');
+const blogRoot = join(websiteRoot, 'blog');
 const apiSource = join(websiteRoot, 'src', 'pages', 'api.mdx');
 
 const indexHtml = await readFile(join(buildRoot, 'index.html'), 'utf8');
@@ -30,7 +31,7 @@ function parseFrontmatter(source, filename) {
   const title = field('title');
   const description = field('description');
   if (!title || !description) throw new Error(`Missing title or description in ${filename}`);
-  return {title, description, body: source.slice(match[0].length)};
+  return {title, description, slug: field('slug'), body: source.slice(match[0].length)};
 }
 
 function decodeEntities(text) {
@@ -99,6 +100,16 @@ for (const filename of docNames) {
 const apiText = await readFile(apiSource, 'utf8');
 pages.push({...parseFrontmatter(apiText, 'src/pages/api.mdx'), url: pageUrl('api'), filename: 'api.mdx'});
 
+// The production sitemap excludes drafts and unlisted pages.
+const sitemap = await readFile(join(buildRoot, 'sitemap.xml'), 'utf8');
+const posts = [];
+for (const filename of (await readdir(blogRoot)).filter((name) => name.endsWith('.md')).sort()) {
+  const post = parseFrontmatter(await readFile(join(blogRoot, filename), 'utf8'), filename);
+  if (!post.slug) throw new Error(`Missing blog slug in ${filename}`);
+  const url = pageUrl(`blog/${post.slug}`);
+  if (sitemap.includes(`<loc>${url}</loc>`)) posts.push({...post, url});
+}
+
 const llms = [
   '# CircuitGen',
   '',
@@ -112,6 +123,10 @@ const llms = [
   '',
   ...pages.map((page) => `- [${page.title}](${page.url}): ${page.description}`),
   `- [Help](${pageUrl('help')}): Troubleshooting, quick references, and support links.`,
+  '',
+  '## Blog',
+  '',
+  ...posts.map((post) => `- [${post.title}](${post.url}): ${post.description}`),
   '',
   '## Full documentation',
   '',
@@ -131,7 +146,7 @@ const full = [
   '',
   '> Generated from the public documentation sources during the Docusaurus production build. See llms.txt for a linked index.',
   '',
-  ...pages.map((page) => [
+  ...[...pages, ...posts].map((page) => [
     `## ${page.title}`,
     '',
     `Source: ${page.url}`,

@@ -1,0 +1,9 @@
+.metadata {
+  margin-top: .5rem;
+  font-size: .875rem;
+  color: var(--muted);
+}
+
+.metadata a {
+  color: var(--prose-link);
+}

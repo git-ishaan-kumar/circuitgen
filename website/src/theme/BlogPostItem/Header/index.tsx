@@ -1,0 +1,51 @@
+import React from 'react';
+import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
+import Link from '@docusaurus/Link';
+import {useLocation} from '@docusaurus/router';
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import {useDateTimeFormat} from '@docusaurus/theme-common/internal';
+import Author from '@theme/Blog/Components/Author';
+import TOCCollapsible from '@theme/TOCCollapsible';
+import styles from './styles.module.css';
+
+export default function Header() {
+  const {metadata, toc, isBlogPostPage} = useBlogPost();
+  const {pathname} = useLocation();
+  const blogRoot = useBaseUrl('/blog');
+  const isBlogRoot = pathname.replace(/\/$/, '') === blogRoot;
+  const {title, permalink, authors, frontMatter, date, readingTime} = metadata;
+  const formatDate = useDateTimeFormat({
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  // Docusaurus estimates at 200 wpm. The docs' median implied rates are about 230–380 wpm.
+  const words = (readingTime ?? 0) * 200;
+  const lower = Math.max(1, Math.round(words / 380));
+  const upper = Math.max(lower + 1, Math.round(words / 230));
+  return (
+    <header className={styles.header}>
+      {isBlogPostPage ? <h1>{title}</h1> : (
+        <h2 className={styles.title}><Link to={permalink}>{title}</Link></h2>
+      )}
+      <div className={styles.date}>
+        <time dateTime={date}>{formatDate.format(new Date(date))}</time>
+        {isBlogRoot && words > 0 && ` · ${lower}–${upper} min read`}
+      </div>
+      {!isBlogRoot && words > 0 && (
+        <div className="docs-reading-time">
+          <strong>Estimated read</strong>
+          <span>~{lower}–{upper} min</span>
+        </div>
+      )}
+      <div className={styles.byline}>
+        {authors.map(author => (
+          <Author key={author.name} author={author} />
+        ))}
+      </div>
+      {isBlogPostPage && !frontMatter.hide_table_of_contents && toc.length > 0 && (
+        <TOCCollapsible className={styles.contents} toc={toc}
+          minHeadingLevel={frontMatter.toc_min_heading_level}
+          maxHeadingLevel={frontMatter.toc_max_heading_level} />
+      )}
+    </header>
+  );
+}

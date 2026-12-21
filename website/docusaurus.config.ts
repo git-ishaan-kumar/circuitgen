@@ -1,6 +1,7 @@
 
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {PrismTheme} from 'prism-react-renderer';
+import googleGtag from '@docusaurus/plugin-google-gtag';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
@@ -29,10 +30,6 @@ const config: Config = {
         rel: 'describedby',
         href: '/circuitgen/llms.txt',
       },
-    },
-    {
-      tagName: 'meta',
-      attributes: {property: 'og:type', content: 'website'},
     },
     {
       tagName: 'meta',
@@ -102,6 +99,20 @@ const config: Config = {
     defaultLocale: 'en',
     locales: ['en'],
   },
+  plugins: [
+    function analytics(context) {
+      // Keep Docusaurus's production-only initialization and initial page view.
+      // Replace its unguarded route listener so unavailable analytics cannot break navigation.
+      const plugin = googleGtag(context, {
+        trackingID: ['G-M34S539HW3'],
+        anonymizeIP: true,
+      });
+      return plugin && {
+        ...plugin,
+        getClientModules: () => [require.resolve('./src/analytics.mjs')],
+      };
+    },
+  ],
   presets: [
     [
       'classic',
@@ -115,10 +126,16 @@ const config: Config = {
           filename: 'sitemap.xml',
           ignorePatterns: ['**/search'],
         },
-        blog: false,
-        gtag: {
-          trackingID: 'G-M34S539HW3',
-          anonymizeIP: true,
+        blog: {
+          blogTitle: 'Blog',
+          blogDescription: 'Notes on drawing schematics with Python, working with netlists and building CircuitGen.',
+          blogTagsListComponent: '@site/src/theme/BlogTagsListPage',
+          blogTagsPostsComponent: '@site/src/theme/BlogTagsPostsPage',
+          blogAuthorsPostsComponent: '@site/src/theme/Blog/Pages/BlogAuthorsPostsPage',
+          blogSidebarCount: 'ALL',
+          blogSidebarTitle: 'Blog',
+          showReadingTime: true,
+          feedOptions: {type: ['rss', 'atom']},
         },
         theme: {
           customCss: './src/css/custom.css',
@@ -132,7 +149,8 @@ const config: Config = {
       {
         hashed: 'filename',
         indexDocs: true,
-        indexBlog: false,
+        indexBlog: true,
+        ignoreFiles: ['blog/archive', 'blog/authors'],
         indexPages: true,
         language: ['en'],
         removeDefaultStopWordFilter: true,
@@ -143,6 +161,8 @@ const config: Config = {
   themeConfig: {
     image: 'img/banner-light.png',
     metadata: [
+      // Page-level metadata can override this default for blog articles.
+      {property: 'og:type', content: 'website'},
       {
         name: 'keywords',
         content: 'CircuitGen, Python circuit schematic generator, automatic circuit layout and routing, AI schematic generation, netlist-to-schematic conversion, circuit schematics, electronics',
@@ -161,6 +181,7 @@ const config: Config = {
       items: [
         {to: '/docs/getting-started', label: 'Docs', position: 'right'},
         {to: '/api', label: 'API', position: 'right'},
+        {to: '/blog', label: 'Blog', position: 'right'},
         {href: 'https://circuitgen.vercel.app/playground', label: 'Playground', position: 'right'},
         {to: '/help', label: 'Help', position: 'right'},
         {
