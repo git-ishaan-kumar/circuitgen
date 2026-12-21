@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="330" viewBox="0 0 480 330" role="img" aria-labelledby="title">
+  <title id="title">Text and JSON inputs converge on the same local engine</title>
+  <defs>
+    <marker id="end" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path fill="#0969da" d="M0 0 6 3 0 6Z"/></marker>
+    <style>text{font:17px sans-serif;text-anchor:middle;fill:#202124}rect{fill:#f6f8fa;stroke:#8c959f;rx:6}path.flow{fill:none;stroke:#0969da;stroke-width:2;marker-end:url(#end)}</style>
+  </defs>
+  <rect x="6" y="6" width="220" height="42"/><text x="116" y="33">Circuit description</text>
+  <path class="flow" d="M116 48V76"/>
+  <rect x="6" y="76" width="220" height="42"/><text x="116" y="103">AI provider</text>
+  <rect x="254" y="76" width="220" height="42"/><text x="364" y="103">Your JSON</text>
+  <path class="flow" d="M116 118V138H205V158"/><path class="flow" d="M364 118V138H275V158"/>
+  <rect x="108" y="158" width="264" height="42"/><text x="240" y="185" style="font-weight:600">Structured netlist</text>
+  <path class="flow" d="M240 200V226"/>
+  <rect x="26" y="226" width="428" height="98"/>
+  <text x="240" y="252">Local validation and electrical checks</text>
+  <text x="240" y="281">Layout and wire routing</text>
+  <text x="240" y="310">Render and export</text>
+</svg>
