@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="184" viewBox="0 0 480 184" role="img" aria-labelledby="title">
+  <title id="title">Conceptual detour around a blocked track</title>
+  <defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle r="2" fill="#afb8c1"/></pattern></defs>
+  <rect width="480" height="148" fill="url(#dots)"/>
+  <rect x="146" y="56" width="188" height="80" rx="5" fill="#eaeef2" stroke="#57606a"/>
+  <path d="M24 96H456" stroke="#bc4c00" stroke-width="2" stroke-dasharray="6 6"/>
+  <path d="M24 96H96V24H384V96H456" stroke-width="4" stroke="#0969da" fill="none"/>
+  <circle cx="24" cy="96" r="6" fill="#202124"/><circle cx="456" cy="96" r="6" fill="#202124"/>
+  <g fill="#202124" font-family="sans-serif" font-size="16" text-anchor="middle">
+    <text x="240" y="82">Component body</text><text x="240" y="121">Blocked track</text>
+    <text x="240" y="173">Conceptual route · four bends</text>
+  </g>
+</svg>

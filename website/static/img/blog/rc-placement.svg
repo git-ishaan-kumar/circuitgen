@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 833.2 321.0" width="833.2" height="321.0">
+<title>CircuitGen placement preview — NOT a wired schematic</title>
+<desc>Dashed lines indicate shared nets, not verified electrical wires. Routing is not implemented here.</desc>
+<style><![CDATA[
+.symbol{fill:none;stroke:#213149;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mark{fill:#213149;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+.name{fill:#17243c;font-family:Arial,sans-serif;font-size:17px;font-weight:700;text-anchor:middle}
+.value{fill:#3e506d;font-family:Arial,sans-serif;font-size:13px;text-anchor:middle}
+.pin{fill:#394b66;font-family:Arial,sans-serif;font-size:10px}
+.guide{stroke:#869bb4;stroke-width:1.8;stroke-dasharray:5 7;opacity:.60}
+.endpoint{fill:#4c6988}
+.hint{font-family:Arial,sans-serif;font-size:13px;fill:#6e7f93}
+]]></style>
+<text class="hint" x="18" y="27">PLACEMENT PREVIEW · dashed lines are NOT electrical wires</text>
+<line class="guide" data-net="INPUT" x1="399.20" y1="177.00" x2="128.60" y2="129.00"/>
+<line class="guide" data-net="OUTPUT" x1="687.20" y1="177.00" x2="495.20" y2="177.00"/>
+<line class="guide" data-net="RETURN" x1="783.20" y1="177.00" x2="128.60" y2="225.00"/>
+<g data-component="C1" data-type="capacitor">
+<g transform="translate(735.20 177.00) rotate(0)"><line x1="-48" y1="0" x2="-5.28" y2="0" class="symbol"/>
+<line x1="5.28" y1="0" x2="48" y2="0" class="symbol"/>
+<line x1="-5.28" y1="-21.6" x2="-5.28" y2="21.6" class="symbol"/>
+<line x1="5.28" y1="-21.6" x2="5.28" y2="21.6" class="symbol"/></g>
+<text class="name" x="735.20" y="132.40" text-anchor="middle">C1</text>
+<text class="value" x="735.20" y="227.60" text-anchor="middle">100 nF</text>
+<circle class="endpoint" data-pin="a" cx="687.20" cy="177.00" r="3"/>
+<circle class="endpoint" data-pin="b" cx="783.20" cy="177.00" r="3"/>
+</g>
+<g data-component="R1" data-type="resistor">
+<g transform="translate(447.20 177.00) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+<text class="name" x="447.20" y="132.40" text-anchor="middle">R1</text>
+<text class="value" x="447.20" y="227.60" text-anchor="middle">1.6 kΩ</text>
+<circle class="endpoint" data-pin="a" cx="399.20" cy="177.00" r="3"/>
+<circle class="endpoint" data-pin="b" cx="495.20" cy="177.00" r="3"/>
+</g>
+<g data-component="V1" data-type="ac_source">
+<g transform="translate(128.60 177.00) rotate(0)"><line x1="0" y1="-48" x2="0" y2="-24" class="symbol"/>
+<line x1="0" y1="24" x2="0" y2="48" class="symbol"/>
+<circle cx="0" cy="0" r="24" class="symbol"/>
+<path class="symbol" d="M -16.32 0 Q -8.16 -15.600000000000001 0 0 T 16.32 0"/></g>
+<text class="name" x="183.80" y="168.84" text-anchor="start">V1</text>
+<text class="value" x="183.80" y="194.76" text-anchor="start">1 V</text>
+<circle class="endpoint" data-pin="p" cx="128.60" cy="129.00" r="3"/>
+<circle class="endpoint" data-pin="n" cx="128.60" cy="225.00" r="3"/>
+</g>
+</svg>

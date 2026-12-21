@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="490" height="434" viewBox="0 0 490 434" role="img" aria-labelledby="title">
+  <title id="title">Automatic rendering of valid netlist dictionaries</title>
+  <defs>
+    <marker id="end" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path fill="#0969da" d="M0 0 6 3 0 6Z"/></marker>
+    <style>text{font:16px sans-serif;text-anchor:middle;fill:#202124}rect{fill:#f6f8fa;stroke:#8c959f;rx:6}.step{font-weight:600}path.flow{fill:none;stroke:#0969da;stroke-width:2;marker-end:url(#end)}</style>
+  </defs>
+  <rect x="80" y="4" width="330" height="42"/>
+  <text class="step" x="245" y="31">Normalize and validate netlist</text>
+  <path class="flow" d="M245 46V76"/>
+  <rect x="12" y="76" width="300" height="44"/>
+  <text x="162" y="104">Compact layout available?</text>
+  <path class="flow" d="M312 98H400V371H300"/>
+  <text x="351" y="88">Yes</text>
+  <path class="flow" d="M162 120V166"/>
+  <text x="187" y="149">No</text>
+  <rect x="12" y="166" width="300" height="44"/>
+  <text x="162" y="194">Exact bridge motif?</text>
+  <path class="flow" d="M312 188H400"/>
+  <text x="351" y="178">Yes</text>
+  <path class="flow" d="M162 210V254"/>
+  <text x="187" y="238">No</text>
+  <rect x="12" y="254" width="300" height="60"/>
+  <text class="step" x="162" y="279">Place, route and verify</text>
+  <text x="162" y="301">Optional verified optimization</text>
+  <path class="flow" d="M162 314V350"/>
+  <rect x="24" y="350" width="276" height="42"/>
+  <text class="step" x="162" y="377">Draw SVG and apply style</text>
+  <path class="flow" d="M162 392V408"/>
+  <text x="162" y="428">SVG · PNG · PDF</text>
+</svg>
