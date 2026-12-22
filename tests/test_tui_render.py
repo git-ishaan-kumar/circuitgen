@@ -81,7 +81,7 @@ def test_home_to_render_mode_navigation():
     asyncio.run(_run())
 
 
-def test_render_file_success_offline(tmp_path: Path):
+def test_render_file_success_offline(tmp_path: Path, submit_render):
     """Test rendering from a JSON file offline to an SVG output file."""
     netlist_file = tmp_path / "circuit.json"
     netlist_file.write_text(SAMPLE_VALID_NETLIST, encoding="utf-8")
@@ -104,15 +104,13 @@ def test_render_file_success_offline(tmp_path: Path):
             menu = app.screen.query_one("#render-file-menu", SelectableMenu)
             menu.cursor_index = 0  # render
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
 
             # Confirm directory creation modal if prompted
             if app.screen.__class__.__name__ == "CreateDirectoryModal":
                 modal_menu = app.screen.query_one(SelectableMenu)
                 modal_menu.focus()
-                await pilot.press("enter")
-                await pilot.pause()
+                await submit_render(pilot)
 
             # Should transition to RenderSuccessScreen
             assert isinstance(app.screen, RenderSuccessScreen)
@@ -124,7 +122,7 @@ def test_render_file_success_offline(tmp_path: Path):
     asyncio.run(_run())
 
 
-def test_render_paste_success_offline(tmp_path: Path):
+def test_render_paste_success_offline(tmp_path: Path, submit_render):
     """Test rendering from pasted JSON offline to an SVG output file."""
     out_dir = tmp_path / "paste_output"
     svg_filename = "pasted_circuit.svg"
@@ -146,15 +144,13 @@ def test_render_paste_success_offline(tmp_path: Path):
             menu = app.screen.query_one("#render-paste-menu", SelectableMenu)
             menu.cursor_index = 0  # render
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
 
             # Confirm directory creation if prompted
             if app.screen.__class__.__name__ == "CreateDirectoryModal":
                 modal_menu = app.screen.query_one(SelectableMenu)
                 modal_menu.focus()
-                await pilot.press("enter")
-                await pilot.pause()
+                await submit_render(pilot)
 
             assert isinstance(app.screen, RenderSuccessScreen)
             assert expected_svg.exists()
@@ -164,7 +160,7 @@ def test_render_paste_success_offline(tmp_path: Path):
     asyncio.run(_run())
 
 
-def test_blank_output_directory_uses_working_directory(tmp_path: Path, monkeypatch):
+def test_blank_output_directory_uses_working_directory(tmp_path: Path, monkeypatch, submit_render):
     monkeypatch.chdir(tmp_path)
     output = tmp_path / "root-circuit.svg"
 
@@ -179,15 +175,14 @@ def test_blank_output_directory_uses_working_directory(tmp_path: Path, monkeypat
             menu = app.screen.query_one("#render-paste-menu", SelectableMenu)
             menu.cursor_index = 0
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
             assert isinstance(app.screen, RenderSuccessScreen)
             assert output.exists()
 
     asyncio.run(_run())
 
 
-def test_render_file_missing_and_invalid_json(tmp_path: Path):
+def test_render_file_missing_and_invalid_json(tmp_path: Path, submit_render):
     """Test error feedback when netlist file is missing or contains invalid JSON."""
     async def _run():
         app = CircuitGenApp()
@@ -200,8 +195,7 @@ def test_render_file_missing_and_invalid_json(tmp_path: Path):
             menu = app.screen.query_one("#render-file-menu", SelectableMenu)
             menu.cursor_index = 0
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
 
             status = app.screen.query_one("#render-file-status", Static)
             assert "File not found" in str(status.content)
@@ -211,8 +205,7 @@ def test_render_file_missing_and_invalid_json(tmp_path: Path):
             bad_json_file.write_text("{\n  broken json", encoding="utf-8")
             app.screen.query_one("#render-input-file", EnhancedInput).value = str(bad_json_file)
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
 
             status = app.screen.query_one("#render-file-status", Static)
             assert "Line" in str(status.content)
@@ -220,7 +213,7 @@ def test_render_file_missing_and_invalid_json(tmp_path: Path):
     asyncio.run(_run())
 
 
-def test_render_engine_validation_failure(tmp_path: Path):
+def test_render_engine_validation_failure(tmp_path: Path, submit_render):
     """Test honest error reporting when JSON is valid syntax but fails engine validation."""
     invalid_file = tmp_path / "invalid_components.json"
     invalid_file.write_text(SAMPLE_INVALID_NETLIST, encoding="utf-8")
@@ -235,8 +228,7 @@ def test_render_engine_validation_failure(tmp_path: Path):
             menu = app.screen.query_one("#render-file-menu", SelectableMenu)
             menu.cursor_index = 0
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
 
             status = app.screen.query_one("#render-file-status", Static)
             assert "Invalid netlist" in str(status.content)
@@ -244,7 +236,7 @@ def test_render_engine_validation_failure(tmp_path: Path):
     asyncio.run(_run())
 
 
-def test_render_overwrite_guard(tmp_path: Path):
+def test_render_overwrite_guard(tmp_path: Path, submit_render):
     """Test that existing output file triggers OverwriteModal, and Cancel preserves existing file."""
     existing_file = tmp_path / "existing.svg"
     existing_file.write_text("original content", encoding="utf-8")
@@ -265,8 +257,7 @@ def test_render_overwrite_guard(tmp_path: Path):
             menu = app.screen.query_one("#render-file-menu", SelectableMenu)
             menu.cursor_index = 0
             menu.focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
 
             # OverwriteModal should appear
             assert app.screen.__class__.__name__ == "OverwriteModal"

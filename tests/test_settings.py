@@ -225,7 +225,7 @@ def test_provider_discovery_updates_draft(settings_env):
         asyncio.run(run())
 
 
-def test_render_applies_output_settings(settings_env, tmp_path):
+def test_render_applies_output_settings(settings_env, tmp_path, submit_render):
     source = tmp_path / "example.json"
     source.write_text(json.dumps(example()), encoding="utf-8")
     config = AppConfig(
@@ -242,13 +242,12 @@ def test_render_applies_output_settings(settings_env, tmp_path):
             app.screen.query_one("#render-input-file", EnhancedInput).value = str(source)
             app.screen.query_one("#render-filename", EnhancedInput).value = "example.svg"
             app.screen.query_one(SelectableMenu).focus()
-            await pilot.press("enter")
-            await pilot.pause()
+            await submit_render(pilot)
             assert isinstance(app.screen, RenderSuccessScreen)
 
     with patch("circuitgen.tui.screens.render.open_file_in_system_viewer", return_value=(True, "")) as viewer:
         asyncio.run(run())
-    viewer.assert_called_once_with(tmp_path / "example.svg")
+    viewer.assert_called_once_with(tmp_path.resolve() / "example.svg")
     assert 'height="100%" fill="black"' in (tmp_path / "example.svg").read_text(encoding="utf-8")
     assert json.loads((tmp_path / "example.netlist.json").read_text(encoding="utf-8")) == example()
     assert json.loads(source.read_text(encoding="utf-8")) == example()

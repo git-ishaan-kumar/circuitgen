@@ -12,6 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -34,4 +35,7 @@ jobs:
       - name: Run offline tests
         env:
           CIRCUITGEN_CONFIG_DIR: ${{ runner.temp }}/circuitgen-config
-        run: python -m pytest -q -rs tests
+        run: >-
+          python -m pytest -v -rs --durations=10
+          -o faulthandler_timeout=300
+          -o faulthandler_exit_on_timeout=true tests

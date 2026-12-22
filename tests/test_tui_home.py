@@ -199,11 +199,11 @@ def test_ctrl_q_exits_from_subpages_and_modals(screen_factory):
         app = CircuitGenApp()
         async with app.run_test(size=(80, 24)) as pilot:
             page = screen_factory()
-            app.push_screen(page)
-            await pilot.pause()
+            await app.push_screen(page)
+            await pilot.wait_for_scheduled_animations()
             assert app.screen is page
-            await pilot.press("ctrl+q")
-            await pilot.pause()
+            # Do not schedule another Pilot refresh on widgets during shutdown.
+            await asyncio.wait_for(pilot.press("ctrl+q"), timeout=30)
             assert not app.is_running
 
     asyncio.run(_run())

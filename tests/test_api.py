@@ -104,7 +104,7 @@ class TestPublicAPI(unittest.TestCase):
             out_file = Path(tmp) / "circuit.svg"
             res = from_netlist(SAMPLE_NETLIST, output=out_file)
             self.assertTrue(out_file.exists())
-            self.assertEqual(res.output_path, str(out_file))
+            self.assertEqual(res.output_path, str(out_file.resolve()))
             self.assertEqual(out_file.read_text(encoding="utf-8"), res.svg)
 
     def test_relative_output_path_uses_root_directory(self):
@@ -113,7 +113,7 @@ class TestPublicAPI(unittest.TestCase):
             try:
                 os.chdir(tmp)
                 res = from_netlist(SAMPLE_NETLIST, output="circuit.svg")
-                self.assertEqual(res.output_path, str(Path(tmp) / "circuit.svg"))
+                self.assertEqual(res.output_path, str(Path(tmp).resolve() / "circuit.svg"))
                 self.assertTrue((Path(tmp) / "circuit.svg").exists())
             finally:
                 os.chdir(original_dir)
@@ -124,7 +124,7 @@ class TestPublicAPI(unittest.TestCase):
             try:
                 os.chdir(tmp)
                 res = from_netlist(SAMPLE_NETLIST)
-                self.assertEqual(res.output_path, str(Path(tmp) / "circuit.svg"))
+                self.assertEqual(res.output_path, str(Path.cwd() / "circuit.svg"))
                 self.assertTrue((Path(tmp) / "circuit.svg").exists())
             finally:
                 os.chdir(original_dir)
@@ -135,7 +135,7 @@ class TestPublicAPI(unittest.TestCase):
             try:
                 os.chdir(tmp)
                 res = from_netlist(SAMPLE_NETLIST, output="")
-                self.assertEqual(res.output_path, str(Path(tmp) / "circuit.svg"))
+                self.assertEqual(res.output_path, str(Path.cwd() / "circuit.svg"))
                 self.assertTrue((Path(tmp) / "circuit.svg").exists())
             finally:
                 os.chdir(original_dir)
@@ -146,8 +146,8 @@ class TestPublicAPI(unittest.TestCase):
             out_file = Path(tmp) / "sub" / "saved.svg"
             returned_path = res.save(out_file)
             self.assertTrue(out_file.exists())
-            self.assertEqual(returned_path, str(out_file))
-            self.assertEqual(res.output_path, str(out_file))
+            self.assertEqual(returned_path, str(out_file.resolve()))
+            self.assertEqual(res.output_path, str(out_file.resolve()))
 
     def test_from_netlist_invalid_raises(self):
         with self.assertRaises(CircuitError):

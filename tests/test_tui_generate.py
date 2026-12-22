@@ -277,13 +277,17 @@ def test_quit_does_not_wait_for_provider_or_save(config, tmp_path):
             await open_generate(app, pilot)
             await select(app, pilot, "generate")
             assert await asyncio.to_thread(started.wait, 2)
+            assert not returned.is_set()
+            # Measure Ctrl+Q through teardown, excluding startup and navigation.
+            loop = asyncio.get_running_loop()
+            quit_started = loop.time()
             await pilot.press("ctrl+q")
-            await pilot.pause()
             assert not app.is_running
+        assert loop.time() - quit_started < 3
 
     with patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=slow):
         try:
-            asyncio.run(asyncio.wait_for(run(), 3))
+            asyncio.run(asyncio.wait_for(run(), 30))
             assert not returned.is_set()
         finally:
             finish.set()
