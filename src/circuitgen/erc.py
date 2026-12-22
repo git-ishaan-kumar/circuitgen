@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from ._netlist_json import parse_json
 from .engine import CircuitError, CircuitModel, validate_model
 from .values import parse_quantity
 
@@ -283,7 +284,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         text = sys.stdin.read() if args.netlist == "-" else Path(args.netlist).read_text(encoding="utf-8")
-        raw = json.loads(text)
+        raw = parse_json(text)
         report = check_electrical_rules(raw)
     except (OSError, ValueError, CircuitError) as error:
         if args.json:

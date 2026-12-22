@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Literal
 
+from ._netlist_json import format_json
 from ._output import write_atomic
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic
@@ -76,13 +77,17 @@ def _image(source: ExportInput, name: str, options: ImageOptions | None) -> Expo
     return ExportResult(name, encode_schematic(svg, name))
 
 
+def _json(source: ExportInput, name: str, options: ImageOptions | None) -> ExportResult:
+    return ExportResult(name, format_json(source.data))
+
+
 # Readers can be registered independently by format name. Recognition alone
 # must never enable a download or imply that a format can be imported.
 _IMAGE_TYPES = {"svg": "image/svg+xml", "png": "image/png", "pdf": "application/pdf"}
 FORMATS = (
     *(Format(name, f".{name}", _IMAGE_TYPES[name], image=True, encoder=_image)
       for name in OUTPUT_FORMATS),
-    Format("json", ".json", "application/json"),
+    Format("json", ".json", "application/json", encoder=_json),
     Format("kicad", ".kicad_sch", "application/octet-stream"),
     Format("spice", ".cir", "application/octet-stream"),
 )

@@ -22,7 +22,7 @@ def data():
 
 def test_capabilities_keep_image_contract():
     assert export.OUTPUT_FORMATS == ("svg", "png", "pdf")
-    assert tuple(f.name for f in dispatch.FORMATS if f.can_export) == export.OUTPUT_FORMATS
+    assert tuple(f.name for f in dispatch.FORMATS if f.can_export) == (*export.OUTPUT_FORMATS, "json")
     assert len({f.extension for f in dispatch.FORMATS}) == len(dispatch.FORMATS)
     assert resolve_format("svg").media_type == "image/svg+xml"
     with pytest.raises(ValueError):
@@ -57,7 +57,7 @@ def test_invalid_requests(name, path, code):
     assert error.value.diagnostic.code == code
 
 
-@pytest.mark.parametrize("suffix", [".cir", ".kicad_sch", ".json"])
+@pytest.mark.parametrize("suffix", [".cir", ".kicad_sch"])
 def test_pending_formats_never_fall_back_to_images(data, tmp_path, suffix):
     path = tmp_path / ("out" + suffix)
     with patch.object(dispatch, "make_svg_from_netlist") as draw:

@@ -1372,7 +1372,7 @@ def make_placement_preview_svg(model: CircuitModel) -> str:
 
 if __name__ == "__main__":
     import argparse
-    import json
+    from ._netlist_json import parse_json
     from pathlib import Path
 
     parser = argparse.ArgumentParser(description="Preview component placement (no electrical wire routing)")
@@ -1381,7 +1381,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     from .engine import validate_model
 
-    raw = json.loads(args.netlist.read_text(encoding="utf-8"))
+    raw = parse_json(args.netlist.read_text(encoding="utf-8"))
     result = make_placement_preview_svg(validate_model(raw))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(result, encoding="utf-8")

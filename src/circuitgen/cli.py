@@ -283,6 +283,7 @@ def _validation_json_payload(result: Any) -> dict[str, Any]:
 
 def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from circuitgen import CircuitError, from_netlist, validate
+    from circuitgen._netlist_json import parse_json
     from circuitgen.ai import generate_netlist
     from circuitgen.tui.services.config import ConfigService
     from circuitgen.tui.services.credentials import CredentialService
@@ -317,11 +318,9 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             if len(text.encode("utf-8")) > FileIOService.MAX_JSON_BYTES:
                 raise ValueError("Netlist is too large.")
             try:
-                data = json.loads(text)
+                data = parse_json(text)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON at line {exc.lineno}, column {exc.colno}.") from None
-            if not isinstance(data, dict):
-                raise ValueError("Netlist JSON must be an object.")
             if args.command == "validate":
                 result = validate(data)
                 if getattr(args, "json", False):

@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from ._netlist_json import parse_json
 from .engine import CircuitError, validate_model
 from .credentials import resolve_api_key
 from .electrical_design import (apply_design_corrections, check_design_targets,
@@ -381,11 +382,9 @@ def _parse_netlist(raw: str, provider: str, *, clarify: bool = False) -> dict[st
         text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"\s*```$", "", text).strip()
     try:
-        decoded = json.loads(text)
+        decoded = parse_json(text)
     except (ValueError, TypeError) as exc:
         raise CircuitError(f"{provider} did not return valid netlist JSON") from exc
-    if not isinstance(decoded, dict):
-        raise CircuitError(f"{provider} JSON was not an object")
     if decoded.get("status") in ("refused", "out_of_scope"):
         raise RequestDecisionError(decoded["status"])
     if clarify and set(decoded) == {"question"}:

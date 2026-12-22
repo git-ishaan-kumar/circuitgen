@@ -905,7 +905,7 @@ def make_routed_svg(model: CircuitModel, *, optimize: bool = False, color: str =
 
 if __name__ == '__main__':
     import argparse
-    import json
+    from ._netlist_json import parse_json
     from .engine import validate_model
     parser = argparse.ArgumentParser(description='Render a verified routed SVG schematic')
     parser.add_argument('netlist', type=Path)
@@ -913,7 +913,7 @@ if __name__ == '__main__':
     parser.add_argument('--color', default='#000000', help='Ink color, e.g. #000000 or #cc0000')
     parser.add_argument('--optimize', action='store_true', help='Try verified compact placement candidates')
     args = parser.parse_args()
-    data = json.loads(args.netlist.read_text(encoding='utf-8'))
+    data = parse_json(args.netlist.read_text(encoding='utf-8'))
     artwork = make_routed_svg(validate_model(data), optimize=args.optimize, color=args.color)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(artwork, encoding='utf-8')

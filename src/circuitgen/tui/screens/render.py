@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import subprocess
 import sys
@@ -16,6 +15,7 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Header, Static
 
+from circuitgen._netlist_json import format_json
 from circuitgen.api import from_netlist, validate
 from circuitgen.export import OUTPUT_FORMATS
 from circuitgen.tui.services.background import run_background_stage
@@ -95,7 +95,7 @@ def write_outputs(schematic: str | bytes, dest: Path, data: dict[str, Any],
     if not ok:
         return False, message
     if sidecar:
-        content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        content = format_json(data)
         ok, message = FileIOService.save_output(content, sidecar, sidecar in approved)
         if not ok:
             return True, f"Schematic saved. Could not save JSON: {message}"
@@ -756,7 +756,7 @@ class ViewNetlistScreen(Screen[None]):
         self.back_label = back_label
 
     def compose(self) -> ComposeResult:
-        json_str = json.dumps(self.netlist, indent=2)
+        json_str = format_json(self.netlist)
 
         yield Header(show_clock=False)
         with Container(id="home-container"):
@@ -796,7 +796,7 @@ class ViewNetlistScreen(Screen[None]):
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
         if key == "copy":
-            self.app.copy_to_clipboard(json.dumps(self.netlist, indent=2))
+            self.app.copy_to_clipboard(format_json(self.netlist))
             try:
                 self.query_one("#netlist-view-status", Static).update("✓ JSON copied to clipboard.")
             except Exception:

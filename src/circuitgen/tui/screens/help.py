@@ -1,7 +1,6 @@
 """Short, task-focused help inside the terminal."""
 from __future__ import annotations
 
-import json
 import webbrowser
 
 from textual.app import ComposeResult
@@ -10,6 +9,7 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Header, Static
 
+from ..._netlist_json import format_json
 from ..widgets import MenuItem, SelectableMenu
 
 DOCUMENTATION_URL = "https://git-ishaan-kumar.github.io/circuitgen/"
@@ -33,7 +33,7 @@ EXAMPLES = {
     "led": ("Simple LED circuit", "A 9V battery connected to a red LED through a 330Ω resistor."),
     "series": ("Series resistors", "A 9V battery connected to two resistors in series, forming a closed loop."),
     "parallel": ("Parallel resistors", "A 9V battery connected to two resistors in parallel, forming two branches."),
-    "json": ("JSON netlist", json.dumps(LED_NETLIST, indent=2, ensure_ascii=False)),
+    "json": ("JSON netlist", format_json(LED_NETLIST)),
 }
 
 COMMANDS = {

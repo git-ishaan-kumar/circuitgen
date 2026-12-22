@@ -33,6 +33,8 @@ A netlist is a JSON object with two arrays: `components` and `nets`. Start with 
 
 Each item in `components` describes one part. Each item in `nets` describes one electrical connection shared by one or more component terminals.
 
+Save netlist files as UTF-8 JSON. The current format is unversioned. Only `components` and `nets` are allowed at the top level. CircuitGen rejects unknown fields, including `version` and `schema_version`. The CLI and terminal interface also reject duplicate JSON keys and nonstandard numbers such as `NaN` and `Infinity`.
+
 To edit and render a netlist interactively, open the [CircuitGen Playground](https://circuitgen.vercel.app/playground). It provides a browser-based JSON editor, schematic customization, and SVG, PNG, PDF, and JSON downloads.
 
 ## Built-in components

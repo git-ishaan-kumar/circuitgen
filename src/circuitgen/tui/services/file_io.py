@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..._netlist_json import parse_json
 from ..._output import write_atomic
 
 
@@ -45,17 +46,12 @@ class FileIOService:
             )
 
         try:
-            data = json.loads(text)
+            data = parse_json(text)
         except json.JSONDecodeError as exc:
             msg = f"Line {exc.lineno}, column {exc.colno}: {exc.msg}."
             return None, msg, (exc.lineno, exc.colno)
-
-        if not isinstance(data, dict):
-            return (
-                None,
-                "Netlist JSON must be a top-level dictionary/object.",
-                (1, 1),
-            )
+        except ValueError as exc:
+            return None, str(exc), (1, 1)
 
         if "components" not in data:
             return (
