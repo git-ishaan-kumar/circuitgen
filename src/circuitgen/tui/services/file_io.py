@@ -9,11 +9,11 @@ Adheres to:
 from __future__ import annotations
 
 import json
-import os
 import re
-import tempfile
 from pathlib import Path
 from typing import Any
+
+from ..._output import write_atomic
 
 
 class FileIOService:
@@ -201,40 +201,10 @@ class FileIOService:
         if not ok:
             return False, err
 
-        # Write to temporary file in the same directory, then atomic rename
-        tmp_file: tempfile.NamedTemporaryFile | None = None
-        tmp_path: Path | None = None
         try:
-            with tempfile.NamedTemporaryFile(
-                mode="wb",
-                dir=str(parent_dir),
-                prefix=f".tmp_{destination.stem}_",
-                suffix=".tmp",
-                delete=False,
-            ) as tmp_file:
-                tmp_path = Path(tmp_file.name)
-                tmp_file.write(content.encode("utf-8") if isinstance(content, str) else content)
-                tmp_file.flush()
-                os.fsync(tmp_file.fileno())
-
-            if allow_overwrite:
-                os.replace(tmp_path, destination)
-            else:
-                os.link(tmp_path, destination)
-                tmp_path.unlink()
+            write_atomic(destination, content, overwrite=allow_overwrite)
             return True, str(destination)
-
         except PermissionError:
-            if tmp_path and tmp_path.exists():
-                try:
-                    tmp_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
             return False, f"Permission denied writing to destination: {destination}"
         except OSError as exc:
-            if tmp_path and tmp_path.exists():
-                try:
-                    tmp_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
             return False, f"Failed to save file: {exc}"
