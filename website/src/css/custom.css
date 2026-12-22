@@ -37,7 +37,7 @@
 .navbar__brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 10px;
 }
 
 .navbar {
@@ -46,17 +46,18 @@
 }
 
 .navbar__logo {
-  width: 2rem;
-  height: 2rem;
-  margin-right: 0.15rem;
-}
-
-[data-theme='light'] .navbar__logo {
-  filter: invert(1);
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  margin-right: 0;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .navbar__title {
-  font-weight: 550;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: -0.015em;
 }
 

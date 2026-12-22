@@ -176,7 +176,7 @@ const config: Config = {
       title: 'CircuitGen',
       logo: {
         alt: 'CircuitGen',
-        src: 'img/icon-dark.svg',
+        src: 'img/icon.svg',
       },
       items: [
         {to: '/docs/getting-started', label: 'Docs', position: 'right'},

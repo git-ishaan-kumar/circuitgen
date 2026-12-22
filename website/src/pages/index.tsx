@@ -1,8 +1,10 @@
 import {useState, type ReactNode} from 'react';
 import CodeBlock from '@theme/CodeBlock';
 import Layout from '@theme/Layout';
+import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import styles from './index.module.css';
 
 const installCommand = 'pip install circuitgen';
@@ -32,6 +34,8 @@ const features = [
 ];
 
 export default function Home(): ReactNode {
+  const {siteConfig} = useDocusaurusContext();
+  const homeTitle = `${siteConfig.title} | ${siteConfig.tagline}`;
   const [copied, setCopied] = useState(false);
   const logo = useBaseUrl('/img/icon-dark.svg');
   const darkSchematic = useBaseUrl('/img/example-dark.svg');
@@ -49,15 +53,18 @@ export default function Home(): ReactNode {
 
   return (
     <Layout
-      title="Circuit Schematic Generator and Browser Playground"
       description="CircuitGen is a Python library and CLI for AI schematic generation and offline JSON netlist rendering. Try netlists in the browser playground without installing CircuitGen or using an API key.">
+      <Head>
+        <title>{homeTitle}</title>
+        <meta property="og:title" content={homeTitle} />
+      </Head>
       <main className={styles.main}>
         <section className={styles.hero}>
           <div className={styles.brand}>
             <img className={styles.logo} src={logo} alt="" aria-hidden="true" />
             <h1>CircuitGen</h1>
           </div>
-          <p className={styles.tagline}>Generate circuit schematics from text descriptions or netlists.</p>
+          <p className={styles.tagline}>{siteConfig.tagline}</p>
           <div className={styles.actions}>
             <Link className="button button--primary button--lg" to="/docs/getting-started">Get Started</Link>
             <Link className="button button--secondary button--lg" to="/api">API Reference</Link>

@@ -1,11 +1,11 @@
 import { access, cp, mkdir } from "node:fs/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const playground = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repository = path.resolve(playground, "..");
 const publicDir = path.join(playground, "public");
-const websiteAssetGenerator = path.join(repository, "website", "scripts", "copy-assets.mjs");
+const logo = path.join(repository, "assets", "icon.svg");
 const exampleNames = [
   "led",
   "rc_low_pass",
@@ -17,16 +17,12 @@ const exampleNames = [
   "controller",
 ];
 
-// Website icon SVGs are generated and intentionally ignored by Git.
-// Rebuild them from tracked root assets before copying playground assets.
-await import(pathToFileURL(websiteAssetGenerator).href);
-
 const requiredSources = [
   ...exampleNames.flatMap((name) => [
     path.join(repository, "examples", `${name}.json`),
     path.join(repository, "website", "static", "img", `${name}-light.svg`),
   ]),
-  path.join(repository, "website", "static", "img", "icon-dark.svg"),
+  logo,
   path.join(repository, "website", "static", "img", "favicon.ico"),
 ];
 await Promise.all(requiredSources.map((source) => access(source)));
@@ -37,5 +33,5 @@ for (const name of exampleNames) {
   await cp(path.join(repository, "examples", `${name}.json`), path.join(publicDir, "examples", `${name}.json`));
   await cp(path.join(repository, "website", "static", "img", `${name}-light.svg`), path.join(publicDir, "schematics", `${name}.svg`));
 }
-await cp(path.join(repository, "website", "static", "img", "icon-dark.svg"), path.join(publicDir, "circuitgen-mark.svg"));
+await cp(logo, path.join(publicDir, "circuitgen-mark.svg"));
 await cp(path.join(repository, "website", "static", "img", "favicon.ico"), path.join(publicDir, "favicon.ico"));

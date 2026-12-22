@@ -19,7 +19,7 @@ for (const name of [
 
 for (const name of [
   'icon-dark.svg',
-  'icon-light.svg',
+  'icon.svg',
   'example-dark.svg',
   'example-light.svg',
 ]) {

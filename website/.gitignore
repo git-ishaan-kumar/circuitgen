@@ -3,6 +3,7 @@
 
 # Copied from the canonical root assets before start/build
 /static/img/icon-dark.svg
+/static/img/icon.svg
 /static/img/icon-light.svg
 /static/img/favicon.svg
 /static/img/example-dark.svg
