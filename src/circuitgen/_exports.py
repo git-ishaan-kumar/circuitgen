@@ -1,7 +1,7 @@
 """Internal netlist export dispatch. Legacy image APIs keep their own defaults."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Literal
 
@@ -17,7 +17,8 @@ class ExportDiagnostic:
     code: Literal[
         "unsupported_format", "missing_format", "format_conflict", "invalid_option",
         "invalid_netlist", "unsupported_component", "missing_field",
-        "serialization_failed", "invalid_path", "already_exists", "write_failed",
+        "invalid_value", "invalid_reference", "missing_model", "invalid_connection",
+        "floating_net", "dangling_net", "serialization_failed", "invalid_path", "already_exists", "write_failed",
     ]
     message: str
     component: str | None = None
@@ -38,6 +39,8 @@ class ExportResult:
     content: str | bytes
     diagnostics: tuple[ExportDiagnostic, ...] = ()
     output_path: Path | None = None
+    device_map: dict[str, str] = field(default_factory=dict)
+    net_map: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -48,10 +51,19 @@ class ImageOptions:
 
 
 @dataclass(frozen=True)
+class SpiceOptions:
+    reference_net: str | None = None
+    # Explicitly opt each AC voltage source into small-signal analysis.
+    # Its netlist value supplies the magnitude in volts.
+    ac_phase_degrees: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class ExportInput:
     # Keep the original values and explicit pin declarations alongside connectivity.
     data: dict[str, Any]
     model: CircuitModel
+    spice: SpiceOptions | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +93,12 @@ def _json(source: ExportInput, name: str, options: ImageOptions | None) -> Expor
     return ExportResult(name, format_json(source.data))
 
 
+def _spice(source: ExportInput, name: str, options: ImageOptions | None) -> ExportResult:
+    from ._spice import serialize
+
+    return serialize(source)
+
+
 # Readers can be registered independently by format name. Recognition alone
 # must never enable a download or imply that a format can be imported.
 _IMAGE_TYPES = {"svg": "image/svg+xml", "png": "image/png", "pdf": "application/pdf"}
@@ -89,7 +107,7 @@ FORMATS = (
       for name in OUTPUT_FORMATS),
     Format("json", ".json", "application/json", encoder=_json),
     Format("kicad", ".kicad_sch", "application/octet-stream"),
-    Format("spice", ".cir", "application/octet-stream"),
+    Format("spice", ".cir", "application/octet-stream", encoder=_spice),
 )
 
 
@@ -118,7 +136,10 @@ def resolve_format(output_format: str | None = None, output: Path | None = None)
     return selected
 
 
-def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None) -> ExportResult:
+def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
+            spice: SpiceOptions | None) -> ExportResult:
+    if spice is not None and (target.name != "spice" or not isinstance(spice, SpiceOptions)):
+        raise ExportError(ExportDiagnostic("invalid_option", "SpiceOptions require SPICE output."))
     if image is not None and not isinstance(image, ImageOptions):
         raise ExportError(ExportDiagnostic("invalid_option", "Expected ImageOptions."))
     if image is not None and not target.image:
@@ -128,7 +149,7 @@ def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None) ->
         raise ExportError(ExportDiagnostic(
             "unsupported_format", f"Export to {target.name} is unavailable."))
     try:
-        source = ExportInput(data, validate_model(data))
+        source = ExportInput(data, validate_model(data), spice)
     except CircuitError as exc:
         raise ExportError(ExportDiagnostic("invalid_netlist", str(exc))) from exc
     try:
@@ -144,13 +165,15 @@ def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None) ->
 
 
 def encode_netlist(data: dict[str, Any], *, output_format: str,
-                   image: ImageOptions | None = None) -> ExportResult:
-    return _encode(data, resolve_format(output_format), image)
+                   image: ImageOptions | None = None,
+                   spice: SpiceOptions | None = None) -> ExportResult:
+    return _encode(data, resolve_format(output_format), image, spice)
 
 
 def export_netlist(data: dict[str, Any], *, output: str | Path,
                    output_format: str | None = None, overwrite: bool = False,
-                   image: ImageOptions | None = None) -> ExportResult:
+                   image: ImageOptions | None = None,
+                   spice: SpiceOptions | None = None) -> ExportResult:
     """Serialize before touching the destination. Never infer an image fallback."""
     if not isinstance(overwrite, bool):
         raise ExportError(ExportDiagnostic("invalid_option", "overwrite must be a boolean."))
@@ -161,7 +184,7 @@ def export_netlist(data: dict[str, Any], *, output: str | Path,
     except (TypeError, RuntimeError) as exc:
         raise ExportError(ExportDiagnostic("invalid_path", str(exc))) from exc
     target = resolve_format(output_format, path)
-    result = _encode(data, target, image)
+    result = _encode(data, target, image, spice)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
