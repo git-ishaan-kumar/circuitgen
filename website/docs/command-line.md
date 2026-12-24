@@ -158,6 +158,40 @@ circuit render led.json --color "#3366AA" --optimize -o led.svg
 
 Rendering is offline. It applies saved schematic appearance settings and does not use provider keys.
 
+### Export a netlist
+
+The development version adds `circuit export`. Download the LED and [RC low-pass filter](/docs/examples#rc-low-pass-filter) examples and run these commands in the download directory.
+
+```sh
+circuit export led.json -o led.kicad_sch
+circuit export led.json -o copy.json
+circuit export rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0 --json
+circuit export led.json --format svg -o figure --color "#336699"
+```
+
+Choose one input. A filename or `--stdin` reads JSON offline. Use `--description` to request a netlist from the provider and model configured in Settings, or pass `--provider` and `--model` with the description.
+
+```sh
+circuit export --description "A 9 V battery in series with a 360 ohm resistor and a red LED" -o proposal.json
+```
+
+Review the saved JSON before exporting the same circuit to other formats. Only the description requires a provider request.
+
+| Option | Behavior |
+| --- | --- |
+| `-o FILE`, `--output FILE` | Required. The suffix selects `.json`, `.kicad_sch`, `.cir`, `.svg`, `.png`, or `.pdf`. Missing parent directories are created. |
+| `--format` | Use `json`, `kicad`, `spice`, `svg`, `png`, or `pdf`. Required for extensionless files. An existing suffix must agree. |
+| `--force` | Allow replacement of an existing file. |
+| `--reference-net NAME` | Select SPICE node 0. Required unless a connected ground marker supplies the reference. |
+| `--ac-phase ID=DEGREES` | Repeat once per AC voltage source for SPICE small-signal analysis. |
+| `--color HEX`, `--optimize` | Set image ink color or enable layout optimization for SVG, PNG, and PDF only. |
+| `--quiet`, `-q` | Suppress routine success output. Warnings and errors still go to stderr. |
+| `--json` | Print a status object to stdout, even with `--quiet`. The file format still comes from the output path or `--format`. |
+
+Exit code `0` means the file was saved. Export or input failures return `1`. Argument parsing errors return `2` and print usage to stderr. JSON status includes `ok`, the output path and format, device and net mappings, and diagnostics on success, or an `error` object on failure.
+
+See the [supported components and format limits](/docs/python#export-a-netlist). Run `circuit erc` separately for electrical checks.
+
 ### Validate a netlist
 
 ```sh
@@ -289,6 +323,6 @@ If **Credential Storage** warns, set the provider's environment variable. The CL
 | `--version`, `-v` | Print the CircuitGen version and exit. |
 | `--debug` | Enable diagnostic traceback output. Use `circuit --debug COMMAND` for global debug mode; `python -m circuitgen doctor --debug` is also supported. |
 
-`--stdin` cannot be combined with a description or input filename. `--force` applies only to commands that save a schematic. The output extension must be `.svg`, `.png`, or `.pdf`.
+`--stdin` cannot be combined with a description or input filename. Use `--force` to replace an existing output file. The `generate` and `render` commands accept `.svg`, `.png`, or `.pdf`. Use `export` for additional formats.
 
 

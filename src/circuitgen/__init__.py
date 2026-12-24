@@ -18,8 +18,13 @@ from .api import (
 )
 from .engine import CircuitError, CircuitModel
 from .ai import (ClarificationRequired, NetlistGenerationError,
-                 RequestDecision, RequestDecisionError, decide_request)
+                 RequestDecision, RequestDecisionError, decide_request, generate_netlist)
 from .export import SchematicStyle
+from ._exports import (
+    ExportDiagnostic, ExportError, ExportResult, ImageOptions, SpiceOptions,
+    encode_netlist, export_netlist,
+)
+from ._netlist_json import load_netlist
 
 __all__ = [
     "CircuitResult",
@@ -27,6 +32,15 @@ __all__ = [
     "ValidationResult",
     "from_netlist",
     "generate",
+    "generate_netlist",
+    "load_netlist",
+    "encode_netlist",
+    "export_netlist",
+    "ExportDiagnostic",
+    "ExportError",
+    "ExportResult",
+    "ImageOptions",
+    "SpiceOptions",
     "list_providers",
     "list_symbols",
     "render",

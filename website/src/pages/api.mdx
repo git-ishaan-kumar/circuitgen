@@ -89,6 +89,37 @@ result = generate(
 )
 ```
 
+### `generate_netlist()` {#generate-netlist}
+
+```python
+generate_netlist(user_prompt, provider=None, model=None, correction="", api_key=None,
+                 *, timeout=120, retry_transient=False, clarify=False, on_model=None)
+```
+
+Returns a validated netlist dictionary without rendering or saving a schematic. Supply a provider and model as for [`generate()`](#generate). An optional `on_model` callback receives the selected model ID on success.
+
+### `load_netlist()` {#load-netlist}
+
+`load_netlist(path)` reads UTF-8 JSON from a string or `Path`, validates the structure and returns the original dictionary. File errors raise `OSError`, decoding and JSON errors raise `ValueError`, and structural failures raise `CircuitError`.
+
+### `export_netlist()` and `encode_netlist()` {#export-netlist}
+
+```python
+export_netlist(data, *, output, output_format=None, overwrite=False,
+               image=None, spice=None) -> ExportResult
+encode_netlist(data, *, output_format, image=None, spice=None) -> ExportResult
+```
+
+Both functions validate a netlist dictionary. File export infers the format from the suffix and writes atomically. An explicit format must match any supplied suffix. In-memory encoding requires a format. See [format limits and examples](/docs/python#export-a-netlist).
+
+| Format | Suffix | Options |
+|---|---|---|
+| `svg`, `png`, `pdf` | `.svg`, `.png`, `.pdf` | `image=ImageOptions(optimize=False, color="#000000", style=None)` accepts an optional `SchematicStyle`. |
+| `json`, `kicad` | `.json`, `.kicad_sch` | No format-specific options. |
+| `spice` | `.cir` | `spice=SpiceOptions(reference_net=None, ac_phase_degrees={})` maps source IDs to phase angles. |
+
+`ExportResult` contains `output_format`, `content` (bytes for PNG and PDF, text otherwise), `output_path` (a `Path` or `None`), a tuple of `diagnostics`, and the `device_map` and `net_map` dictionaries for exported names.
+
 ### `from_netlist()` {#fromnetlist}
 
 Validate and render a supplied netlist without contacting an AI provider. Use it when the component connections are already specified.
@@ -555,6 +586,10 @@ format_text(self) -> str
 Return a plain-text summary followed by each finding and any suggestion. When the report is empty, the text says that no implemented checks detected an issue.
 
 ## Exceptions
+
+### `ExportError` {#exporterror}
+
+A `CircuitError` raised for invalid export options, structural failures, unsupported parts, encoding failures, and file errors. Its `diagnostic` is an `ExportDiagnostic` with `code`, `message`, and optional `component`, `pin`, `net`, and `field` details.
 
 ### `CircuitError` {#circuiterror}
 

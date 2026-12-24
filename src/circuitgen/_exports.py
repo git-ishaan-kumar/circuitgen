@@ -1,4 +1,4 @@
-"""Internal netlist export dispatch. Legacy image APIs keep their own defaults."""
+"""Netlist export dispatch. Legacy image APIs keep their own defaults."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -7,6 +7,7 @@ from typing import Any, Callable, Literal
 
 from ._netlist_json import format_json
 from ._output import write_atomic
+from .colors import normalize_color
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic
 from .values import normalize_netlist_values
@@ -35,6 +36,8 @@ class ExportError(CircuitError):
 
 @dataclass(frozen=True)
 class ExportResult:
+    """Encoded output, nonfatal diagnostics and original-to-exported name maps."""
+
     output_format: str
     content: str | bytes
     diagnostics: tuple[ExportDiagnostic, ...] = ()
@@ -142,8 +145,9 @@ def resolve_format(output_format: str | None = None, output: Path | None = None)
     return selected
 
 
-def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
-            spice: SpiceOptions | None) -> ExportResult:
+def check_options(target: Format, image: ImageOptions | None,
+                  spice: SpiceOptions | None) -> ImageOptions | None:
+    """Reject incompatible settings before drawing or requesting an AI draft."""
     if spice is not None and (target.name != "spice" or not isinstance(spice, SpiceOptions)):
         raise ExportError(ExportDiagnostic("invalid_option", "SpiceOptions require SPICE output."))
     if image is not None and not isinstance(image, ImageOptions):
@@ -151,9 +155,25 @@ def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
     if image is not None and not target.image:
         raise ExportError(ExportDiagnostic(
             "invalid_option", f"Image options do not apply to {target.name}."))
+    if image is not None:
+        if not isinstance(image.optimize, bool) or (
+            image.style is not None and not isinstance(image.style, SchematicStyle)
+        ):
+            raise ExportError(ExportDiagnostic("invalid_option", "Expected a boolean optimize and a SchematicStyle."))
+        try:
+            image = replace(image, color=normalize_color(image.color))
+        except ValueError as exc:
+            raise ExportError(ExportDiagnostic("invalid_option", str(exc), field="color")) from exc
     if target.encoder is None:
         raise ExportError(ExportDiagnostic(
             "unsupported_format", f"Export to {target.name} is unavailable."))
+    return image
+
+
+def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
+            spice: SpiceOptions | None) -> ExportResult:
+    image = check_options(target, image, spice)
+    assert target.encoder is not None
     try:
         source = ExportInput(data, validate_model(data), spice)
     except CircuitError as exc:
@@ -173,23 +193,38 @@ def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
 def encode_netlist(data: dict[str, Any], *, output_format: str,
                    image: ImageOptions | None = None,
                    spice: SpiceOptions | None = None) -> ExportResult:
+    """Encode a netlist dictionary in memory. Raise ExportError on failure."""
     return _encode(data, resolve_format(output_format), image, spice)
 
 
-def export_netlist(data: dict[str, Any], *, output: str | Path,
-                   output_format: str | None = None, overwrite: bool = False,
-                   image: ImageOptions | None = None,
-                   spice: SpiceOptions | None = None) -> ExportResult:
-    """Serialize before touching the destination. Never infer an image fallback."""
+def resolve_output(output: str | Path, output_format: str | None, overwrite: bool) -> tuple[Path, Format]:
+    """Check a destination without creating files. The writer still enforces no-clobber."""
     if not isinstance(overwrite, bool):
         raise ExportError(ExportDiagnostic("invalid_option", "overwrite must be a boolean."))
     if isinstance(output, str) and not output.strip():
         raise ExportError(ExportDiagnostic("invalid_path", "Expected an output filename."))
     try:
         path = Path(output).expanduser()
-    except (TypeError, RuntimeError) as exc:
+        target = resolve_format(output_format, path)
+        if path.is_dir():
+            raise ExportError(ExportDiagnostic("invalid_path", "Expected an output file, not a directory."))
+        if not overwrite and path.exists():
+            raise ExportError(ExportDiagnostic("already_exists", f"File already exists: {path}"))
+    except (TypeError, RuntimeError, OSError, ValueError) as exc:
         raise ExportError(ExportDiagnostic("invalid_path", str(exc))) from exc
-    target = resolve_format(output_format, path)
+    return path, target
+
+
+def export_netlist(data: dict[str, Any], *, output: str | Path,
+                   output_format: str | None = None, overwrite: bool = False,
+                   image: ImageOptions | None = None,
+                   spice: SpiceOptions | None = None) -> ExportResult:
+    """Export a validated dictionary atomically, inferring the format from the suffix.
+
+    Use output_format for an extensionless path. Existing files require
+    overwrite=True. ExportError.diagnostic describes a failed export.
+    """
+    path, target = resolve_output(output, output_format, overwrite)
     result = _encode(data, target, image, spice)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

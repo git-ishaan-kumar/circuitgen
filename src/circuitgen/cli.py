@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import json
+import math
 import os
 import shutil
 import sys
@@ -51,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(
         dest="command",
         title="Subcommands",
-        description="Diagnostic and configuration commands (omit all arguments to launch interactive TUI)",
+        description="Omit all arguments to launch the interactive TUI.",
     )
 
     # setup-path subcommand
@@ -109,6 +111,32 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("--optimize", action="store_true", help="Try verified compact placements; may take longer.")
     render_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    export_parser = subparsers.add_parser(
+        "export", help="Export a netlist or AI description to an image, JSON, KiCad, or SPICE.",
+        description="Select the format by filename or --format. File and stdin inputs work offline.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("Examples:\n  circuit export led.json -o led.kicad_sch\n"
+                "  circuit export --stdin -o copy.json\n"
+                "  circuit export filter.json -o filter.cir --reference-net RETURN --ac-phase V1=0"),
+    )
+    inputs = export_parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("input", nargs="?", help="UTF-8 JSON netlist file.")
+    inputs.add_argument("--stdin", action="store_true", help="Read a JSON netlist from stdin.")
+    inputs.add_argument("--description", help="Generate a netlist using an AI provider.")
+    export_parser.add_argument("--provider", help="AI provider for --description.")
+    export_parser.add_argument("--model", help="Exact model ID for --description.")
+    export_parser.add_argument("-o", "--output", required=True, help="Destination filename.")
+    export_parser.add_argument("--format", help="svg, png, pdf, json, kicad (.kicad_sch), or spice (.cir).")
+    export_parser.add_argument("--force", action="store_true", help="Replace an existing file.")
+    export_parser.add_argument("--reference-net", help="SPICE node 0 (required without a ground marker).")
+    export_parser.add_argument("--ac-phase", action="append", metavar="ID=DEGREES",
+                               help="SPICE small-signal phase. Repeat for each AC voltage source.")
+    export_parser.add_argument("--color", help="Image ink color in six-digit hex.")
+    export_parser.add_argument("--optimize", action="store_true", help="Optimize image layout.")
+    export_parser.add_argument("--json", action="store_true", help="Print structured export status to stdout.")
+    export_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
+    export_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
@@ -129,7 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument(
         "topic",
         nargs="?",
-        choices=("generate", "render", "validate", "erc", "symbols", "config"),
+        choices=("generate", "render", "export", "validate", "erc", "symbols", "config"),
     )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
@@ -215,7 +243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
         return 0
 
-    if args.command in ("generate", "render", "validate", "erc"):
+    if args.command in ("generate", "render", "export", "validate", "erc"):
         return _run_direct(args, parser)
 
     if args.command == "symbols":
@@ -281,14 +309,122 @@ def _validation_json_payload(result: Any) -> dict[str, Any]:
     }
 
 
-def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from circuitgen import CircuitError, from_netlist, validate
+def _read_netlist(args: argparse.Namespace) -> dict[str, Any]:
     from circuitgen._netlist_json import parse_json
-    from circuitgen.ai import generate_netlist
-    from circuitgen.tui.services.config import ConfigService
-    from circuitgen.tui.services.credentials import CredentialService
     from circuitgen.tui.services.file_io import FileIOService
 
+    text = sys.stdin.read() if args.stdin else Path(args.input).read_text(encoding="utf-8")
+    if len(text.encode("utf-8")) > FileIOService.MAX_JSON_BYTES:
+        raise ValueError("Netlist is too large.")
+    try:
+        return parse_json(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON at line {exc.lineno}, column {exc.colno}.") from None
+
+
+def _generate_draft(args: argparse.Namespace, description: str, config: Any,
+                    actual_model: list[str]) -> dict[str, Any]:
+    from circuitgen.ai import generate_netlist
+    from circuitgen.tui.services.credentials import CredentialService
+
+    if not description.strip():
+        raise ValueError("Enter a circuit description.")
+    provider = args.provider or config.default_provider
+    model = args.model or (config.explicit_model if provider == config.default_provider
+                           and config.model_mode == "manual" else None)
+    if not provider:
+        raise ValueError("Choose a provider with --provider or in Settings.")
+    if not model:
+        raise ValueError("Choose a model with --model or in Settings.")
+    key, _ = CredentialService.resolve_key(provider)
+    return generate_netlist(description, provider=provider, model=model, api_key=key,
+                            retry_transient=config.retry_transient,
+                            clarify=config.essential_clarifications,
+                            timeout=config.request_timeout, on_model=actual_model.append)
+
+
+def _ac_phases(entries: Sequence[str]) -> dict[str, float]:
+    from circuitgen import ExportDiagnostic, ExportError
+    from circuitgen.engine import ID_PATTERN
+
+    phases = {}
+    for entry in entries:
+        cid, _, degrees = entry.partition("=")
+        try:
+            phase = int(degrees) if degrees.lstrip("+-").isdigit() else float(degrees)
+            valid = math.isfinite(phase)
+        except (ValueError, OverflowError):
+            valid = False
+        if not valid or not ID_PATTERN.fullmatch(cid) or cid in phases:
+            raise ExportError(ExportDiagnostic(
+                "invalid_option", "Specify --ac-phase ID=DEGREES once per source with a finite phase.",
+                field="ac_phase_degrees"))
+        phases[cid] = phase
+    return phases
+
+
+def _run_export(args: argparse.Namespace) -> int:
+    from circuitgen import (CircuitError, ExportDiagnostic, ExportError, ImageOptions,
+                            SpiceOptions, export_netlist)
+    from circuitgen._exports import check_options, resolve_output
+    from circuitgen.tui.services.config import ConfigService
+
+    actual_model: list[str] = []
+    try:
+        if args.description is None and (args.provider is not None or args.model is not None):
+            raise ExportError(ExportDiagnostic("invalid_option", "--provider and --model require --description."))
+        image = None
+        if args.color is not None or args.optimize:
+            image = ImageOptions(optimize=args.optimize, color=args.color if args.color is not None else "#000000")
+        spice = None
+        if args.reference_net is not None or args.ac_phase:
+            spice = SpiceOptions(args.reference_net, _ac_phases(args.ac_phase or ()))
+        if args.description is not None:
+            _, target = resolve_output(args.output, args.format, args.force)
+            check_options(target, image, spice)
+            data = _generate_draft(args, args.description, ConfigService.load(), actual_model)
+        else:
+            data = _read_netlist(args)
+        result = export_netlist(data, output=args.output, output_format=args.format, overwrite=args.force,
+                                image=image, spice=spice)
+    except (CircuitError, OSError, ValueError) as exc:
+        if args.json:
+            if isinstance(exc, ExportError):
+                error = asdict(exc.diagnostic)
+            else:
+                code = "generation_failed" if args.description is not None else "input_error"
+                error = {"code": code, "message": str(exc)}
+            print(json.dumps({"ok": False, "error": error}))
+        else:
+            hint = ""
+            if isinstance(exc, ExportError) and exc.diagnostic.code == "already_exists":
+                hint = ". Use --force to replace it."
+            print(f"Error: {exc}{hint}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps({
+            "ok": True, "output_format": result.output_format, "output_path": str(result.output_path),
+            "device_map": result.device_map, "net_map": result.net_map,
+            "diagnostics": [asdict(d) for d in result.diagnostics],
+        }))
+    else:
+        if not args.quiet:
+            print(f"Saved {result.output_path}")
+            if actual_model:
+                print(f"Model: {actual_model[0]}")
+        for diagnostic in result.diagnostics:
+            print(f"Warning: {diagnostic.message}", file=sys.stderr)
+    return 0
+
+
+def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from circuitgen import CircuitError, from_netlist, validate
+    from circuitgen.tui.services.config import ConfigService
+    from circuitgen.tui.services.file_io import FileIOService
+
+    if args.command == "export":
+        return _run_export(args)
     if args.command == "generate":
         if bool(args.description) == bool(args.stdin):
             parser.error("generate needs a description or --stdin")
@@ -300,27 +436,8 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             from circuitgen.colors import normalize_color
 
             ink_color = normalize_color(args.color)
-        if args.command == "generate":
-            description = sys.stdin.read() if args.stdin else args.description
-            if not description.strip():
-                raise ValueError("Enter a circuit description.")
-            config = ConfigService.load()
-            provider = args.provider or config.default_provider
-            model = args.model or (config.explicit_model if provider == config.default_provider
-                                   and config.model_mode == "manual" else None)
-            if not provider:
-                raise ValueError("Choose a provider with --provider or in Settings.")
-            if not model:
-                raise ValueError("Choose a model with --model or in Settings.")
-            key, _ = CredentialService.resolve_key(provider)
-        else:
-            text = sys.stdin.read() if args.stdin else Path(args.input).read_text(encoding="utf-8")
-            if len(text.encode("utf-8")) > FileIOService.MAX_JSON_BYTES:
-                raise ValueError("Netlist is too large.")
-            try:
-                data = parse_json(text)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"Invalid JSON at line {exc.lineno}, column {exc.colno}.") from None
+        if args.command != "generate":
+            data = _read_netlist(args)
             if args.command == "validate":
                 result = validate(data)
                 if getattr(args, "json", False):
@@ -360,11 +477,8 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             raise ValueError("Output filename must end in .svg, .png, or .pdf.")
         if args.command == "generate":
             actual_model = []
-            netlist = generate_netlist(description, provider=provider, model=model,
-                                       api_key=key,
-                                       retry_transient=config.retry_transient,
-                                       clarify=config.essential_clarifications,
-                                       timeout=config.request_timeout, on_model=actual_model.append)
+            description = sys.stdin.read() if args.stdin else args.description
+            netlist = _generate_draft(args, description, config, actual_model)
             result = from_netlist(netlist, output=None, style=config.schematic_style(),
                                   color=ink_color,
                                   output_format=destination.suffix[1:])

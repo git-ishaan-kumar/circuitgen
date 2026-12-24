@@ -192,6 +192,35 @@ pdf_bytes = result.encode("pdf")
 
 To avoid writing the initial file, pass `output=None` to `generate()` or `from_netlist()`. You can save the returned result later. If `from_netlist()` cannot render an input, it raises `NetlistRenderError`; its `netlist` attribute keeps the supplied input.
 
+## Export a netlist
+
+The development version adds `export_netlist()` for file output and `encode_netlist()` for in-memory output. Both accept a netlist dictionary, including `result.netlist` from `generate()`. To request a dictionary without rendering an image, call `generate_netlist(prompt, provider=..., model=...)` with the same provider credentials.
+
+The following example uses `led.json` and the [RC low-pass filter](/docs/examples#rc-low-pass-filter). It runs offline.
+
+```python
+from circuitgen import SpiceOptions, encode_netlist, export_netlist, load_netlist
+
+led = load_netlist("led.json")
+sheet = export_netlist(led, output="led.kicad_sch")
+print(sheet.device_map)
+json_text = encode_netlist(led, output_format="json").content
+
+rc = load_netlist("rc_low_pass.json")
+deck = export_netlist(
+    rc, output="filter.cir",
+    spice=SpiceOptions(reference_net="RETURN", ac_phase_degrees={"V1": 0}),
+)
+print(deck.net_map)
+```
+
+- **JSON:** Preserves supplied component values, connections, and explicit pin lists. Structural validation runs without drawing the circuit.
+- **KiCad:** Creates an editable single-sheet schematic tested with KiCad 10.0.9. Supported types are `resistor`, `capacitor`, `inductor`, `diode`, `led`, `switch`, `battery`, `dc_source`, `ac_source`, and `npn`. Embedded symbols use logical pins and passive electrical types. Library registration warnings are expected. Review package pinouts and assign footprints separately.
+- **SPICE:** Exports positive R, C, and L values, ideal batteries and DC voltage sources, small-signal AC voltage sources, and connected ground markers. Each AC source needs a phase in degrees. The deck contains no analysis commands or semiconductor models. Export does not run a simulator.
+- **Images:** Use `image=ImageOptions(color="#336699", optimize=True)` for SVG, PNG, or PDF. Import `ImageOptions` from `circuitgen`.
+
+Existing files require `overwrite=True`. Unsupported components raise `ExportError` with a structured `diagnostic`. Inspect successful exports with `result.diagnostics`. Use `validate()` separately for electrical findings. See the [export API](/api#export-netlist) for return types and options.
+
 ## Render schematics with `render()`
 
 Use `render()` when you only need the finished image content, without a file or a `CircuitResult`. It accepts a netlist dictionary or a validated `CircuitModel`.
