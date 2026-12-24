@@ -99,6 +99,12 @@ def _spice(source: ExportInput, name: str, options: ImageOptions | None) -> Expo
     return serialize(source)
 
 
+def _kicad(source: ExportInput, name: str, options: ImageOptions | None) -> ExportResult:
+    from ._kicad import serialize
+
+    return serialize(source)
+
+
 # Readers can be registered independently by format name. Recognition alone
 # must never enable a download or imply that a format can be imported.
 _IMAGE_TYPES = {"svg": "image/svg+xml", "png": "image/png", "pdf": "application/pdf"}
@@ -106,7 +112,7 @@ FORMATS = (
     *(Format(name, f".{name}", _IMAGE_TYPES[name], image=True, encoder=_image)
       for name in OUTPUT_FORMATS),
     Format("json", ".json", "application/json", encoder=_json),
-    Format("kicad", ".kicad_sch", "application/octet-stream"),
+    Format("kicad", ".kicad_sch", "application/octet-stream", encoder=_kicad),
     Format("spice", ".cir", "application/octet-stream", encoder=_spice),
 )
 

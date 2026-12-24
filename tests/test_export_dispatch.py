@@ -22,7 +22,8 @@ def data():
 
 def test_capabilities_keep_image_contract():
     assert export.OUTPUT_FORMATS == ("svg", "png", "pdf")
-    assert tuple(f.name for f in dispatch.FORMATS if f.can_export) == (*export.OUTPUT_FORMATS, "json", "spice")
+    assert tuple(f.name for f in dispatch.FORMATS if f.can_export) == (
+        *export.OUTPUT_FORMATS, "json", "kicad", "spice")
     assert len({f.extension for f in dispatch.FORMATS}) == len(dispatch.FORMATS)
     assert resolve_format("svg").media_type == "image/svg+xml"
     with pytest.raises(ValueError):
@@ -57,9 +58,10 @@ def test_invalid_requests(name, path, code):
     assert error.value.diagnostic.code == code
 
 
-@pytest.mark.parametrize("suffix", [".kicad_sch"])
-def test_pending_formats_never_fall_back_to_images(data, tmp_path, suffix):
-    path = tmp_path / ("out" + suffix)
+def test_unregistered_encoder_never_falls_back_to_images(data, tmp_path, monkeypatch):
+    target = replace(resolve_format("kicad"), encoder=None)
+    monkeypatch.setattr(dispatch, "FORMATS", (target,))
+    path = tmp_path / "out.kicad_sch"
     with patch.object(dispatch, "make_svg_from_netlist") as draw:
         with pytest.raises(ExportError) as error:
             export_netlist(data, output=path)
