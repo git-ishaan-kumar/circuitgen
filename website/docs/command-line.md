@@ -73,6 +73,17 @@ Set the output directory and filename, then select **Render schematic**. The con
 
 After rendering, choose **Open schematic**, **View netlist**, **Render another**, or **Back to home**. If **Open schematic** cannot launch a viewer, the file remains saved at the displayed path.
 
+## Interactive export
+
+Choose **Export as...** after opening or pasting JSON in **Render**, or from the saved schematic screen. In **Generate**, choose **Generate and export as...** to request a netlist and select an output format before drawing a schematic.
+
+1. Select SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). The filename extension follows the selected format.
+2. Check the output folder and filename. Use a different filename when saving JSON in the same folder as the input file.
+3. For SPICE, enter the reference net for node `0` or leave it blank if the circuit has a connected ground symbol. Enter a small-signal phase in degrees for each AC voltage source.
+4. Choose **Save export**. Review any diagnostics and adjust the settings or change formats to retry with the same netlist.
+
+Each export writes one file. Image exports use the current schematic preferences. The selected format does not change the default image format in Settings. Press **Esc** to return to the previous screen.
+
 ## Validate
 
 <div className="cli-screenshot"><img src={useBaseUrl('/img/cli-validate.png')} alt="CircuitGen Validate screen" /></div>

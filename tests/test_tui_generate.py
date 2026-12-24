@@ -11,8 +11,9 @@ from circuitgen.ai import ProviderRequestError
 from circuitgen.tui.app import CircuitGenApp
 from circuitgen.values import normalize_netlist_values
 from circuitgen.tui.screens.confirm_dialog import CreateDirectoryModal, OverwriteModal
+from circuitgen.tui.screens.export import ExportScreen
 from circuitgen.tui.screens.generate import GenerateScreen, GenerationProgress
-from circuitgen.tui.screens.render import RenderSuccessScreen, ViewNetlistScreen
+from circuitgen.tui.screens.render import RenderFileScreen, RenderPasteScreen, RenderSuccessScreen, ViewNetlistScreen
 from circuitgen.tui.screens.settings import ProviderSettings
 from circuitgen.tui.services.config import AppConfig, ConfigService
 from circuitgen.tui.services.credentials import CredentialService
@@ -347,3 +348,175 @@ def test_output_folder_blocked_by_file_is_reported_before_request(config, tmp_pa
         asyncio.run(run())
     request.assert_not_called()
     assert blocking_file.read_text(encoding="utf-8") == "original"
+
+
+async def save_export(app, pilot):
+    await select(app, pilot, "save")
+    await app.workers.wait_for_complete()
+    await pilot.pause()
+
+
+def test_generate_export_recover_from_unsupported_component(config, tmp_path):
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test(size=(80, 24)) as pilot:
+            page = await open_generate(app, pilot)
+            await select(app, pilot, "export")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert isinstance(app.screen, ExportScreen)
+            fmt = app.screen.query_one(Select)
+            fmt.value = "spice"
+            await pilot.pause()
+            app.screen.query_one("#reference-net", EnhancedInput).value = "GND"
+            await save_export(app, pilot)
+            assert "missing_model: D1" in str(app.screen.query_one("#export-status", Static).render())
+            assert not (tmp_path / "led.cir").exists()
+            fmt.value = "json"
+            await pilot.pause()
+            assert not app.screen.query_one("#spice-options").display
+            await save_export(app, pilot)
+            assert json.loads((tmp_path / "led.json").read_text(encoding="utf8")) == mock_netlist()
+            assert not (tmp_path / "led.svg").exists()
+            await select(app, pilot, "back")
+            assert app.screen is page
+            assert page.query_one(JsonEditor).text == PROMPT
+
+    with patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=mock_netlist) as request:
+        asyncio.run(run())
+    request.assert_called_once()
+
+
+def test_export_loaded_netlist(config, tmp_path):
+    source = tmp_path / "filter.json"
+    source.write_bytes((Path(__file__).parents[1] / "examples/rc_low_pass.json").read_bytes())
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test(size=(100, 36)) as pilot:
+            await app.push_screen(RenderFileScreen())
+            app.screen.query_one("#render-input-file", EnhancedInput).value = str(source)
+            app.screen.query_one("#render-filename", EnhancedInput).value = "filter.svg"
+            await select(app, pilot, "export")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            page = app.screen
+            assert isinstance(page, ExportScreen)
+            await save_export(app, pilot)
+            status = page.query_one("#export-status", Static)
+            assert "source netlist" in str(status.render())
+            filename = page.query_one("#export-filename", EnhancedInput)
+            filename.value = "filter.bad"
+            await save_export(app, pilot)
+            assert "Unknown extension" in str(status.render())
+            filename.value = "filter.json"
+            fmt = page.query_one(Select)
+            fmt.value = "spice"
+            await pilot.pause()
+            assert page.query_one("#spice-options").display
+            page.query_one("#reference-net", EnhancedInput).value = "RETURN"
+            await save_export(app, pilot)
+            assert "phase" in str(status.render())
+            page.phases["V1"].value = "-45"
+            await save_export(app, pilot)
+            assert "AC " in (tmp_path / "filter.cir").read_text()
+            assert "-45" in (tmp_path / "filter.cir").read_text()
+            fmt.value = "kicad"
+            await pilot.pause()
+            await save_export(app, pilot)
+            assert "(kicad_sch" in (tmp_path / "filter.kicad_sch").read_text(encoding="utf8")
+            fmt.value = "svg"
+            await pilot.pause()
+            await save_export(app, pilot)
+            assert "<svg" in (tmp_path / "filter.svg").read_text(encoding="utf8")
+
+    asyncio.run(run())
+
+
+def test_paste_cancel_export(config, tmp_path):
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test() as pilot:
+            page = RenderPasteScreen(initial_json=json.dumps(mock_netlist()))
+            await app.push_screen(page)
+            page.query_one("#render-paste-filename", EnhancedInput).value = "existing"
+            await select(app, pilot, "export")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert isinstance(app.screen, ExportScreen)
+            await select(app, pilot, "save")
+            assert isinstance(app.screen, OverwriteModal)
+            await pilot.press("escape")
+            await pilot.pause()
+            assert isinstance(app.screen, ExportScreen)
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is page
+            assert json.loads(page.query_one(JsonEditor).text) == mock_netlist()
+
+    existing = tmp_path / "existing.json"
+    existing.write_text("unchanged")
+    asyncio.run(run())
+    assert existing.read_text() == "unchanged"
+
+
+def test_cancel_export_during_encoding(config, tmp_path):
+    from circuitgen._exports import encode_netlist
+
+    started, release, finished = Event(), Event(), Event()
+
+    def slow_encoder(*args, **kwargs):
+        started.set()
+        try:
+            assert release.wait(10)
+            return encode_netlist(*args, **kwargs)
+        finally:
+            finished.set()
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test() as pilot:
+            await app.push_screen(ExportScreen(mock_netlist(), str(tmp_path), "cancelled"))
+            await pilot.pause()
+            try:
+                await select(app, pilot, "save")
+                assert started.is_set()
+                await pilot.press("escape")
+                await pilot.pause()
+                assert not isinstance(app.screen, ExportScreen)
+            finally:
+                release.set()
+            assert await asyncio.to_thread(finished.wait, 5)
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+
+    with patch("circuitgen.tui.screens.export.encode_netlist", side_effect=slow_encoder):
+        asyncio.run(run())
+    assert not (tmp_path / "cancelled.json").exists()
+
+
+def test_export_again_after_save_failure(config, tmp_path):
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test() as pilot:
+            await app.push_screen(RenderSuccessScreen(
+                tmp_path / "led.svg", "", 3, 3, normalize_netlist_values(mock_netlist()),
+                export_data=mock_netlist(),
+            ))
+            await select(app, pilot, "export")
+            page = app.screen
+            assert isinstance(page, ExportScreen)
+            with patch("circuitgen.tui.screens.export.FileIOService.save_output",
+                       return_value=(False, "Permission denied")):
+                await save_export(app, pilot)
+            assert "Permission denied" in str(page.query_one("#export-status", Static).render())
+            assert not (tmp_path / "led.json").exists()
+            await save_export(app, pilot)
+            assert json.loads((tmp_path / "led.json").read_text(encoding="utf8")) == mock_netlist()
+            for fmt, signature in (("png", b"\x89PNG"), ("pdf", b"%PDF")):
+                page.query_one(Select).value = fmt
+                await pilot.pause()
+                await save_export(app, pilot)
+                assert (tmp_path / f"led.{fmt}").read_bytes().startswith(signature)
+
+    asyncio.run(run())

@@ -19,13 +19,13 @@ from circuitgen._netlist_json import format_json
 from circuitgen.api import from_netlist, validate
 from circuitgen.export import OUTPUT_FORMATS
 from circuitgen.tui.services.background import run_background_stage
-from circuitgen.tui.screens.confirm_dialog import CreateDirectoryModal, OverwriteModal
 from circuitgen.tui.services.config import ConfigService
 from circuitgen.tui.services.file_io import FileIOService
 from circuitgen.tui.widgets.enhanced_input import EnhancedInput
 from circuitgen.tui.widgets.json_editor import JsonEditor
 from circuitgen.tui.widgets.path_picker import PathPickerModal
 from circuitgen.tui.widgets.selectable_menu import MenuItem, SelectableMenu
+from .export import ExportScreen, confirm_output
 from .processing import close_processing, show_processing
 
 
@@ -55,38 +55,6 @@ def schematic_path(directory: str, filename: str, output_format: str) -> Path:
         filename = str(Path(filename).with_suffix(suffix))
     filename = FileIOService.sanitize_filename(filename, default_suffix=suffix)
     return Path(directory).expanduser().resolve() / filename
-
-
-def confirm_output(screen: Screen, targets: list[Path], overwrite: bool,
-                   proceed: Callable[[set[Path]], None]) -> None:
-    directory = targets[0].parent
-    try:
-        for parent in (directory, *directory.parents):
-            if parent.exists() and not parent.is_dir():
-                screen.set_status(f"A file is blocking the output folder: {parent}")
-                return
-        for target in targets:
-            if target.is_dir():
-                screen.set_status(f"The output filename is already a folder: {target}")
-                return
-    except OSError:
-        screen.set_status("Could not access the output folder.")
-        return
-
-    def confirm(approved: set[Path]) -> None:
-        existing = next((path for path in targets if path.exists() and path not in approved), None)
-        if existing is not None and overwrite:
-            screen.app.push_screen(
-                OverwriteModal(existing),
-                lambda yes: confirm(approved | {existing}) if yes else None,
-            )
-        else:
-            proceed(approved if overwrite else set(targets))
-
-    if not directory.exists():
-        screen.app.push_screen(CreateDirectoryModal(directory), lambda yes: confirm(set()) if yes else None)
-    else:
-        confirm(set())
 
 
 def write_outputs(schematic: str | bytes, dest: Path, data: dict[str, Any],
@@ -182,6 +150,8 @@ async def _render_and_save(screen, data, dest, sidecar, approved, source_label, 
         components_count=len(result.model.components),
         nets_count=len(result.model.nets),
         netlist=result.netlist,
+        export_data=data,
+        source_path=Path(source_label) if isinstance(screen, RenderFileScreen) else None,
         electrical_report=result.electrical_report,
     )
     screen.app.push_screen(result_screen)
@@ -294,6 +264,7 @@ class RenderFileScreen(Screen[None]):
                 yield SelectableMenu(
                     [
                         MenuItem("render", "Render schematic", "Use the selected JSON file"),
+                        MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
                         MenuItem("browse_file", "Browse for input file", "Open file picker to select a .json netlist"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
@@ -335,8 +306,8 @@ class RenderFileScreen(Screen[None]):
 
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
-        if key == "render":
-            self._handle_render()
+        if key in {"render", "export"}:
+            self._handle_render(export=key == "export")
         elif key == "browse_file":
             self._browse_file()
         elif key == "browse_dir":
@@ -369,7 +340,7 @@ class RenderFileScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
-    def _handle_render(self) -> None:
+    def _handle_render(self, *, export: bool = False) -> None:
         input_path_str = self.query_one("#render-input-file", EnhancedInput).value.strip()
         output_dir_str = self.query_one("#render-output-dir", EnhancedInput).value.strip()
         filename_str = self.query_one("#render-filename", EnhancedInput).value.strip()
@@ -384,10 +355,11 @@ class RenderFileScreen(Screen[None]):
             self.query_one("#render-filename", EnhancedInput).focus()
             return
 
-        self._render_file(input_path_str, output_dir_str, filename_str)
+        self._render_file(input_path_str, output_dir_str, filename_str, export)
 
     @work(exclusive=True, description="Read and validate netlist")
-    async def _render_file(self, input_path: str, directory: str, filename: str) -> None:
+    async def _render_file(self, input_path: str, directory: str, filename: str,
+                            export: bool = False) -> None:
         progress = await show_processing(self, "Reading and validating netlist…")
         try:
             data, error, result = await run_background_stage(
@@ -406,6 +378,9 @@ class RenderFileScreen(Screen[None]):
         if not result.valid:
             err_details = "\n".join(f"- {issue}" for issue in result.errors)
             self.set_status(f"× Invalid netlist\n{err_details}")
+            return
+        if export:
+            self.app.push_screen(ExportScreen(data, directory, filename, Path(input_path)))
             return
         save_render(self, data, directory, filename, input_path,
                     input_path=Path(input_path))
@@ -473,6 +448,7 @@ class RenderPasteScreen(Screen[None]):
                     [
                         MenuItem("render", "Render schematic", "Use the pasted JSON"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
+                        MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
                         MenuItem("clear", "Clear editor", "Clear the JSON editor text"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
                     ],
@@ -515,8 +491,8 @@ class RenderPasteScreen(Screen[None]):
 
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
-        if key == "render":
-            self._handle_render()
+        if key in {"render", "export"}:
+            self._handle_render(export=key == "export")
         elif key == "browse_dir":
             self._browse_dir()
         elif key == "clear":
@@ -536,7 +512,7 @@ class RenderPasteScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
-    def _handle_render(self) -> None:
+    def _handle_render(self, *, export: bool = False) -> None:
         editor = self.query_one("#render-paste-editor", JsonEditor)
         output_dir_str = self.query_one("#render-paste-output-dir", EnhancedInput).value.strip()
         filename_str = self.query_one("#render-paste-filename", EnhancedInput).value.strip()
@@ -551,10 +527,11 @@ class RenderPasteScreen(Screen[None]):
             self.query_one("#render-paste-filename", EnhancedInput).focus()
             return
 
-        self._render_paste(editor.text, output_dir_str, filename_str)
+        self._render_paste(editor.text, output_dir_str, filename_str, export)
 
     @work(exclusive=True, description="Validate pasted netlist")
-    async def _render_paste(self, raw_text: str, directory: str, filename: str) -> None:
+    async def _render_paste(self, raw_text: str, directory: str, filename: str,
+                            export: bool = False) -> None:
         progress = await show_processing(self, "Checking JSON and connections…")
         try:
             data, error, result = await run_background_stage(
@@ -573,6 +550,9 @@ class RenderPasteScreen(Screen[None]):
         if not result.valid:
             err_details = "\n".join(f"- {issue}" for issue in result.errors)
             self.set_status(f"× Invalid netlist\n{err_details}")
+            return
+        if export:
+            self.app.push_screen(ExportScreen(data, directory, filename))
             return
         save_render(self, data, directory, filename, "Pasted JSON")
 
@@ -603,6 +583,8 @@ class RenderSuccessScreen(Screen[None]):
         nets_count: int,
         netlist: dict[str, Any],
         *,
+        export_data: dict[str, Any] | None = None,
+        source_path: Path | None = None,
         ai_source: tuple[str, str] | None = None,
         assumptions: tuple[str, ...] = (),
         electrical_report=None,
@@ -615,6 +597,8 @@ class RenderSuccessScreen(Screen[None]):
         self.components_count = components_count
         self.nets_count = nets_count
         self.netlist = netlist
+        self.export_data = export_data or netlist
+        self.source_path = source_path
         self.ai_source = ai_source
         self.assumptions = assumptions
         self.electrical_report = electrical_report
@@ -676,6 +660,7 @@ class RenderSuccessScreen(Screen[None]):
                     [
                         MenuItem("open", "Open schematic", "Open in the default viewer"),
                         MenuItem("view_netlist", "View netlist", "Inspect the rendered JSON netlist"),
+                        MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
                         MenuItem("render_another", f"{workflow} another", ""),
                         MenuItem("home", "Back to home", "Return to the main menu"),
                     ],
@@ -715,6 +700,10 @@ class RenderSuccessScreen(Screen[None]):
             self._open_schematic()
         elif key == "view_netlist":
             self.app.push_screen(ViewNetlistScreen(netlist=self.netlist, source_file=self.svg_path.stem))
+        elif key == "export":
+            self.app.push_screen(ExportScreen(
+                self.export_data, str(self.svg_path.parent), self.svg_path.name, self.source_path,
+            ))
         elif key == "render_another":
             if self.another is not None:
                 self.another()

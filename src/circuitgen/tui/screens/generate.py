@@ -24,8 +24,8 @@ from ..services.credentials import CredentialService
 from ..services.models import ModelNotFoundError, ModelService, ProviderError
 from ..services.background import run_background_stage as run_generation_stage
 from ..widgets import EnhancedInput, JsonEditor, MenuItem, PathPickerModal, SelectableMenu
-from .render import (RenderSuccessScreen, ViewNetlistScreen, confirm_output,
-                     schematic_path, write_outputs)
+from .export import ExportScreen, confirm_output
+from .render import RenderSuccessScreen, ViewNetlistScreen, schematic_path, write_outputs
 from .settings import ProviderSettings
 
 
@@ -91,6 +91,7 @@ class GenerateScreen(Screen[None]):
             MenuItem("generate", "Generate schematic", ""),
             MenuItem("provider", "Change provider / model", ""),
             MenuItem("browse", "Browse output folders", ""),
+            MenuItem("export", "Generate and export as...", ""),
             MenuItem("back", "Back to home", ""),
         ]
 
@@ -99,8 +100,8 @@ class GenerateScreen(Screen[None]):
 
     def on_selectable_menu_selected(self, event: SelectableMenu.Selected) -> None:
         choice = event.item.key
-        if choice == "generate":
-            self._submit()
+        if choice in {"generate", "export"}:
+            self._submit(export=choice == "export")
         elif choice == "provider":
             self.app.push_screen(ProviderSettings(self.config), self._use_provider)
         elif choice == "browse":
@@ -118,7 +119,7 @@ class GenerateScreen(Screen[None]):
             self.query_one("#generate-provider", Static).update(self._provider_label())
             self.set_status("")
 
-    def _submit(self) -> None:
+    def _submit(self, *, export: bool = False) -> None:
         description = self.query_one(JsonEditor).text.strip()
         directory = self.query_one("#generate-directory", EnhancedInput).value.strip()
         filename = self.query_one("#generate-filename", EnhancedInput).value.strip()
@@ -138,7 +139,7 @@ class GenerateScreen(Screen[None]):
                 self.set_status("Wiring is unclear. Edit the description or enable clarifications in Settings.")
                 return
             self.app.push_screen(ClarificationScreen(decision.question, decision.assumption),
-                                 lambda choice: self._use_clarification(description, choice))
+                                 lambda choice: self._use_clarification(description, choice, export))
             return
 
         config = self.config
@@ -149,6 +150,11 @@ class GenerateScreen(Screen[None]):
         if not key:
             self.set_status("Add an API key using Change provider / model, then try again.")
             return
+        if self.clarification_answer:
+            description += f"\nClarification: {self.clarification_answer}"
+        if export:
+            self._start(description, config, key, None, None, set())
+            return
         try:
             dest = schematic_path(directory, filename, config.output_format)
         except (OSError, ValueError):
@@ -158,12 +164,11 @@ class GenerateScreen(Screen[None]):
         targets = [dest, sidecar] if sidecar else [dest]
         confirm_output(
             self, targets, config.overwrite_confirmation,
-            lambda approved: self._start(
-                description + (f"\nClarification: {self.clarification_answer}" if self.clarification_answer else ""),
-                config, key, dest, sidecar, approved),
+            lambda approved: self._start(description, config, key, dest, sidecar, approved),
         )
 
-    def _use_clarification(self, description: str, choice: tuple[str, bool] | None) -> None:
+    def _use_clarification(self, description: str, choice: tuple[str, bool] | None,
+                           export: bool = False) -> None:
         if choice is None:
             return
         answer, assumed = choice
@@ -175,7 +180,7 @@ class GenerateScreen(Screen[None]):
         self.clarification_rounds += 1
         if assumed:
             self.assumptions.append(answer)
-        self._submit()
+        self._submit(export=export)
 
     def _set_busy(self, busy: bool) -> None:
         for field in self.query("Input, TextArea"):
@@ -184,7 +189,7 @@ class GenerateScreen(Screen[None]):
         menu.set_items([MenuItem("cancel", "Cancel generation", "")] if busy else self._actions())
         menu.focus()
 
-    def _start(self, description: str, config: AppConfig, key: str, dest: Path,
+    def _start(self, description: str, config: AppConfig, key: str, dest: Path | None,
                sidecar: Path | None, approved: set[Path]) -> None:
         self._set_busy(True)
         self.set_status("")
@@ -213,7 +218,7 @@ class GenerateScreen(Screen[None]):
         self.progress = None
 
     @work(exclusive=True, description="Generate schematic")
-    async def _generate(self, description: str, config: AppConfig, key: str, dest: Path,
+    async def _generate(self, description: str, config: AppConfig, key: str, dest: Path | None,
                         sidecar: Path | None, approved: set[Path], mounted: Awaitable) -> None:
         actual_model = config.explicit_model
         selected_model = actual_model
@@ -258,7 +263,7 @@ class GenerateScreen(Screen[None]):
                     return
                 self.app.push_screen(ClarificationScreen(exc.question, exc.assumption),
                                      lambda choice: self._use_clarification(
-                                         self.query_one(JsonEditor).text.strip(), choice))
+                                         self.query_one(JsonEditor).text.strip(), choice, dest is None))
                 return
             except RequestDecisionError as exc:
                 self.set_status(str(exc))
@@ -277,6 +282,17 @@ class GenerateScreen(Screen[None]):
                 return
             except Exception:
                 self.set_status("Could not get a netlist from the provider. Try again.")
+                return
+
+            if dest is None:
+                if not self.app.is_running or self.generation is not get_current_worker():
+                    return
+                self._close_progress()
+                self._set_busy(False)
+                self.app.push_screen(ExportScreen(
+                    netlist, self.query_one("#generate-directory", EnhancedInput).value,
+                    self.query_one("#generate-filename", EnhancedInput).value,
+                ))
                 return
 
             self._progress(2, "Validating and rendering the netlist…")
@@ -309,6 +325,7 @@ class GenerateScreen(Screen[None]):
 
             success = RenderSuccessScreen(
                 dest, "", len(result.model.components), len(result.model.nets), result.netlist,
+                export_data=netlist,
                 ai_source=(PROVIDER_DISPLAY_NAMES[config.default_provider], actual_model),
                 assumptions=tuple(self.assumptions),
                 electrical_report=result.electrical_report,
@@ -385,15 +402,17 @@ class GenerationProgress(ModalScreen[None]):
     BINDINGS = [Binding("escape", "cancel", "Cancel", priority=True)]
     CHECKPOINTS = ("Check model", "Get netlist", "Render", "Save")
 
-    def __init__(self, dest: Path, cancel: Callable[[], None]) -> None:
+    def __init__(self, dest: Path | None, cancel: Callable[[], None]) -> None:
         super().__init__()
         self.dest, self.cancel = dest, cancel
+        if dest is None:
+            self.CHECKPOINTS = self.CHECKPOINTS[:2]
         self.completed = 0
 
     def compose(self) -> ComposeResult:
         with Vertical(id="generation-card"):
-            yield Static("Generating schematic", classes="setup-title")
-            yield Static("Step 1 of 4 · Checking models for your API key…",
+            yield Static("Generating schematic" if self.dest else "Generating netlist", classes="setup-title")
+            yield Static(f"Step 1 of {len(self.CHECKPOINTS)} · Checking models for your API key…",
                          id="generation-stage", classes="status-message")
             with Horizontal(id="generation-progress-bar"):
                 for index in range(len(self.CHECKPOINTS)):
@@ -417,7 +436,7 @@ class GenerationProgress(ModalScreen[None]):
             segment.set_class(index < completed, "complete")
             segment.set_class(index == completed, "current")
         status = "Schematic saved." if completed == len(self.CHECKPOINTS) else text
-        step = "Complete" if completed == len(self.CHECKPOINTS) else f"Step {completed + 1} of 4"
+        step = "Complete" if completed == len(self.CHECKPOINTS) else f"Step {completed + 1} of {len(self.CHECKPOINTS)}"
         self.query_one("#generation-stage", Static).update(f"{step} · {status}")
         self.query_one(SelectableMenu).display = completed < len(self.CHECKPOINTS)
         self.query_one("#generation-shortcuts", Static).update(
