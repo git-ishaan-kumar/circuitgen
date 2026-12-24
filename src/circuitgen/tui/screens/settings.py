@@ -13,7 +13,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Header, Select, Static
 
 from circuitgen.ai import PROVIDER_DISPLAY_NAMES, list_providers
-from circuitgen.export import OUTPUT_FORMATS
+from ..widgets.export_format import format_choices
 from ..services.config import AppConfig, ConfigService
 from ..services.credentials import CredentialService
 from ..services.models import ModelService, ProviderError
@@ -37,7 +37,7 @@ FORMS = {
     ],
     "Output": [
         ("default_output_dir", "Output directory", str),
-        ("output_format", "File format", [(name.upper(), name) for name in OUTPUT_FORMATS]),
+        ("output_format", "Default export format", format_choices()),
         ("overwrite_confirmation", "Confirm before replacing files", bool),
         ("auto_open", "Open schematic after saving", bool),
         ("save_netlist", "Save JSON alongside schematic", bool),
@@ -205,6 +205,8 @@ class PreferenceForm(SettingsPage):
         if kind is bool:
             self._update(name, not value)
         elif isinstance(kind, list):
+            if name == "output_format":
+                kind = format_choices(value)
             choices = [MenuItem(choice, label, "") for label, choice in kind]
             self.app.push_screen(
                 ChoicePage(label, choices, value),

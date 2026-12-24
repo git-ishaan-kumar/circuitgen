@@ -12,6 +12,7 @@ from typing import Any
 from uuid import uuid4
 
 import platformdirs
+from circuitgen._exports import FORMATS
 from circuitgen.export import OUTPUT_FORMATS, SchematicStyle
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,11 @@ class AppConfig:
     # Runtime diagnostic attributes (not written to disk)
     load_warning: str | None = field(default=None, repr=False, compare=False)
 
+    @property
+    def image_format(self) -> str:
+        """Legacy schematic commands only accept image preferences."""
+        return self.output_format if self.output_format in OUTPUT_FORMATS else "svg"
+
     def schematic_style(self) -> SchematicStyle:
         return SchematicStyle(**{name: getattr(self, name) for name in SchematicStyle.__dataclass_fields__})
 
@@ -64,6 +70,8 @@ class AppConfig:
         if key is None:
             key, _ = CredentialService.resolve_key(self.default_provider)
 
+        suffix = Path(kwargs.get("output") or "").suffix.lower().lstrip(".")
+        default_format = suffix if suffix in OUTPUT_FORMATS else self.image_format
         return generate(
             description,
             provider=self.default_provider,
@@ -73,7 +81,7 @@ class AppConfig:
             retry_transient=self.retry_transient,
             clarify=self.essential_clarifications,
             style=self.schematic_style(),
-            output_format=self.output_format,
+            output_format=kwargs.pop("output_format", default_format),
             **kwargs,
         )
 
@@ -123,7 +131,7 @@ class AppConfig:
         choices = {
             "interface_theme": ("pcb-green", "midnight-blue", "light", "monochrome", "terminal"),
             "terminal_colors": ("auto", "none"),
-            "output_format": OUTPUT_FORMATS,
+            "output_format": tuple(f.name for f in FORMATS if f.can_export),
         }
         for name, options in choices.items():
             if data.get(name) in options:

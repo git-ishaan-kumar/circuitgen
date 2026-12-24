@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Awaitable, Callable
@@ -18,6 +19,8 @@ from circuitgen.ai import (ClarificationRequired, NetlistGenerationError,
                            PROVIDER_DISPLAY_NAMES, ProviderRequestError,
                            RequestDecisionError, decide_request, generate_netlist)
 from circuitgen.api import from_netlist
+from circuitgen._exports import ExportError
+from ..widgets.export_format import ExportFormat, output_path
 from circuitgen.engine import CircuitError
 from ..services.config import AppConfig, ConfigService
 from ..services.credentials import CredentialService
@@ -25,7 +28,7 @@ from ..services.models import ModelNotFoundError, ModelService, ProviderError
 from ..services.background import run_background_stage as run_generation_stage
 from ..widgets import EnhancedInput, JsonEditor, MenuItem, PathPickerModal, SelectableMenu
 from .export import ExportScreen, confirm_output
-from .render import RenderSuccessScreen, ViewNetlistScreen, schematic_path, write_outputs
+from .render import RenderSuccessScreen, ViewNetlistScreen, write_outputs
 from .settings import ProviderSettings
 
 
@@ -70,7 +73,9 @@ class GenerateScreen(Screen[None]):
                 yield Static("Output directory", classes="input-field-label")
                 yield EnhancedInput(value=self.config.default_output_dir, id="generate-directory")
                 yield Static("Filename", classes="input-field-label")
-                yield EnhancedInput(value=f"circuit.{self.config.output_format}", id="generate-filename")
+                yield EnhancedInput(value="circuit", id="generate-filename")
+                yield Static("Export format", classes="input-field-label")
+                yield ExportFormat(self.config.output_format, "#generate-filename")
                 yield SelectableMenu(self._actions(), id="generate-menu")
                 yield Static("", id="generate-status", classes="status-message", markup=False)
                 yield Static("Tab Next field  ·  Esc Back or cancel  ·  Ctrl+Q Quit", classes="keys-reminder")
@@ -91,7 +96,6 @@ class GenerateScreen(Screen[None]):
             MenuItem("generate", "Generate schematic", ""),
             MenuItem("provider", "Change provider / model", ""),
             MenuItem("browse", "Browse output folders", ""),
-            MenuItem("export", "Generate and export as...", ""),
             MenuItem("back", "Back to home", ""),
         ]
 
@@ -100,8 +104,8 @@ class GenerateScreen(Screen[None]):
 
     def on_selectable_menu_selected(self, event: SelectableMenu.Selected) -> None:
         choice = event.item.key
-        if choice in {"generate", "export"}:
-            self._submit(export=choice == "export")
+        if choice == "generate":
+            self._submit()
         elif choice == "provider":
             self.app.push_screen(ProviderSettings(self.config), self._use_provider)
         elif choice == "browse":
@@ -119,7 +123,7 @@ class GenerateScreen(Screen[None]):
             self.query_one("#generate-provider", Static).update(self._provider_label())
             self.set_status("")
 
-    def _submit(self, *, export: bool = False) -> None:
+    def _submit(self) -> None:
         description = self.query_one(JsonEditor).text.strip()
         directory = self.query_one("#generate-directory", EnhancedInput).value.strip()
         filename = self.query_one("#generate-filename", EnhancedInput).value.strip()
@@ -139,10 +143,11 @@ class GenerateScreen(Screen[None]):
                 self.set_status("Wiring is unclear. Edit the description or enable clarifications in Settings.")
                 return
             self.app.push_screen(ClarificationScreen(decision.question, decision.assumption),
-                                 lambda choice: self._use_clarification(description, choice, export))
+                                 lambda choice: self._use_clarification(description, choice))
             return
 
-        config = self.config
+        target = self.query_one(ExportFormat).target
+        config = replace(self.config, output_format=target.name)
         if not config.default_provider or not config.explicit_model:
             self.set_status("Choose a provider and model using Change provider / model.")
             return
@@ -152,13 +157,16 @@ class GenerateScreen(Screen[None]):
             return
         if self.clarification_answer:
             description += f"\nClarification: {self.clarification_answer}"
-        if export:
-            self._start(description, config, key, None, None, set())
-            return
         try:
-            dest = schematic_path(directory, filename, config.output_format)
-        except (OSError, ValueError):
+            dest = output_path(directory, filename, target)
+        except ExportError as exc:
+            self.set_status(str(exc))
+            return
+        except (OSError, ValueError, RuntimeError):
             self.set_status("Enter a valid output directory and filename.")
+            return
+        if not target.image:
+            self._start(description, config, key, None, None, set())
             return
         sidecar = dest.with_suffix(".json") if config.save_netlist else None
         targets = [dest, sidecar] if sidecar else [dest]
@@ -167,8 +175,7 @@ class GenerateScreen(Screen[None]):
             lambda approved: self._start(description, config, key, dest, sidecar, approved),
         )
 
-    def _use_clarification(self, description: str, choice: tuple[str, bool] | None,
-                           export: bool = False) -> None:
+    def _use_clarification(self, description: str, choice: tuple[str, bool] | None) -> None:
         if choice is None:
             return
         answer, assumed = choice
@@ -180,10 +187,10 @@ class GenerateScreen(Screen[None]):
         self.clarification_rounds += 1
         if assumed:
             self.assumptions.append(answer)
-        self._submit(export=export)
+        self._submit()
 
     def _set_busy(self, busy: bool) -> None:
-        for field in self.query("Input, TextArea"):
+        for field in self.query("Input, TextArea, Select"):
             field.disabled = busy
         menu = self.query_one(SelectableMenu)
         menu.set_items([MenuItem("cancel", "Cancel generation", "")] if busy else self._actions())
@@ -263,7 +270,7 @@ class GenerateScreen(Screen[None]):
                     return
                 self.app.push_screen(ClarificationScreen(exc.question, exc.assumption),
                                      lambda choice: self._use_clarification(
-                                         self.query_one(JsonEditor).text.strip(), choice, dest is None))
+                                         self.query_one(JsonEditor).text.strip(), choice))
                 return
             except RequestDecisionError as exc:
                 self.set_status(str(exc))
@@ -292,6 +299,7 @@ class GenerateScreen(Screen[None]):
                 self.app.push_screen(ExportScreen(
                     netlist, self.query_one("#generate-directory", EnhancedInput).value,
                     self.query_one("#generate-filename", EnhancedInput).value,
+                    selected=config.output_format,
                 ))
                 return
 
@@ -329,7 +337,7 @@ class GenerateScreen(Screen[None]):
                 ai_source=(PROVIDER_DISPLAY_NAMES[config.default_provider], actual_model),
                 assumptions=tuple(self.assumptions),
                 electrical_report=result.electrical_report,
-                another=lambda: self.app.switch_screen(GenerateScreen(config)),
+                another=lambda: self.app.switch_screen(GenerateScreen(self.config)),
             )
             self.set_status("")
             self._close_progress()

@@ -51,7 +51,7 @@ generate(
 | `color` | `str` | `"#000000"` | Base schematic ink color as a six-digit `#RRGGBB` value. |
 | `correction` | `str` | `""` | Extra correction context included with the original request. CircuitGen may also make up to two repair requests if a returned netlist fails checks. |
 | `style` | `SchematicStyle \| None` | `None` | Optional background, drawing colors, and label visibility overrides. Applied to the rendered SVG before export. |
-| `output_format` | `str \| None` | `None` | `"svg"`, `"png"`, or `"pdf"` (case-insensitive). If omitted, a recognized output suffix is used; otherwise SVG. An explicit format controls file content but does not change a supplied filename's suffix. |
+| `output_format` | `str \| None` | `None` | `"svg"`, `"png"`, or `"pdf"` (case-insensitive). If omitted, a recognized output suffix is used; otherwise SVG. An explicit format controls file content. A mismatched extension produces a warning and the filename stays unchanged. |
 | `timeout` | `float` | `120` | Per-request timeout in seconds. Must be greater than `0` and at most `600`. |
 | `retry_transient` | `bool` | `False` | Retry one transient provider failure when its retry delay is at most two seconds or is not supplied. |
 | `clarify` | `bool` | `False` | Allow a provider clarification request when essential wiring details are unclear. |
@@ -157,7 +157,7 @@ A [`CircuitResult`](#circuitresult). The source mapping is not modified; recogni
 
 **Notes**
 
-Parent directories are created when saving, and an existing destination is overwritten. If an explicit format conflicts with the filename extension, the explicit format determines the written data while the filename is left unchanged.
+Parent directories are created when saving, and an existing destination is overwritten. If an explicit format conflicts with the filename extension, CircuitGen warns and writes the explicit format without changing the filename.
 
 **Example**
 
@@ -415,7 +415,7 @@ Write the schematic to disk, create parent directories as needed, update `output
 | `path` | `str \| Path` | Required | Destination. An empty or whitespace-only path uses `circuit.<format>` in the current working directory. |
 | `output_format` | `str \| None` | `None` | Optional explicit `"svg"`, `"png"`, or `"pdf"`; otherwise a recognized filename suffix is used, then `self.output_format`. |
 
-Returns the absolute path as `str`. An explicit format wins even when the filename suffix says otherwise; the filename is not rewritten. Unsupported formats raise `ValueError`; encoding failures raise `RuntimeError`; file-system errors propagate.
+Returns the absolute path as `str`. An explicit format wins. A mismatched extension produces a warning and the filename stays unchanged. Unsupported formats raise `ValueError`; encoding failures raise `RuntimeError`; file-system errors propagate.
 
 ### `ValidationResult` {#validationresult}
 

@@ -361,12 +361,16 @@ def test_generate_export_recover_from_unsupported_component(config, tmp_path):
         app = CircuitGenApp()
         async with app.run_test(size=(80, 24)) as pilot:
             page = await open_generate(app, pilot)
-            await select(app, pilot, "export")
+            assert "export" not in [item.key for item in page.query_one(SelectableMenu).items]
+            page.query_one(Select).value = "spice"
+            await pilot.pause()
+            assert page.query_one("#generate-filename", EnhancedInput).value == "led.cir"
+            await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
             assert isinstance(app.screen, ExportScreen)
             fmt = app.screen.query_one(Select)
-            fmt.value = "spice"
+            assert fmt.value == "spice"
             await pilot.pause()
             app.screen.query_one("#reference-net", EnhancedInput).value = "GND"
             await save_export(app, pilot)
@@ -397,7 +401,9 @@ def test_export_loaded_netlist(config, tmp_path):
             await app.push_screen(RenderFileScreen())
             app.screen.query_one("#render-input-file", EnhancedInput).value = str(source)
             app.screen.query_one("#render-filename", EnhancedInput).value = "filter.svg"
-            await select(app, pilot, "export")
+            app.screen.query_one(Select).value = "json"
+            await pilot.pause()
+            await select(app, pilot, "render")
             await app.workers.wait_for_complete()
             await pilot.pause()
             page = app.screen
@@ -440,7 +446,9 @@ def test_paste_cancel_export(config, tmp_path):
             page = RenderPasteScreen(initial_json=json.dumps(mock_netlist()))
             await app.push_screen(page)
             page.query_one("#render-paste-filename", EnhancedInput).value = "existing"
-            await select(app, pilot, "export")
+            app.screen.query_one(Select).value = "json"
+            await pilot.pause()
+            await select(app, pilot, "render")
             await app.workers.wait_for_complete()
             await pilot.pause()
             assert isinstance(app.screen, ExportScreen)
@@ -461,6 +469,7 @@ def test_paste_cancel_export(config, tmp_path):
 
 
 def test_cancel_export_during_encoding(config, tmp_path):
+    config.output_format = "json"
     from circuitgen._exports import encode_netlist
 
     started, release, finished = Event(), Event(), Event()
@@ -506,6 +515,9 @@ def test_export_again_after_save_failure(config, tmp_path):
             await select(app, pilot, "export")
             page = app.screen
             assert isinstance(page, ExportScreen)
+            assert page.query_one(Select).value == "svg"
+            page.query_one(Select).value = "json"
+            await pilot.pause()
             with patch("circuitgen.tui.screens.export.FileIOService.save_output",
                        return_value=(False, "Permission denied")):
                 await save_export(app, pilot)
@@ -518,5 +530,74 @@ def test_export_again_after_save_failure(config, tmp_path):
                 await pilot.pause()
                 await save_export(app, pilot)
                 assert (tmp_path / f"led.{fmt}").read_bytes().startswith(signature)
+
+    asyncio.run(run())
+
+
+def test_generate_default_and_one_off_selection(config, tmp_path):
+    config.output_format = "kicad"
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test(size=(80, 24)) as pilot:
+            page = await open_generate(app, pilot)
+            selector = page.query_one(Select)
+            assert selector.value == "kicad"
+            selector.focus()
+            await pilot.press("enter", "down", "escape")
+            await pilot.pause()
+            assert app.screen is page and selector.value == "kicad"
+            await pilot.press("enter", "home", "enter")
+            await select(app, pilot, "generate")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert isinstance(app.screen, ExportScreen)
+            assert app.screen.query_one(Select).value == "kicad"
+            await save_export(app, pilot)
+            assert (tmp_path / "led.kicad_sch").is_file()
+            assert not (tmp_path / "led.svg").exists()
+            await select(app, pilot, "back")
+            selector.value = "png"
+            await pilot.pause()
+            await select(app, pilot, "generate")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert isinstance(app.screen, RenderSuccessScreen)
+            assert (tmp_path / "led.png").read_bytes().startswith(b"\x89PNG")
+            await select(app, pilot, "render_another")
+            assert app.screen.query_one(Select).value == "kicad"
+            assert config.output_format == "kicad"
+
+    with patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=mock_netlist):
+        asyncio.run(run())
+
+
+def test_render_default_and_conflict(config, tmp_path):
+    config.output_format = "json"
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test() as pilot:
+            page = RenderPasteScreen(initial_json=json.dumps(mock_netlist()))
+            await app.push_screen(page)
+            await pilot.pause()
+            field = page.query_one("#render-paste-filename", EnhancedInput)
+            assert field.value == "circuit.json"
+            field.focus()
+            await pilot.press("tab")
+            assert page.query_one(Select).has_focus
+            field.value = "wrong.pdf"
+            await select(app, pilot, "render")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert "conflicts" in str(page.query_one("#render-paste-status", Static).render())
+            assert not (tmp_path / "wrong.pdf").exists()
+            field.value = "copy"
+            await select(app, pilot, "render")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            await save_export(app, pilot)
+            assert json.loads((tmp_path / "copy.json").read_text(encoding="utf8")) == mock_netlist()
+            assert config.output_format == "json"
 
     asyncio.run(run())

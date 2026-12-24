@@ -12,12 +12,13 @@ from textual.screen import Screen
 from textual.widgets import Header, Select, Static
 
 from circuitgen._exports import (
-    FORMATS, ExportError, ExportResult, ImageOptions, SpiceOptions, encode_netlist, resolve_format,
+    ExportError, ExportResult, ImageOptions, SpiceOptions, encode_netlist,
 )
 from circuitgen.tui.screens.confirm_dialog import CreateDirectoryModal, OverwriteModal
 from circuitgen.tui.services.background import run_background_stage
 from circuitgen.tui.services.config import ConfigService
 from circuitgen.tui.services.file_io import FileIOService
+from circuitgen.tui.widgets.export_format import ExportFormat, output_path
 from circuitgen.tui.widgets import EnhancedInput, MenuItem, SelectableMenu
 
 
@@ -61,8 +62,9 @@ class ExportScreen(Screen[None]):
     BINDINGS = [("escape", "back", "Back")]
 
     def __init__(self, data: dict[str, Any], directory: str, filename: str,
-                 source: Path | None = None) -> None:
+                 source: Path | None = None, *, selected: str | None = None) -> None:
         super().__init__()
+        self.selected = selected
         self.data = data
         self.source = source
         self.directory = directory
@@ -79,9 +81,7 @@ class ExportScreen(Screen[None]):
         with Container(id="home-container"):
             with VerticalScroll(id="home-card"):
                 yield Static("Export as", classes="setup-title")
-                choices = [(f"{f.name.upper()} ({f.extension})", f.name)
-                           for f in FORMATS if f.can_export]
-                yield Select(choices, value="json", allow_blank=False, id="export-format")
+                yield ExportFormat(self.config.output_format, "#export-filename", self.selected)
                 yield Static("Output folder", classes="input-field-label")
                 yield EnhancedInput(value=self.directory, id="export-directory")
                 yield Static("Filename", classes="input-field-label")
@@ -99,18 +99,15 @@ class ExportScreen(Screen[None]):
                                       MenuItem("back", "Back", "")])
 
     def on_mount(self) -> None:
-        self.query_one(Select).focus()
+        if self.selected == "spice":
+            self.query_one("#reference-net", EnhancedInput).focus()
+        elif self.selected:
+            self.query_one(SelectableMenu).focus()
+        else:
+            self.query_one(ExportFormat).focus()
 
     def on_select_changed(self, event: Select.Changed) -> None:
-        target = resolve_format(str(event.value))
-        self.query_one("#spice-options").display = target.name == "spice"
-        field = self.query_one("#export-filename", EnhancedInput)
-        name = field.value.strip()
-        suffix = Path(name).suffix
-        if suffix.lower() in {f.extension for f in FORMATS}:
-            name = name[:-len(suffix)]
-        if name:
-            field.value = name + target.extension
+        self.query_one("#spice-options").display = event.value == "spice"
         self.set_status("")
 
     def set_status(self, message: str) -> None:
@@ -126,14 +123,8 @@ class ExportScreen(Screen[None]):
         directory = self.query_one("#export-directory", EnhancedInput).value.strip()
         name = self.query_one("#export-filename", EnhancedInput).value.strip()
         try:
-            target = resolve_format(str(self.query_one(Select).value))
-            if not name or name in {".", ".."} or Path(name).name != name or "\\" in name:
-                self.set_status("Enter a filename without a folder.")
-                return
-            if not Path(name).suffix:
-                name += target.extension
-            dest = Path(directory).expanduser().resolve() / name
-            resolve_format(target.name, dest)
+            target = self.query_one(ExportFormat).target
+            dest = output_path(directory, name, target)
             if self.source and dest.resolve() == self.source.expanduser().resolve():
                 self.set_status("Cannot replace the source netlist. Choose another filename.")
                 return

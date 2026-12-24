@@ -1,5 +1,6 @@
 """Public exports and direct CLI contracts, without live providers."""
 from io import StringIO
+from pathlib import Path
 import json
 from unittest.mock import patch
 
@@ -7,7 +8,7 @@ import pytest
 
 from circuitgen import (
     CircuitError, ExportDiagnostic, ExportError, ExportResult, ImageOptions,
-    SpiceOptions, encode_netlist, export, export_netlist, generate_netlist, load_netlist,
+    SpiceOptions, encode_netlist, export, export_netlist, from_netlist, generate_netlist, load_netlist,
 )
 from circuitgen.cli import main
 from circuitgen.tui.services.config import AppConfig, ConfigService
@@ -166,3 +167,35 @@ def test_export_help_and_input_errors(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin", StringIO("{"))
     assert main([*args, "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "input_error"
+
+
+def test_format_conflicts_and_legacy_image_precedence(tmp_path, capsys):
+    path = tmp_path / "output.png"
+    data = load_netlist(FILTER)
+    with pytest.raises(ExportError) as error:
+        export_netlist(data, output=path, output_format="svg")
+    assert error.value.diagnostic.code == "format_conflict"
+    assert main(["export", FILTER, "--format", "svg", "-o", str(path), "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "format_conflict"
+    assert not path.exists()
+    with pytest.warns(UserWarning, match="Writing SVG image data to a .png file"):
+        result = from_netlist(data, output=path, output_format="svg")
+    assert path.read_text(encoding="utf8") == result.svg
+    result.save(path)
+    assert path.read_bytes().startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize("default, expected", [("png", "png"), ("json", "svg"), ("spice", "svg")])
+def test_automation_image_defaults(tmp_path, monkeypatch, default, expected):
+    source = str(Path(FILTER).resolve())
+    monkeypatch.chdir(tmp_path)
+    config = AppConfig(output_format=default)
+    with (patch.object(ConfigService, "load", return_value=config),
+          patch("builtins.input", side_effect=AssertionError)):
+        assert main(["render", source]) == 0
+        assert (tmp_path / f"circuit.{expected}").is_file()
+        assert main(["render", source, "-o", "explicit.pdf"]) == 0
+        assert (tmp_path / "explicit.pdf").read_bytes().startswith(b"%PDF")
+        assert from_netlist(load_netlist(source), output=None).output_format == "svg"
+        assert main(["export", source, "-o", "copy.json"]) == 0
+        assert load_netlist("copy.json") == load_netlist(source)

@@ -317,3 +317,42 @@ def test_schematic_color_grid_and_hex_entry(settings_env):
             assert ConfigService.load().background == "black"
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("name", ["svg", "png", "pdf", "json", "kicad", "spice"])
+def test_export_format_round_trip(settings_env, name):
+    ConfigService.save(AppConfig(output_format=name))
+    assert ConfigService.load(force_reload=True).output_format == name
+
+
+def test_default_export_format_menu(settings_env):
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test() as pilot:
+            await app.push_screen(PreferenceForm("Output"))
+            await select(pilot, app, "output_format")
+            await select(pilot, app, "kicad")
+            await select(pilot, app, "save")
+            assert ConfigService.load(force_reload=True).output_format == "kicad"
+            await app.push_screen(PreferenceForm("Output"))
+            await select(pilot, app, "output_format")
+            menu = app.screen.query_one(SelectableMenu)
+            assert menu.selected_index == 0
+            assert menu.items[0].label == "KiCad (.kicad_sch) (default)"
+            assert {item.key for item in menu.items} == {"svg", "png", "pdf", "json", "spice", "kicad"}
+            await select(pilot, app, "pdf")
+            await select(pilot, app, "cancel")
+            assert ConfigService.load(force_reload=True).output_format == "kicad"
+
+    asyncio.run(run())
+
+
+def test_configured_generate_image_precedence():
+    config = AppConfig(default_provider="openai", explicit_model="test-model", output_format="spice")
+    with patch("circuitgen.generate") as generate:
+        config.generate("LED", api_key="mock")
+        assert generate.call_args.kwargs["output_format"] == "svg"
+        config.generate("LED", api_key="mock", output="led.pdf")
+        assert generate.call_args.kwargs["output_format"] == "pdf"
+        config.generate("LED", api_key="mock", output_format="png")
+        assert generate.call_args.kwargs["output_format"] == "png"

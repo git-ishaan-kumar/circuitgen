@@ -470,11 +470,11 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             return 1 if report.errors or (getattr(args, "fail_on_warning", False) and report.warnings) else 0
 
         config = ConfigService.load()
-        destination = Path(args.output or f"circuit.{config.output_format}").expanduser().resolve()
+        destination = Path(args.output or f"circuit.{config.image_format}").expanduser().resolve()
         if destination.exists() and not args.force:
             raise ValueError(f"File already exists: {destination}. Use --force to replace it.")
         if destination.suffix.lower() not in (".svg", ".png", ".pdf"):
-            raise ValueError("Output filename must end in .svg, .png, or .pdf.")
+            raise ValueError("Output filename must end in .svg, .png, or .pdf. Use circuit export for netlist formats.")
         if args.command == "generate":
             actual_model = []
             description = sys.stdin.read() if args.stdin else args.description

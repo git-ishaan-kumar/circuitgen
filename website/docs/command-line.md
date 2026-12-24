@@ -53,10 +53,10 @@ Choose **Generate** from Home. This uses an AI provider and requires internet ac
 
 1. **Describe your circuit.** Enter the components and how they connect. Use clear terminal or pin names when they matter.
 2. **Choose a provider and model.** The line below the description shows the current selection. Select **Change provider / model** to change it, browse models, manage the API key, or test the connection.
-3. **Choose where to save.** Set the output directory and filename. The filename extension follows the saved output format, such as `circuit.svg`; use **Browse output folders** to choose a directory.
-4. Select **Generate schematic**. CircuitGen requests a netlist, checks it, renders the drawing, and saves the result. If a required wiring detail is unclear, it can ask a clarification question before continuing.
+3. **Choose an export format.** Keep the default or select another format for this circuit. Set the output folder and filename.
+4. Select **Generate schematic**. CircuitGen requests a netlist and can ask for clarification if a wiring detail is unclear. Images render and save directly. For JSON, KiCad, or SPICE, review the [export options](#interactive-export) and select **Save export**.
 
-The generation screen shows progress through the provider request, validation and rendering, and saving steps. If the destination folder does not exist, the CLI asks whether to create it. If a file already exists, it asks before replacing it when overwrite confirmation is enabled.
+The generation screen shows progress through the provider request and any image rendering steps. If the destination folder does not exist, the CLI asks whether to create it. If a file already exists, it asks before replacing it when overwrite confirmation is enabled.
 
 After a successful save, choose **Open schematic**, **View netlist**, **Generate another**, or **Back to home**. If generation fails, the screen shows the provider or validation error. If the provider returned a netlist but rendering failed, choose to view that JSON in the editor, copy it, or return to Generate and edit the description.
 
@@ -69,20 +69,19 @@ Choose **Render** to draw an existing JSON netlist. This uses the local schemati
 - **Open JSON file:** choose an existing netlist on disk. You can type its path or use the file browser.
 - **Paste JSON:** enter the netlist directly in the editor. This is useful for a small netlist or one copied from another tool.
 
-Set the output directory and filename, then select **Render schematic**. The configured output format is used; filenames use the matching `.svg`, `.png`, or `.pdf` extension. The CLI checks folder creation and file replacement according to your Output settings.
+Set the output directory, filename, and **Export format**, then select **Render schematic**. Images render and save directly. JSON, KiCad, and SPICE open the [export options](#interactive-export) for the validated netlist.
 
 After rendering, choose **Open schematic**, **View netlist**, **Render another**, or **Back to home**. If **Open schematic** cannot launch a viewer, the file remains saved at the displayed path.
 
 ## Interactive export
 
-Choose **Export as...** after opening or pasting JSON in **Render**, or from the saved schematic screen. In **Generate**, choose **Generate and export as...** to request a netlist and select an output format before drawing a schematic.
+Set **Settings → Output → Default export format** to SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). **Generate** and both **Render** input methods preselect this format and list it first. Selecting a different format updates the suggested filename extension for this operation only. A manually entered extension must match the selection.
 
-1. Select SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). The filename extension follows the selected format.
-2. Check the output folder and filename. Use a different filename when saving JSON in the same folder as the input file.
-3. For SPICE, enter the reference net for node `0` or leave it blank if the circuit has a connected ground symbol. Enter a small-signal phase in degrees for each AC voltage source.
-4. Choose **Save export**. Review any diagnostics and adjust the settings or change formats to retry with the same netlist.
+Image exports use the schematic preferences, auto-open, and optional JSON sidecar settings. Choose **Export as...** from the saved schematic screen to export the original netlist again.
 
-Each export writes one file. Image exports use the current schematic preferences. The selected format does not change the default image format in Settings. Press **Esc** to return to the previous screen.
+For JSON, KiCad, and SPICE, review the destination and select **Save export**. Use a different path from the input JSON file. For SPICE, enter the reference net for node `0` or leave it blank for a connected ground symbol. Enter a small-signal phase in degrees for each AC voltage source.
+
+Review any diagnostics and adjust the options or explicitly choose another format to retry with the same netlist. Press **Esc** to return without saving.
 
 ## Validate
 
@@ -104,7 +103,7 @@ Open **Settings** from Home to configure these categories. Changes are saved on 
 | --- | --- |
 | **AI Providers** | Select provider and model, browse models, manage its key, or test connection. None selected initially. |
 | **Generation** | Set retry, clarification, and request timeout. Defaults: retry off, clarification on, 120 seconds. |
-| **Output** | Set folder, format, overwrite prompt, auto-open, and JSON sidecar. Defaults: current folder, SVG, prompt on; auto-open and sidecar off. |
+| **Output** | Set folder, default export format, overwrite prompt, auto-open, and JSON sidecar. Defaults: current folder, SVG, prompt on; auto-open and sidecar off. |
 | **Schematic Preferences** | Set background and colors; show or hide component IDs and values. Defaults keep the current style and show labels. |
 | **Interface** | Choose PCB Green (default), Midnight Blue, Light, Monochrome, or Regular terminal; set motion and terminal color options. |
 | **Reset Settings** | Restore defaults after confirmation. Stored API keys stay saved. |
@@ -129,7 +128,7 @@ circuit generate "A 9 V battery connected to an LED through a resistor." --provi
 | `DESCRIPTION` | Required circuit description, unless `--stdin` is used. |
 | `--provider ID` | Provider ID. Required unless saved in Settings. |
 | `--model ID` | Exact model ID available to your key. Required unless saved in Settings. |
-| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory; the format comes from Settings. |
+| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory. The saved image format applies, or SVG if the default is JSON, KiCad, or SPICE. |
 | `--force` | Replace an existing output file without stopping for confirmation. Without this flag, an existing file causes an error. |
 | `--stdin` | Read the description from standard input instead of the positional description. These input forms cannot be used together. |
 | `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#CC0000"`. Saved component, wire, and text color overrides still apply. |
@@ -153,7 +152,7 @@ circuit render led.json -o led.pdf
 | Argument or flag | Meaning |
 | --- | --- |
 | `FILE` | JSON netlist file, required unless `--stdin` is used. |
-| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, with the format from Settings. `.svg`, `.png`, or `.pdf` selects the output type. |
+| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, using the saved image format or SVG if the default is JSON, KiCad, or SPICE. `.svg`, `.png`, or `.pdf` selects the output type. |
 | `--force` | Replace an existing output file. Otherwise, the command stops with an error if the path already exists. |
 | `--stdin` | Read JSON from standard input instead of a file path. These input forms cannot be used together. |
 | `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#3366AA"`. Saved component, wire, and text color overrides still apply. |

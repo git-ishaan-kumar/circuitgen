@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,15 @@ class CircuitResult:
         dest = (Path.cwd() / f"circuit.{selected_format}" if not path_text
                 else Path(path_text).expanduser().resolve())
         suffix = dest.suffix.lower().lstrip(".")
-        data = self.encode(output_format or (suffix if suffix in OUTPUT_FORMATS else self.output_format))
+        if output_format is None and suffix in OUTPUT_FORMATS:
+            selected_format = suffix
+        if suffix and suffix != selected_format:
+            warnings.warn(
+                f"Writing {selected_format.upper()} image data to a .{suffix} file. "
+                "Use a matching image extension or export_netlist() for netlist formats.",
+                UserWarning, stacklevel=2,
+            )
+        data = self.encode(selected_format)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(data, str):
             dest.write_text(data, encoding="utf-8")

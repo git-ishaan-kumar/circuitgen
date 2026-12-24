@@ -5,6 +5,7 @@ import asyncio
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -17,11 +18,12 @@ from textual.widgets import Header, Static
 
 from circuitgen._netlist_json import format_json
 from circuitgen.api import from_netlist, validate
-from circuitgen.export import OUTPUT_FORMATS
+from circuitgen._exports import ExportError, Format
 from circuitgen.tui.services.background import run_background_stage
 from circuitgen.tui.services.config import ConfigService
 from circuitgen.tui.services.file_io import FileIOService
 from circuitgen.tui.widgets.enhanced_input import EnhancedInput
+from circuitgen.tui.widgets.export_format import ExportFormat, output_path
 from circuitgen.tui.widgets.json_editor import JsonEditor
 from circuitgen.tui.widgets.path_picker import PathPickerModal
 from circuitgen.tui.widgets.selectable_menu import MenuItem, SelectableMenu
@@ -49,14 +51,6 @@ def open_file_in_system_viewer(path: Path) -> tuple[bool, str]:
 # R0 — Choose Input Mode
 # ---------------------------------------------------------------------------
 
-def schematic_path(directory: str, filename: str, output_format: str) -> Path:
-    suffix = f".{output_format}"
-    if Path(filename).suffix.lower().lstrip(".") in OUTPUT_FORMATS:
-        filename = str(Path(filename).with_suffix(suffix))
-    filename = FileIOService.sanitize_filename(filename, default_suffix=suffix)
-    return Path(directory).expanduser().resolve() / filename
-
-
 def write_outputs(schematic: str | bytes, dest: Path, data: dict[str, Any],
                   sidecar: Path | None, approved: set[Path]) -> tuple[bool, str]:
     ok, message = FileIOService.save_output(schematic, dest, dest in approved)
@@ -77,13 +71,20 @@ def save_render(
     filename: str,
     source_label: str,
     *,
+    target: Format,
     input_path: Path | None = None,
 ) -> None:
-    config = ConfigService.load()
+    config = replace(ConfigService.load(), output_format=target.name)
     try:
-        dest = schematic_path(directory, filename, config.output_format)
-    except (OSError, ValueError):
+        dest = output_path(directory, filename, target)
+    except ExportError as exc:
+        screen.set_status(str(exc))
+        return
+    except (OSError, ValueError, RuntimeError):
         screen.set_status("Enter a valid output directory and filename.")
+        return
+    if not target.image:
+        screen.app.push_screen(ExportScreen(data, directory, filename, input_path, selected=target.name))
         return
     sidecar = dest.with_suffix(".json") if config.save_netlist else None
     if sidecar and input_path and sidecar.resolve() == input_path.expanduser().resolve():
@@ -254,17 +255,17 @@ class RenderFileScreen(Screen[None]):
 
                 yield Static("Filename:", classes="input-field-label")
                 yield EnhancedInput(
-                    placeholder=f"led.{config.output_format}",
-                    value=f"led.{config.output_format}",
+                    value="led",
                     id="render-filename",
                 )
+                yield Static("Export format", classes="input-field-label")
+                yield ExportFormat(config.output_format, "#render-filename")
 
-                yield Static("", id="render-file-status", classes="status-message")
+                yield Static("", id="render-file-status", classes="status-message", markup=False)
 
                 yield SelectableMenu(
                     [
                         MenuItem("render", "Render schematic", "Use the selected JSON file"),
-                        MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
                         MenuItem("browse_file", "Browse for input file", "Open file picker to select a .json netlist"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
@@ -300,14 +301,16 @@ class RenderFileScreen(Screen[None]):
         elif d_in.has_focus:
             n_in.focus()
         elif n_in.has_focus:
+            self.query_one(ExportFormat).focus()
+        elif self.query_one(ExportFormat).has_focus:
             menu.focus()
         else:
             f_in.focus()
 
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
-        if key in {"render", "export"}:
-            self._handle_render(export=key == "export")
+        if key == "render":
+            self._handle_render()
         elif key == "browse_file":
             self._browse_file()
         elif key == "browse_dir":
@@ -324,9 +327,9 @@ class RenderFileScreen(Screen[None]):
                 self.query_one("#render-input-file", EnhancedInput).value = str(picked)
                 # Auto-suggest filename matching stem
                 fn_input = self.query_one("#render-filename", EnhancedInput)
-                output_format = ConfigService.load().output_format
-                if fn_input.value in (f"led.{output_format}", f"circuit.{output_format}", ""):
-                    fn_input.value = f"{picked.stem}.{output_format}"
+                extension = self.query_one(ExportFormat).target.extension
+                if fn_input.value in (f"led{extension}", f"circuit{extension}", ""):
+                    fn_input.value = f"{picked.stem}{extension}"
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="file", filters=[".json"]), _on_picked)
 
@@ -340,7 +343,7 @@ class RenderFileScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
-    def _handle_render(self, *, export: bool = False) -> None:
+    def _handle_render(self) -> None:
         input_path_str = self.query_one("#render-input-file", EnhancedInput).value.strip()
         output_dir_str = self.query_one("#render-output-dir", EnhancedInput).value.strip()
         filename_str = self.query_one("#render-filename", EnhancedInput).value.strip()
@@ -355,11 +358,11 @@ class RenderFileScreen(Screen[None]):
             self.query_one("#render-filename", EnhancedInput).focus()
             return
 
-        self._render_file(input_path_str, output_dir_str, filename_str, export)
+        self._render_file(input_path_str, output_dir_str, filename_str, self.query_one(ExportFormat).target)
 
     @work(exclusive=True, description="Read and validate netlist")
     async def _render_file(self, input_path: str, directory: str, filename: str,
-                            export: bool = False) -> None:
+                            target: Format) -> None:
         progress = await show_processing(self, "Reading and validating netlist…")
         try:
             data, error, result = await run_background_stage(
@@ -379,11 +382,8 @@ class RenderFileScreen(Screen[None]):
             err_details = "\n".join(f"- {issue}" for issue in result.errors)
             self.set_status(f"× Invalid netlist\n{err_details}")
             return
-        if export:
-            self.app.push_screen(ExportScreen(data, directory, filename, Path(input_path)))
-            return
         save_render(self, data, directory, filename, input_path,
-                    input_path=Path(input_path))
+                    target=target, input_path=Path(input_path))
 
     def action_back(self) -> None:
         self.app.pop_screen()
@@ -437,18 +437,18 @@ class RenderPasteScreen(Screen[None]):
 
                 yield Static("Filename:", classes="input-field-label")
                 yield EnhancedInput(
-                    placeholder=f"circuit.{config.output_format}",
-                    value=f"circuit.{config.output_format}",
+                    value="circuit",
                     id="render-paste-filename",
                 )
+                yield Static("Export format", classes="input-field-label")
+                yield ExportFormat(config.output_format, "#render-paste-filename")
 
-                yield Static("", id="render-paste-status", classes="status-message")
+                yield Static("", id="render-paste-status", classes="status-message", markup=False)
 
                 yield SelectableMenu(
                     [
                         MenuItem("render", "Render schematic", "Use the pasted JSON"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
-                        MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
                         MenuItem("clear", "Clear editor", "Clear the JSON editor text"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
                     ],
@@ -485,14 +485,16 @@ class RenderPasteScreen(Screen[None]):
         elif d_in.has_focus:
             n_in.focus()
         elif n_in.has_focus:
+            self.query_one(ExportFormat).focus()
+        elif self.query_one(ExportFormat).has_focus:
             menu.focus()
         else:
             editor.focus()
 
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
-        if key in {"render", "export"}:
-            self._handle_render(export=key == "export")
+        if key == "render":
+            self._handle_render()
         elif key == "browse_dir":
             self._browse_dir()
         elif key == "clear":
@@ -512,7 +514,7 @@ class RenderPasteScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
-    def _handle_render(self, *, export: bool = False) -> None:
+    def _handle_render(self) -> None:
         editor = self.query_one("#render-paste-editor", JsonEditor)
         output_dir_str = self.query_one("#render-paste-output-dir", EnhancedInput).value.strip()
         filename_str = self.query_one("#render-paste-filename", EnhancedInput).value.strip()
@@ -527,11 +529,11 @@ class RenderPasteScreen(Screen[None]):
             self.query_one("#render-paste-filename", EnhancedInput).focus()
             return
 
-        self._render_paste(editor.text, output_dir_str, filename_str, export)
+        self._render_paste(editor.text, output_dir_str, filename_str, self.query_one(ExportFormat).target)
 
     @work(exclusive=True, description="Validate pasted netlist")
     async def _render_paste(self, raw_text: str, directory: str, filename: str,
-                            export: bool = False) -> None:
+                            target: Format) -> None:
         progress = await show_processing(self, "Checking JSON and connections…")
         try:
             data, error, result = await run_background_stage(
@@ -551,10 +553,7 @@ class RenderPasteScreen(Screen[None]):
             err_details = "\n".join(f"- {issue}" for issue in result.errors)
             self.set_status(f"× Invalid netlist\n{err_details}")
             return
-        if export:
-            self.app.push_screen(ExportScreen(data, directory, filename))
-            return
-        save_render(self, data, directory, filename, "Pasted JSON")
+        save_render(self, data, directory, filename, "Pasted JSON", target=target)
 
     def action_back(self) -> None:
         self.app.pop_screen()
