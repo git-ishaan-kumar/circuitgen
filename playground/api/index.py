@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 import time
 from typing import Any
 
@@ -14,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import circuitgen
 from circuitgen import __version__
 from circuitgen.api import NetlistRenderError, from_netlist, validate
 from circuitgen.export import OUTPUT_FORMATS, SchematicStyle
@@ -90,6 +92,8 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     for key, value in pairs:
         if key in result:
             raise ValueError("Duplicate JSON object key")
+        if isinstance(value, str):
+            value.encode("utf-8")
         result[key] = value
     return result
 
@@ -140,7 +144,7 @@ async def _read_json(request: Request) -> Any:
     raw = bytes(chunks)
     _check_json_depth(raw)
     try:
-        return json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_unique_object)
+        return json.loads(raw.decode("utf-8"), parse_constant=_reject_constant, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         diagnostic = {
             "message": f"Invalid JSON at line {exc.lineno}, column {exc.colno}.",
@@ -155,13 +159,21 @@ async def _read_json(request: Request) -> Any:
 def _validate_request_fields(payload: Any, *, exporting: bool) -> tuple[dict[str, Any], dict[str, Any]]:
     if not isinstance(payload, dict):
         raise PlaygroundError(422, "invalid_request", "Request body must be a JSON object.")
-    allowed = {"netlist", "settings", "format"} if exporting else {"netlist", "settings"}
+    allowed = {"netlist", "settings"}
+    if exporting:
+        allowed.add("format")
+        if payload.get("format") == "spice":
+            allowed.add("spice")
     if set(payload) - allowed:
         raise PlaygroundError(422, "invalid_request", "Request contains unsupported fields.")
     if "netlist" not in payload:
         raise PlaygroundError(422, "invalid_request", "Request must include a netlist object.")
     if exporting and "format" not in payload:
         raise PlaygroundError(422, "invalid_request", "Export request must include a format.")
+    if exporting and payload["format"] in ("json", "kicad", "spice"):
+        if payload.get("settings", {}) != {}:
+            raise PlaygroundError(422, "invalid_settings", "Appearance applies only to SVG, PNG and PDF.")
+        return payload["netlist"], {}
     return payload["netlist"], _validate_settings(payload.get("settings", {}))
 
 
@@ -308,6 +320,7 @@ async def render_endpoint(request: Request):
             "svg": result.svg,
             "electrical": result.electrical_report.as_dict() if result.electrical_report else None,
             "engine_version": __version__,
+            "netlist_exports": hasattr(circuitgen, "encode_netlist"),
             "duration_ms": elapsed_ms,
         })
         if len(response.body) > MAX_RENDER_RESPONSE_BYTES:
@@ -317,6 +330,47 @@ async def render_endpoint(request: Request):
         return _error_response(exc)
 
 
+def _spice_options(raw: Any):
+    if not isinstance(raw, dict) or set(raw) - {"reference_net", "ac_phase_degrees"}:
+        raise PlaygroundError(422, "invalid_option", "Use reference_net and ac_phase_degrees only.")
+    reference = raw.get("reference_net")
+    if reference is not None and (not isinstance(reference, str) or not reference.strip()):
+        raise PlaygroundError(422, "invalid_reference", "Choose a net name for SPICE node 0.")
+    phases = raw.get("ac_phase_degrees", {})
+    if not isinstance(phases, dict) or len(phases) > MAX_COMPONENTS or any(
+        type(value) not in (int, float) or not -sys.float_info.max <= value <= sys.float_info.max
+        for value in phases.values()
+    ):
+        raise PlaygroundError(422, "invalid_option", "Supply a finite phase in degrees per AC source.")
+    return circuitgen.SpiceOptions(reference_net=reference, ac_phase_degrees=phases)
+
+
+def _netlist_export(netlist: dict, payload: dict) -> tuple[bytes, str, str, dict]:
+    # The hosted 1.1.0 pin must keep serving image downloads until the release.
+    if not hasattr(circuitgen, "encode_netlist"):
+        raise PlaygroundError(503, "export_unavailable", "This backend needs CircuitGen 1.3.0 for netlist exports.")
+    from circuitgen._exports import resolve_format
+
+    target = resolve_format(payload["format"])
+    spice = _spice_options(payload.get("spice", {})) if target.name == "spice" else None
+    try:
+        result = circuitgen.encode_netlist(netlist, output_format=target.name, spice=spice)
+    except circuitgen.ExportError as exc:
+        message = _safe_diagnostic(str(exc))
+        if exc.diagnostic.code == "missing_field" and exc.diagnostic.field == "reference_net":
+            message = "Choose a reference net for node 0 or connect a ground symbol."
+        raise PlaygroundError(422, exc.diagnostic.code, message) from None
+    data = result.content
+    headers = {}
+    if result.diagnostics:
+        warnings = [_safe_diagnostic(item.message) for item in result.diagnostics[:3]]
+        if len(result.diagnostics) > 3:
+            warnings.append(f"{len(result.diagnostics) - 3} more warnings.")
+        headers["X-CircuitGen-Warnings"] = json.dumps(warnings, ensure_ascii=True)
+    return (data.encode("utf-8") if isinstance(data, str) else data,
+            target.media_type, target.extension, headers)
+
+
 @app.post("/api/export")
 async def export_endpoint(request: Request):
     try:
@@ -324,26 +378,25 @@ async def export_endpoint(request: Request):
         netlist, settings = _validate_request_fields(payload, exporting=True)
         netlist = _validate_netlist(netlist)
         output_format = payload["format"]
-        if not isinstance(output_format, str) or output_format not in OUTPUT_FORMATS:
-            raise PlaygroundError(422, "unsupported_format", "Format must be svg, png, or pdf.")
-
-        result = _render(netlist, settings)
-        try:
-            encoded = result.encode(output_format)
-        except (RuntimeError, ValueError) as exc:
-            message = _safe_diagnostic(str(exc))
-            raise PlaygroundError(422, "export_failed", "CircuitGen could not export this schematic.",
-                                  ([{"message": message}] if message else [])) from None
-
-        if isinstance(encoded, str):
-            data = encoded.encode("utf-8")
-            media_type = "image/svg+xml"
+        if output_format in ("json", "kicad", "spice"):
+            data, media_type, extension, headers = _netlist_export(netlist, payload)
+        elif output_format in OUTPUT_FORMATS:
+            result = _render(netlist, settings)
+            try:
+                encoded = result.encode(output_format)
+            except (RuntimeError, ValueError) as exc:
+                message = _safe_diagnostic(str(exc))
+                raise PlaygroundError(422, "export_failed", "CircuitGen could not export this schematic.",
+                                      ([{"message": message}] if message else [])) from None
+            data = encoded.encode("utf-8") if isinstance(encoded, str) else encoded
+            media_type = {"svg": "image/svg+xml", "png": "image/png", "pdf": "application/pdf"}[output_format]
+            extension = f".{output_format}"
+            headers = {}
         else:
-            data = encoded
-            media_type = {"png": "image/png", "pdf": "application/pdf"}[output_format]
+            raise PlaygroundError(422, "unsupported_format", "Choose svg, png, pdf, json, kicad or spice.")
         if len(data) > MAX_EXPORT_RESPONSE_BYTES:
             raise PlaygroundError(422, "output_too_large", "Export exceeds the 4 MiB service limit.")
-        headers = {"Content-Disposition": f'attachment; filename="circuit.{output_format}"'}
+        headers["Content-Disposition"] = f'attachment; filename="netlist{extension}"'
         if output_format == "svg":
             headers["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
         return _security_headers(Response(content=data, media_type=media_type, headers=headers))

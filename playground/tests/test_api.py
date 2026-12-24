@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
+import circuitgen
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -68,7 +69,7 @@ def test_export_returns_engine_output_as_attachment(output_format, media_type, s
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith(media_type)
-    assert response.headers["content-disposition"] == f'attachment; filename="circuit.{output_format}"'
+    assert response.headers["content-disposition"] == f'attachment; filename="netlist.{output_format}"'
     assert response.content.startswith(signature)
 
 
@@ -344,3 +345,91 @@ def test_missing_required_export_field_is_json_error():
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_request"
+
+
+@pytest.mark.parametrize("name,extension,media", [
+    ("json", ".json", "application/json"),
+    ("kicad", ".kicad_sch", "application/octet-stream"),
+    ("spice", ".cir", "application/octet-stream"),
+])
+def test_netlist_download_matches_engine(name, extension, media, monkeypatch):
+    data = example("rc_low_pass.json")
+    options = {"reference_net": "RETURN", "ac_phase_degrees": {"V1": -45}}
+    request = body(data, format=name)
+    if name == "spice":
+        request["spice"] = options
+    monkeypatch.setattr(index, "_render", lambda *_: pytest.fail("Unexpected schematic render"))
+    response = TestClient(vercel_export_app).post("/", json=request)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == media
+    assert response.headers["content-disposition"] == f'attachment; filename="netlist{extension}"'
+    expected = circuitgen.encode_netlist(
+        data, output_format=name, spice=circuitgen.SpiceOptions(**options) if name == "spice" else None,
+    )
+    assert response.content == expected.content.encode("utf-8")
+    if name == "json":
+        assert response.json() == data
+
+
+@pytest.mark.parametrize("fields, code", [
+    ({"format": "spice"}, "missing_field"),
+    ({"format": "spice", "spice": {"reference_net": "other"}}, "invalid_reference"),
+    ({"format": "spice", "spice": {"reference_net": "RETURN"}}, "missing_field"),
+    ({"format": "spice", "spice": {"directives": ".include something"}}, "invalid_option"),
+    ({"format": "spice", "spice": {"ac_phase_degrees": {"V1": True}}}, "invalid_option"),
+    ({"format": "spice", "spice": {"ac_phase_degrees": {"V1": 10**400}}}, "invalid_option"),
+    ({"format": "json", "spice": {}}, "invalid_request"),
+    ({"format": "kicad", "settings": {"color": "#123456"}}, "invalid_settings"),
+    ({"format": "json", "filename": "../other.json"}, "invalid_request"),
+])
+def test_engineering_request_errors(fields, code):
+    response = CLIENT.post("/api/export", json=body(example("rc_low_pass.json"), **fields))
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == code
+    assert "content-disposition" not in response.headers
+
+
+def test_preview_does_not_guarantee_spice_export():
+    assert CLIENT.post("/api/render", json=body()).json()["netlist_exports"] is True
+    response = CLIENT.post("/api/export", json=body(format="spice"))
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "missing_model"
+    assert "D1" in response.json()["error"]["message"]
+
+
+def test_spice_warning_and_output_limit(monkeypatch):
+    data = example("rc_low_pass.json")
+    data["components"][1].update(type="capacitor", value="1 uF")
+    request = body(data, format="spice", spice={"reference_net": "RETURN", "ac_phase_degrees": {"V1": 0}})
+    response = CLIENT.post("/api/export", json=request)
+    assert response.status_code == 200
+    assert "No DC path" in response.headers["x-circuitgen-warnings"]
+    monkeypatch.setattr(index, "MAX_EXPORT_RESPONSE_BYTES", 5)
+    assert CLIENT.post("/api/export", json=request).json()["error"]["code"] == "output_too_large"
+
+
+def test_release_transition_keeps_images_available(monkeypatch):
+    monkeypatch.delattr(circuitgen, "encode_netlist")
+    assert CLIENT.post("/api/render", json=body()).json()["netlist_exports"] is False
+    assert CLIENT.post("/api/export", json=body(format="svg")).status_code == 200
+    assert CLIENT.post("/api/export", json=body(format="kicad")).status_code == 503
+
+
+@pytest.mark.parametrize("raw", [
+    b'{"netlist":{},"format":"json","format":"spice"}',
+    b'{"netlist":{"name":"\\ud800"},"format":"json"}',
+    b'{"netlist":{"value":"\xff"},"format":"json"}',
+])
+def test_netlist_export_rejects_ambiguous_json(raw):
+    response = CLIENT.post("/api/export", content=raw, headers={"content-type": "application/json"})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_json"
+
+
+def test_spice_rejects_directives_in_values():
+    data = example("rc_low_pass.json")
+    data["components"][1]["value"] = "1k .include other.cir"
+    options = {"reference_net": "RETURN", "ac_phase_degrees": {"V1": 0}}
+    response = CLIENT.post("/api/export", json=body(data, format="spice", spice=options))
+    assert response.status_code == 422
+    assert "content-disposition" not in response.headers

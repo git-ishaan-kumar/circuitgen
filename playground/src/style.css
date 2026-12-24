@@ -50,7 +50,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[r
 .example-thumbnail img { display:block; max-width:100%; max-height:100%; object-fit:contain; }
 .toolbar-actions { gap:6px; }
 .download-button { border-color:var(--border); color:var(--text); }
-.download-menu { top:auto; right:0; width:190px; padding:5px; }
+.download-menu { right:0; width:min(230px,88vw); max-height:calc(100dvh - 110px); overflow:auto; padding:5px; }
+.download-menu p { margin:6px 8px; font-size:11px; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+.spice-modal { margin:auto; color:var(--text); max-width:calc(100vw - 36px); }
+.spice-modal::backdrop { background:#0007; }
+.spice-modal input { width:100px; padding:5px 7px; border:1px solid var(--border); border-radius:4px; background:var(--surface); color:var(--text); }
+.spice-modal select { max-width:60%; }
+.spice-modal label,.spice-modal p { overflow-wrap:anywhere; }
 .download-menu-label { display:block; padding:5px 8px 4px; color:var(--subtle); font-size:10px; font-weight:500; }
 .download-menu button { width:100%; min-height:31px; padding:0 8px; display:flex; align-items:center; gap:8px; border:0; border-radius:3px; background:transparent; color:var(--text); text-align:left; font-size:11px; }
 .download-menu button span { margin-left:auto; color:var(--subtle); font:10px ui-monospace,monospace; }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exportBackgroundFor, exportPayloadFor, previewAppearanceFor } from "../src/exportPayload.ts";
+import { canDownload, downloadPayload, downloads, importNetlist, parseNetlist, downloadFilename, exportBackgroundFor, exportPayloadFor, previewAppearanceFor } from "../src/exportPayload.ts";
 
 const defaults = {
   background: "theme",
@@ -82,4 +82,45 @@ test("export resolution preserves the successful payload's netlist and non-appea
   assert.equal(exported.settings.show_component_ids, true);
   assert.notEqual(exported, payload);
   assert.notEqual(exported.settings, payload.settings);
+});
+
+
+test("engineering payloads omit image preferences and preserve explicit SPICE zero", () => {
+  const netlist = { components: [], nets: [] };
+  const payload = { netlist, settings: { optimize: true } };
+  for (const format of ["json", "kicad"]) {
+    assert.deepEqual(downloadPayload(format, payload, defaults), { netlist, format });
+  }
+  assert.deepEqual(downloadPayload("spice", payload, defaults, "GND", { V1: "0", V2: "-45" }),
+    { netlist, format: "spice", spice: { reference_net: "GND", ac_phase_degrees: { V1: 0, V2: -45 } } });
+  for (const phase of ["", " ", "NaN", "1e400"]) {
+    assert.throws(() => downloadPayload("spice", payload, defaults, "", { V1: phase }));
+  }
+  assert.deepEqual(Object.values(downloads).map(([, ext]) => ext),
+    [".svg", ".png", ".pdf", ".json", ".kicad_sch", ".cir"]);
+});
+
+test("only current valid results can be downloaded", () => {
+  assert.equal(canDownload("a", "a", false, false), true);
+  for (const args of [["", "", false, false], ["a", "b", false, false],
+    ["a", "a", true, false], ["a", "a", false, true]]) {
+    assert.equal(canDownload(...args), false);
+  }
+});
+
+test("JSON import checks UTF-8, duplicate keys, file type, depth and size", async () => {
+  const data = { components: [{ id: "R1", value: "1 k\u03a9" }], nets: [] };
+  assert.deepEqual(JSON.parse(await importNetlist(new File([JSON.stringify(data)], "rc.JSON"))), data);
+  for (const file of [new File(["{}"], "bad.cir"), new File([new Uint8Array([255])], "bad.json"),
+    new File([" ".repeat(65537)], "big.json"), new File(["{"], "bad.json")]) {
+    await assert.rejects(importNetlist(file));
+  }
+  assert.throws(() => parseNetlist('{"a":1,"\\u0061":2}'), /Duplicate/);
+  assert.throws(() => parseNetlist('{"a":' + "[".repeat(16) + "]".repeat(16) + "}"), /deeply/);
+});
+
+test("all downloads use a fixed netlist filename", () => {
+  assert.deepEqual(Object.keys(downloads).map(downloadFilename), [
+    "netlist.svg", "netlist.png", "netlist.pdf", "netlist.json", "netlist.kicad_sch", "netlist.cir",
+  ]);
 });

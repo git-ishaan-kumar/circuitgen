@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type WheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type WheelEvent } from "react";
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod } from "monaco-editor";
 import * as monaco from "monaco-editor";
-import { exportPayloadFor, previewAppearanceFor } from "./exportPayload";
+import { canDownload, downloads, downloadPayload, importNetlist, parseNetlist, previewAppearanceFor, downloadFilename, type DownloadFormat } from "./exportPayload";
 
 loader.config({ monaco });
 
@@ -31,7 +31,7 @@ type RenderPayload = {
     optimize: boolean;
   };
 };
-type RenderResult = { svg: string; electrical: { summary?: { errors?: number; warnings?: number; info?: number }; issues?: unknown[] } | null; engine_version: string; duration_ms: number };
+type RenderResult = { netlist_exports?: boolean; svg: string; electrical: { summary?: { errors?: number; warnings?: number; info?: number }; issues?: unknown[] } | null; engine_version: string; duration_ms: number };
 type ApiError = { code: string; message: string; diagnostics?: { message: string; line?: number; column?: number; path?: string }[] };
 type IconName = "github" | "moon" | "sun" | "examples" | "upload" | "sliders" | "format" | "play" | "copy" | "download" | "zoomIn" | "zoomOut" | "hand" | "reset" | "file" | "close" | "chevron";
 
@@ -58,12 +58,11 @@ function loadWorkspace() {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(workspaceStorageKey) ?? "null");
     if (!value || typeof value !== "object") return null;
-    const saved = value as { source?: unknown; activeExample?: unknown; outputName?: unknown; split?: unknown };
+    const saved = value as { source?: unknown; activeExample?: unknown; split?: unknown };
     return {
       source: typeof saved.source === "string" ? saved.source : null,
       activeExample: typeof saved.activeExample === "string" && examples.some((item) => item.id === saved.activeExample) ? saved.activeExample : "led",
       split: typeof saved.split === "number" && saved.split >= 25 && saved.split <= 75 ? saved.split : 50,
-      outputName: typeof saved.outputName === "string" && /^[\w.-]{1,64}$/.test(saved.outputName) ? saved.outputName : null,
     };
   } catch { return null; }
 }
@@ -186,7 +185,6 @@ export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => document.documentElement.dataset.theme === "light" ? "light" : "dark");
   const [savedWorkspace] = useState(loadWorkspace);
   const [activeExample, setActiveExample] = useState(savedWorkspace?.activeExample ?? "led");
-  const [outputName, setOutputName] = useState(savedWorkspace?.outputName ?? savedWorkspace?.activeExample ?? "led");
   const [source, setSource] = useState(savedWorkspace?.source ?? "");
   const [original, setOriginal] = useState("");
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -194,6 +192,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [electricalOpen, setElectricalOpen] = useState(false);
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState("");
+  const [spiceOpen, setSpiceOpen] = useState(false);
+  const [reference, setReference] = useState("");
+  const [phases, setPhases] = useState<Record<string, string>>({});
   const [downloadsOpen, setDownloadsOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<"editor" | "preview">("editor");
   const [split, setSplit] = useState(savedWorkspace?.split ?? 50);
@@ -212,6 +216,8 @@ export default function App() {
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const dragRef = useRef(false);
   const panDragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const spiceDialog = useRef<HTMLDialogElement>(null);
+  const exportController = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -238,8 +244,8 @@ export default function App() {
   }, [settings]);
 
   useEffect(() => {
-    try { localStorage.setItem(workspaceStorageKey, JSON.stringify({ source, activeExample, outputName, split })); } catch { /* storage may be disabled */ }
-  }, [source, activeExample, outputName, split]);
+    try { localStorage.setItem(workspaceStorageKey, JSON.stringify({ source, activeExample, split })); } catch { /* storage may be disabled */ }
+  }, [source, activeExample, split]);
 
   useEffect(() => {
     if (!rendered?.svg) { setPreviewUrl(""); return; }
@@ -282,7 +288,7 @@ export default function App() {
   }, []);
 
   const payloadFor = (text: string, appearance: Settings, selectedTheme: "light" | "dark"): RenderPayload => {
-    const netlist: unknown = JSON.parse(text);
+    const netlist = parseNetlist(text);
     return { netlist, settings: {
       ...previewAppearanceFor(appearance, selectedTheme),
       show_component_ids: appearance.showIds,
@@ -292,8 +298,16 @@ export default function App() {
   };
 
   const snapshotKey = (payload: RenderPayload) => JSON.stringify(payload);
-  let currentSnapshot = "";
-  try { currentSnapshot = snapshotKey(payloadFor(source, settings, theme)); } catch { /* invalid editor text has no renderable snapshot */ }
+  const currentSnapshot = useMemo(() => {
+    try { return snapshotKey(payloadFor(source, settings, theme)); }
+    catch { return ""; }
+  }, [source, settings, theme]);
+
+  useEffect(() => {
+    const dialog = spiceDialog.current;
+    if (spiceOpen) dialog?.showModal();
+    return () => dialog?.close();
+  }, [spiceOpen]);
 
   const renderNetlist = async (text = sourceRef.current, appearance = settingsRef.current, selectedTheme = themeRef.current) => {
     let payload: RenderPayload;
@@ -303,7 +317,8 @@ export default function App() {
       setParseError(messageText); setRenderError({ code: "invalid_json", message: messageText });
       return;
     }
-    setParseError(""); setRenderError(null); setRendering(true);
+    exportController.current?.abort();
+    setParseError(""); setRenderError(null); setExportNotice(""); setRendering(true);
     requestControllerRef.current?.abort();
     const controller = new AbortController();
     requestControllerRef.current = controller;
@@ -351,13 +366,13 @@ export default function App() {
         }
         if (cancelled) return;
         sourceRef.current = text; setSource(text); setOriginal(text); setInitialized(true);
-        try { JSON.parse(text); setParseError(""); } catch (error) { setParseError(error instanceof Error ? error.message : "Invalid JSON"); }
+        try { parseNetlist(text); setParseError(""); } catch (error) { setParseError(error instanceof Error ? error.message : "Invalid JSON"); }
       } catch {
         if (!cancelled) { setInitialized(true); setRenderError({ code: "example_unavailable", message: "Could not load the starter netlist. Use Import or paste valid JSON to continue." }); }
       }
     };
     void initialize();
-    return () => { cancelled = true; requestIdRef.current += 1; requestControllerRef.current?.abort(); };
+    return () => { cancelled = true; exportController.current?.abort(); requestIdRef.current += 1; requestControllerRef.current?.abort(); };
   // Startup is intentionally a one-time restore/load operation.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -385,10 +400,12 @@ export default function App() {
     const onOutside = (event: PointerEvent) => {
       const target = event.target as Element;
       if (!target.closest(".examples-control")) setExamplesOpen(false);
-      if (!target.closest(".download-anchor")) setDownloadsOpen(false);
+      if (!target.closest(".download-anchor, .spice-modal")) setDownloadsOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { setSettingsOpen(false); setExamplesOpen(false); setDownloadsOpen(false); }
+      if (event.key !== "Escape") return;
+      if (spiceDialog.current?.open) return;
+      setSettingsOpen(false); setExamplesOpen(false); setDownloadsOpen(false);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -401,6 +418,8 @@ export default function App() {
   }, []);
 
   const setText = (value: string | undefined) => {
+    exportController.current?.abort();
+    setSpiceOpen(false); setReference(""); setPhases({}); setExportNotice("");
     const next = value ?? "";
     requestIdRef.current += 1;
     requestControllerRef.current?.abort();
@@ -408,31 +427,31 @@ export default function App() {
     sourceRef.current = next;
     setSource(next);
     setRenderError(null);
-    try { JSON.parse(next); setParseError(""); }
+    try { parseNetlist(next); setParseError(""); }
     catch (error) { setParseError(error instanceof Error ? error.message : "Invalid JSON"); }
   };
 
   const chooseExample = (id: string) => {
     if (id === activeExample) { setExamplesOpen(false); return; }
     if (dirty && !window.confirm("Discard your edits and open this example?")) return;
+    if (importing) return;
+    const revision = ++requestIdRef.current;
+    requestControllerRef.current?.abort();
+    setRendering(false); setImporting(true);
     setExamplesOpen(false); setMobileTab("editor");
     void fetch(`${import.meta.env.BASE_URL}examples/${id}.json`).then(async (response) => {
       if (!response.ok) throw new Error("Could not load example");
       const text = JSON.stringify(await response.json(), null, 2);
-      setActiveExample(id); setOutputName(id); setText(text); setOriginal(text); setRenderError(null); setParseError("");
+      if (revision !== requestIdRef.current) return;
+      setActiveExample(id); setText(text); setOriginal(text); setRenderError(null); setParseError("");
       fitNextResultRef.current = true;
       void renderNetlist(text, settingsRef.current, themeRef.current);
-    }).catch(() => notify("Example unavailable"));
+    }).catch(() => notify("Example unavailable")).finally(() => setImporting(false));
   };
 
   const formatJson = () => {
-    try { const formatted = JSON.stringify(JSON.parse(source), null, 2); editorRef.current?.setValue(formatted); setText(formatted); }
+    try { const formatted = JSON.stringify(parseNetlist(source), null, 2); editorRef.current?.setValue(formatted); setText(formatted); }
     catch { notify("Fix JSON syntax before formatting"); }
-  };
-
-  const saveJson = () => {
-    const url = URL.createObjectURL(new Blob([source], { type: "application/json" }));
-    const link = document.createElement("a"); link.href = url; link.download = `${outputName}.json`; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const copyJson = async () => {
@@ -446,40 +465,63 @@ export default function App() {
       if (fileRef.current) fileRef.current.value = "";
       return;
     }
+    const revision = ++requestIdRef.current;
+    requestControllerRef.current?.abort();
+    setRendering(false); setImporting(true);
     try {
-      const data = JSON.parse(await file.text());
-      const text = JSON.stringify(data, null, 2);
-      const baseName = file.name.replace(/\.json$/i, "").replace(/[^\w.-]+/g, "-").slice(0, 64) || "netlist";
-      setOutputName(baseName); setText(text); setOriginal(""); notify("JSON imported"); setMobileTab("editor");
-    } catch { notify("The selected file is not valid JSON"); }
-    if (fileRef.current) fileRef.current.value = "";
+      const text = await importNetlist(file);
+      if (revision !== requestIdRef.current) return;
+      setText(text); setOriginal(""); notify("JSON imported"); setMobileTab("editor");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Choose a UTF-8 JSON file.");
+    } finally {
+      setImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   };
 
-  const exportSchematic = async (format: "svg" | "png" | "pdf") => {
+  const download = async (format: DownloadFormat) => {
     const renderedPayload = successfulPayloadRef.current;
-    if (!renderedPayload || successfulSnapshotRef.current !== currentSnapshot || rendering) return;
-    const payload = exportPayloadFor(renderedPayload, settingsRef.current);
-    const submittedSnapshot = successfulSnapshotRef.current;
+    if (!renderedPayload || !schematicAvailable || exportController.current) return;
+    const revision = requestIdRef.current;
+    const current = () => revision === requestIdRef.current && successfulSnapshotRef.current === currentSnapshot;
+    const controller = new AbortController();
+    exportController.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 32000);
+    setExporting(true); setExportNotice("");
     try {
-      const response = await fetch("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, format }) });
+      const payload = downloadPayload(format, renderedPayload, settingsRef.current, reference, phases);
+      // Keep the existing JSON download working during the hosted package transition.
+      const response = format === "json" && !rendered?.netlist_exports
+        ? new Response(source, { headers: { "Content-Type": "application/json" } })
+        : await fetch("/api/export", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload), signal: controller.signal,
+        });
       if (!response.ok) {
-        const body: unknown = await response.json().catch(() => null);
-        const error = errorFromResponse(body, `Export failed (${response.status}).`);
-        throw new Error(error.message);
+        const error = errorFromResponse(await response.json().catch(() => null), "Export failed.");
+        throw new Error([error.message, ...(error.diagnostics ?? []).map(item => item.message)].join(" "));
       }
-      let latestSnapshot = "";
-      try { latestSnapshot = snapshotKey(payloadFor(sourceRef.current, settingsRef.current, themeRef.current)); } catch { /* editor changed to invalid JSON */ }
-      if (latestSnapshot !== submittedSnapshot || successfulSnapshotRef.current !== submittedSnapshot) {
-        notify("Netlist changed during export; render again before downloading");
-        setDownloadsOpen(false);
-        return;
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a"); link.href = url; link.download = `${outputName}.${format}`; link.click();
+      const blob = await response.blob();
+      if (!current()) return;
+      const [label] = downloads[format];
+      const warnings = response.headers.get("X-CircuitGen-Warnings");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = downloadFilename(format); link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      notify(`${format.toUpperCase()} downloaded`);
-    } catch (error) { notify(error instanceof Error ? error.message : "Export failed"); }
-    setDownloadsOpen(false);
+      notify(label + " downloaded");
+      setSpiceOpen(false);
+      if (warnings) setExportNotice(JSON.parse(warnings).join(" "));
+      else setDownloadsOpen(false);
+    } catch (error) {
+      if (current()) setExportNotice(controller.signal.aborted ? "Export timed out. Try a smaller circuit."
+        : error instanceof Error ? error.message : "Export failed.");
+    } finally {
+      window.clearTimeout(timeout);
+      exportController.current = null;
+      setExporting(false);
+    }
   };
 
   const copyRenderError = async () => {
@@ -527,7 +569,21 @@ export default function App() {
   const editorClass = `editor-panel ${mobileTab === "preview" ? "mobile-hidden" : ""}`;
   const previewClass = `preview-panel ${mobileTab === "editor" ? "mobile-hidden" : ""}`;
   const automaticInk = theme === "dark" ? "#ffffff" : "#000000";
-  const schematicAvailable = Boolean(rendered && renderedSnapshot && renderedSnapshot === currentSnapshot && !rendering && !renderError && !parseError);
+  const schematicAvailable = canDownload(renderedSnapshot, currentSnapshot,
+    rendering || exporting || importing, Boolean(renderError || parseError));
+  const circuit = successfulPayloadRef.current?.netlist as {
+    components: { id: string; type: string }[]; nets: { name: string }[];
+  } | undefined;
+  const downloadItem = (format: DownloadFormat) => {
+    const [label, suffix] = downloads[format];
+    return <button key={format} role="menuitem" disabled={!schematicAvailable} onClick={() => {
+      if (format === "spice") {
+        setExportNotice("");
+        setPhases(Object.fromEntries((circuit?.components ?? []).filter(c => c.type === "ac_source").map(c => [c.id, ""])));
+        setSpiceOpen(true);
+      } else void download(format);
+    }}><Icon name="file" size={14} />{label}<span>{suffix}</span></button>;
+  };
   const outputStale = Boolean(rendered && renderedSnapshot !== currentSnapshot);
   const canvasBackground = settings.background === "custom" ? settings.customBackground
     : settings.background === "white" ? "#ffffff"
@@ -572,7 +628,7 @@ export default function App() {
             </div>
           </div>}
         </div>
-          <button className="toolbar-button" title="Import JSON file" aria-label="Import JSON file" onClick={() => fileRef.current?.click()}><Icon name="upload" /><span>Import</span></button>
+          <button className="toolbar-button" disabled={importing} title="Import JSON file" aria-label="Import JSON file" onClick={() => fileRef.current?.click()}><Icon name="upload" /><span>Import</span></button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importJson(event.target.files?.[0])} />
         </div>
         <div className="toolbar-actions">
@@ -581,13 +637,18 @@ export default function App() {
             <button className="download-button" aria-haspopup="menu" aria-expanded={downloadsOpen} onClick={() => setDownloadsOpen(!downloadsOpen)}><Icon name="download" size={15} /><span>Download</span><Icon name="chevron" size={12} /></button>
             {downloadsOpen && <div className="download-menu" role="menu">
               <span className="download-menu-label">Schematic</span>
-              {(["SVG", "PNG", "PDF"] as const).map((format) => <button key={format} role="menuitem" disabled={!schematicAvailable} onClick={() => void exportSchematic(format.toLowerCase() as "svg" | "png" | "pdf")}><Icon name="file" size={14} />{format}<span>.{format.toLowerCase()}</span></button>)}
+              {downloadItem("svg")}{downloadItem("png")}{downloadItem("pdf")}
+              {rendered?.netlist_exports && downloadItem("kicad")}
               <div className="menu-divider" />
               <span className="download-menu-label">Netlist</span>
-              <button role="menuitem" onClick={() => { saveJson(); setDownloadsOpen(false); }}><Icon name="file" size={14} />JSON<span>.json</span></button>
+              {downloadItem("json")}
+              {rendered?.netlist_exports && downloadItem("spice")}
+              {exporting ? <p role="status">Preparing download...</p>
+                : !schematicAvailable ? <p>Render a valid netlist to enable downloads.</p>
+                : exportNotice && !spiceOpen && <p role="alert">{exportNotice}</p>}
             </div>}
           </div>
-          <button className="render-button" title="Render circuit (Ctrl/Cmd + Enter)" onClick={() => void renderNetlist()} disabled={rendering || !initialized}><Icon name="play" size={13} /><span>{rendering ? "Rendering…" : "Render"}</span></button>
+          <button className="render-button" title="Render circuit (Ctrl/Cmd + Enter)" onClick={() => void renderNetlist()} disabled={rendering || importing || !initialized}><Icon name="play" size={13} /><span>{rendering ? "Rendering…" : "Render"}</span></button>
         </div>
       </div>
 
@@ -652,10 +713,35 @@ export default function App() {
 
       {message && <div className="toast" role="status" aria-live="polite">{message}</div>}
 
+      {spiceOpen && <dialog ref={spiceDialog} className="settings-modal spice-modal" aria-labelledby="spice-title"
+        onCancel={event => { event.preventDefault(); if (!exporting) setSpiceOpen(false); }}>
+        <form
+          onSubmit={event => { event.preventDefault(); void download("spice"); }}>
+          <div className="modal-header"><h2 id="spice-title">SPICE netlist</h2>
+            <button type="button" className="icon-button" aria-label="Close" disabled={exporting} onClick={() => setSpiceOpen(false)}><Icon name="close" /></button>
+          </div>
+          <p className="settings-help">Select the reference for node 0. AC sources use small-signal phases in degrees. This exports a circuit only, without simulation commands.</p>
+          <label className="setting-row">Reference net
+            <select autoFocus value={reference} disabled={exporting} onChange={event => setReference(event.target.value)}>
+              <option value="">{circuit?.components.some(c => c.type === "ground") ? "Use ground symbol" : "Select a net"}</option>
+              {circuit?.nets.map(net => <option key={net.name} value={net.name}>{net.name}</option>)}
+            </select>
+          </label>
+          {Object.entries(phases).map(([id, value]) => <label className="setting-row" key={id}>{id} phase (degrees)
+            <input type="number" step="any" required disabled={exporting} value={value}
+              onChange={event => setPhases({ ...phases, [id]: event.target.value })} />
+          </label>)}
+          {exportNotice && <p className="validation-note" role="alert">{exportNotice}</p>}
+          <div className="modal-actions">
+            <button type="button" className="text-button" disabled={exporting} onClick={() => setSpiceOpen(false)}>Cancel</button>
+            <button type="submit" className="primary-button" disabled={!schematicAvailable}>{exporting ? "Preparing..." : "Download .cir"}</button>
+          </div>
+        </form>
+      </dialog>}
       {settingsOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div className="modal-header"><h2 id="settings-title">Customization</h2><button className="icon-button" aria-label="Close customization" onClick={() => setSettingsOpen(false)}><Icon name="close" /></button></div>
-          <p className="settings-help">Automatic theme colors are for preview. Exports use CircuitGen's default colors unless you choose explicit colors.</p>
+          <p className="settings-help">Automatic theme colors are for preview. Image exports use CircuitGen's default colors unless you choose explicit colors.</p>
           <div className="setting-row"><label htmlFor="background-setting">Background</label><select id="background-setting" value={settingsDraft.background} onChange={(event) => updateDraft("background", event.target.value as Settings["background"])}><option value="theme">Same as Theme</option><option value="transparent">Transparent</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select></div>
           {settingsDraft.background === "custom" && <ColorSetting label="Custom background" value={settingsDraft.customBackground} onChange={(value) => updateDraft("customBackground", value)} />}
           <ColorSetting label="Base foreground" value={settingsDraft.color} optional onChange={(value) => updateDraft("color", value)} />

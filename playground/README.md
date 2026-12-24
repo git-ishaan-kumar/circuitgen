@@ -7,13 +7,14 @@ This folder contains the same-origin Python API for the browser playground. It c
 The React, TypeScript, Vite, and Monaco app lives in `src/`. From this directory:
 
 ```powershell
-npm install
+npm ci
+npm test
 npm run typecheck
 npm run dev
 npm run build
 ```
 
-The development server serves the frontend below `/playground/` and proxies `/api` to `http://127.0.0.1:8000`. The editor loads the eight checked-in examples, supports editing, formatting, importing, and JSON downloads, and sends explicit render requests to the local Python API. The preview shows the deterministic CircuitGen render for the current netlist and customization settings. SVG, PNG, and PDF downloads are enabled only for the current successfully rendered snapshot. Example JSON and gallery thumbnails are copied from canonical repository sources by `npm run copy-assets`; generated copies are ignored by Git.
+The development server serves the frontend below `/playground/` and proxies `/api` to `http://127.0.0.1:8000`. The editor loads the eight checked-in examples, supports editing, formatting, importing, and JSON downloads, and sends explicit render requests to the local Python API. The preview shows the deterministic CircuitGen render for the current netlist and customization settings. All downloads require a current successful render. Editing the circuit or starting a new request invalidates pending downloads. Import accepts UTF-8 JSON files up to 64 KiB. KiCad and SPICE are download-only formats. Example JSON and gallery thumbnails are copied from canonical repository sources by `npm run copy-assets`; generated copies are ignored by Git.
 
 ## Local development
 
@@ -36,9 +37,25 @@ Vercel project configuration should use this folder as the project root. Install
 
 ## API contract
 
-Both routes accept `application/json` and the render settings shown in `PLAYGROUND_PLAN.md`.
+Both routes accept `application/json` with a `netlist` object. Only previews and image exports use the optional `settings` object.
 
-- `POST /api/render` returns SVG, structured ERC findings, engine version, and measured duration.
-- `POST /api/export` also requires `format` set to `svg`, `png`, or `pdf`; it returns a downloadable file.
+- `POST /api/render` returns SVG, ERC findings, engine version, duration and a `netlist_exports` capability flag. A successful preview does not guarantee that the target format supports every component.
+- `POST /api/export` requires `format`. Image formats are `svg`, `png` and `pdf`. With the new exporter, `json` returns a UTF-8 netlist, `kicad` returns a self-contained `.kicad_sch` file and `spice` returns a `.cir` deck. Engineering files are binary attachments (`application/octet-stream`). All downloads use the filename `netlist` with the corresponding extension.
+- For `spice` only, pass a top-level `spice` object. For the RC low-pass example use `{"reference_net":"RETURN","ac_phase_degrees":{"V1":0}}`. A connected ground symbol can supply node 0. Provide a finite small-signal phase in degrees for each AC source. The API rejects simulation directives and never runs a simulator.
+- Invalid export options and unsupported parts return HTTP 422 with `error.code` and `error.message`. Successful downloads can include a JSON list of nonfatal diagnostics in `X-CircuitGen-Warnings`.
 
 The service currently caps requests at 64 KiB, netlists at 24 components, 30 nets, 512 declared pins and 512 net pin references, render JSON responses at 3 MiB, and exports at 4 MiB. These conservative values must pass boundary/performance tests before public launch. Invalid JSON returns 400; invalid netlists/settings return 422; unsupported media types return 415; exceeded input size/count returns 413. Vercel Firewall rate limiting is a required deployment setting and cannot be configured by these function files alone.
+
+## Release and verification
+
+Keep the production pin in `requirements.txt` at 1.1.0 until the approved 1.3.0 distribution is available on PyPI. On the older engine, JSON downloads use the validated editor snapshot and the menu hides KiCad and SPICE. Direct requests for unavailable exporters return 503. To test all formats locally, set `PYTHONPATH` to the checkout as shown above before starting the API.
+
+After publication, update the exact pin to `circuitgen==1.3.0` in a separate release change. Install the development requirements in a clean environment without the checkout on `PYTHONPATH`. Run the API tests and confirm that the preview response reports the released version and `netlist_exports: true` before promoting a Vercel preview.
+
+### Browser checks
+
+1. Open the RC Low-Pass Filter example. After rendering, download SVG, PNG, PDF, JSON and KiCad. Confirm the file extensions and open the schematic in KiCad.
+2. Select SPICE. Enter 0 degrees for V1 and leave the reference unset to check the error. Select RETURN and retry. Check the downloaded deck for the source, resistor and capacitor.
+3. Import the JSON download and render it. Change a component value and confirm that downloads stay disabled until the new render succeeds. Repeat while an export is pending and verify that the stale response produces no file.
+4. Try SPICE with the LED example. Check the missing-model diagnostic and confirm the preview stays available. Try importing a non-JSON file and a file over 64 KiB.
+5. Repeat at mobile width and in both themes. Check keyboard navigation, scrolling and the SPICE dialog. Repeat on the hosted site after an authorized deployment.
