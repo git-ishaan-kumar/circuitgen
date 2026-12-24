@@ -5,6 +5,15 @@ slug: from-natural-language-to-circuit-schematics
 date: 2026-12-10
 authors: [ishaan]
 tags: [ai, netlists]
+tldr:
+  - label: Prompt
+    text: 'Specify the circuit topology, component values, and terminal connections. For the transistor switch, connect the pull-down resistor between the base and the return.'
+  - label: Generation
+    text: '`generate()` requests a JSON netlist from the selected provider. CircuitGen validates the draft and renders the schematic locally.'
+  - label: Review
+    text: 'Compare `result.netlist` with the prompt. A valid pin reference can still connect a component to the wrong net.'
+  - label: Electrical checks
+    text: 'Run `circuit erc switch.json` to check for selected electrical faults. Simulation requires device models and operating conditions.'
 ---
 
 CircuitGen uses AI to convert natural-language circuit descriptions into JSON netlists. It validates and renders those netlists locally using the same engine that processes manually created circuits.

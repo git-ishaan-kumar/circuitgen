@@ -5,6 +5,15 @@ slug: how-circuitgen-draws-a-circuit
 date: 2026-12-12
 authors: [ishaan]
 tags: [algorithms, routing, netlists]
+tldr:
+  - label: Validation
+    text: '`validate_model()` checks symbols and pin references before layout. Electrical rule checks report issues such as unused pins separately.'
+  - label: Placement
+    text: 'The RC filter uses the general router, which rotates `C1` to align its pins with the resistor and source return.'
+  - label: Routing
+    text: 'The router searches horizontal and vertical tracks around components and assigns costs to wire length, bends, and crossings.'
+  - label: Connectivity
+    text: '`verify_display_connectivity()` checks that each net forms a continuous path to the correct terminals.'
 ---
 
 CircuitGen converts JSON netlists into schematics through validation, component placement, wire routing, and rendering. This article explains each stage using an RC low-pass filter.

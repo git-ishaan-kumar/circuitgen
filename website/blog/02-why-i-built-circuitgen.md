@@ -5,6 +5,15 @@ slug: why-i-built-circuitgen
 date: 2026-12-17
 authors: [ishaan]
 tags: [open-source]
+tldr:
+  - label: Netlists
+    text: 'I chose a structured netlist so CircuitGen can check the exact pin connections before drawing a schematic.'
+  - label: Local rendering
+    text: 'The renderer can move symbols and reroute wires without requesting a new netlist from the AI provider.'
+  - label: Project history
+    text: 'The first routing engine in SchemAI preceded the Gemini integration and the rename to CircuitGen.'
+  - label: Regression tests
+    text: 'I compare routed connections with the original netlist and check wire length, bends, and crossings separately.'
 ---
 
 I built CircuitGen to generate circuit schematics from natural-language descriptions without relying on AI-generated images. I used a structured netlist to separate the choice of components and connections from the placement of symbols and wires.

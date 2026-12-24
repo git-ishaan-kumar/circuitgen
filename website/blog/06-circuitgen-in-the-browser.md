@@ -5,6 +5,15 @@ slug: circuitgen-in-the-browser
 date: 2026-12-08
 authors: [ishaan]
 tags: [playground]
+tldr:
+  - label: Edit an example
+    text: 'Open the NE555 Astable Oscillator, change `C1` to `22 µF`, and select Render.'
+  - label: Validation
+    text: 'An unknown pin stops rendering. Electrical warnings can appear alongside a completed schematic.'
+  - label: Downloads
+    text: 'Save the schematic as SVG, PNG, or PDF. Download JSON to keep an editable copy of the circuit.'
+  - label: Offline rendering
+    text: 'The hosted Playground requires an internet connection to render. Run `circuit render oscillator.json -o local-oscillator.svg` locally with the saved netlist.'
 ---
 
 The CircuitGen Playground is a browser-based JSON netlist editor and schematic renderer. It supports built-in circuit examples, appearance customization, and SVG, PNG, PDF, and JSON downloads without requiring a local installation or API key.

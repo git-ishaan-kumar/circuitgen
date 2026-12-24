@@ -5,6 +5,15 @@ slug: getting-started-with-circuitgen
 date: 2026-12-19
 authors: [ishaan]
 tags: [python, tutorials, netlists]
+tldr:
+  - label: Install
+    text: 'Run `python -m pip install circuitgen` with Python 3.10 or newer.'
+  - label: Generate from text
+    text: 'Run `circuit`, configure a provider, model, and API key, then select Generate.'
+  - label: Save the netlist
+    text: 'In Python, save `result.netlist` from `generate()` as JSON to reuse the same connections.'
+  - label: Render offline
+    text: 'Run `circuit validate led.json` and `circuit render led.json -o led.svg` without an API key.'
 ---
 
 CircuitGen is a Python library and CLI for generating circuit schematics from text descriptions or JSON netlists. This guide covers installation, AI generation, offline rendering, and saving a generated netlist with Python.

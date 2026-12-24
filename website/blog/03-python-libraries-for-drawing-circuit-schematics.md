@@ -5,6 +5,15 @@ slug: python-libraries-for-drawing-circuit-schematics
 date: 2026-12-15
 authors: [ishaan]
 tags: [python, electronics]
+tldr:
+  - label: Drawing control
+    text: 'Schemdraw uses directions and anchors to position symbols, wires, and labels.'
+  - label: Circuit analysis
+    text: 'Lcapy combines layout constraints and symbolic analysis in the same circuit description.'
+  - label: Automatic layout
+    text: 'CircuitGen uses `from_netlist()` to place symbols and route wires from groups of connected pins.'
+  - label: Editable schematics
+    text: 'SKiDL 3 uses schematizer to generate editable KiCad sheets. Use `kicad-cli` to export an existing sheet as SVG.'
 ---
 
 Python tools for drawing circuit schematics differ in how they represent components, connections, and layout instructions. This article compares Schemdraw, Lcapy, SKiDL, schematizer, KiCad, and CircuitGen using an RL low-pass filter.
