@@ -6,6 +6,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
+from textual.events import Key
+
 from circuitgen.cli import main
 from circuitgen import __version__, from_netlist
 from circuitgen.tui.app import CircuitGenApp
@@ -453,10 +455,17 @@ class TestHelpNavigation(unittest.TestCase):
             with patch.object(ConfigService, "load", return_value=AppConfig(onboarding_status="completed")):
                 app = CircuitGenApp()
                 async with app.run_test(size=(80, 24)) as pilot:
-                    app.push_screen(HelpScreen("shortcuts"))
+                    await app.push_screen(HelpScreen("shortcuts"))
                     await pilot.pause()
-                    await pilot.press("ctrl+q")
-                    await pilot.pause()
+                    self.assertIsInstance(app.screen, HelpScreen)
+                    self.assertTrue(app.is_running)
+                    # Pilot.press waits on the animator after dispatch, but quitting
+                    # can stop it mid-animation. Observe the app lifecycle instead.
+                    self.assertTrue(app.post_message(Key("ctrl+q", None)))
+                    loop = asyncio.get_running_loop()
+                    deadline = loop.time() + 3
+                    while app.is_running and loop.time() < deadline:
+                        await asyncio.sleep(0.01)
                     self.assertFalse(app.is_running)
         asyncio.run(run())
 

@@ -173,6 +173,11 @@ def _compare_xml(cli, tmp_path, data, *, edit=False):
     assert actual == {result.net_map[n["name"]]: sorted(map(terminal, n["pins"])) for n in data["nets"]}
 
 
+def test_versioned_filter_connections(cli, tmp_path):
+    data = load_netlist("tests/fixtures/exports/v1/loaded_filter.json")
+    _compare_xml(cli, tmp_path, data)
+
+
 @pytest.mark.parametrize("example", [
     "led", "rc_low_pass", "wheatstone", "bridge_rectifier", "transistor_switch",
     "parallel", "crossing",

@@ -1,0 +1,15 @@
+{
+  "components": [
+    {"id": "source", "type": "ac_source", "value": "1 V"},
+    {"id": "R1", "type": "resistor", "value": "1.6 kΩ"},
+    {"id": "L1", "type": "inductor", "value": "2.2 mH"},
+    {"id": "C1", "type": "capacitor", "value": "100 nF"},
+    {"id": "r1", "type": "resistor", "value": "10 kΩ"}
+  ],
+  "nets": [
+    {"name": "IN", "pins": ["source.p", "R1.a"]},
+    {"name": "MID", "pins": ["L1.a", "R1.b"]},
+    {"name": "OUT", "pins": ["L1.b", "r1.a", "C1.a"]},
+    {"name": "RETURN", "pins": ["C1.b", "source.n", "r1.b"]}
+  ]
+}
