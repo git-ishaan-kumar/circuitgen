@@ -317,6 +317,23 @@ from circuitgen import decide_request
 decision = decide_request("Connect a battery to an LED through a resistor")
 ```
 
+### `bom()` {#bom}
+
+Build an offline, deterministic bill of materials from a structurally valid netlist. The function does not change the input or use an AI provider.
+
+```python
+bom(
+    netlist: dict[str, Any],
+    *,
+    metadata: dict[str, PartMetadata] | None = None,
+    series: str | None = None,
+) -> BomResult
+```
+
+`metadata` maps component references to optional `PartMetadata`. Parts are grouped only when an explicit manufacturer and part number, value, pins, and supplied specifications match. `series` can be `"E6"`, `"E12"`, `"E24"`, or `"E96"`; suggestions are informational and do not modify the netlist.
+
+The returned `BomResult` contains `items`, `unknown`, and `excluded` rows. Use `bom_table()`, `bom_csv()`, or `bom_json()` to serialize it. CSV output includes spreadsheet formula-injection protection for untrusted text.
+
 ### `check_electrical_rules()` {#check-electrical-rules}
 
 Validate a netlist structurally, then return the library's conservative electrical rule findings. This lower-level helper is available from `circuitgen.erc`; it is not re-exported from the package root. The root-level [`validate()`](#validate) calls the same checks and also returns the structural model.

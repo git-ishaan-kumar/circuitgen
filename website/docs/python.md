@@ -184,6 +184,22 @@ export_netlist(result.netlist, output="edited.json")
 
 Set the provider key as for `generate()`, or pass `api_key=`. The original dictionary remains available for comparison. Review the candidate before saving or rendering it. `ProviderRequestError` reports provider failures, `EditProposalError` indicates malformed edit data, and `EditValidationError` indicates an invalid proposed change. An empty change list means the edit produced no changes.
 
+## Build a bill of materials with `bom()`
+
+`bom()` validates a netlist and returns a deterministic `BomResult`. The operation is offline and does not modify the netlist. Physical parts, unknown physical status, and excluded ideal or virtual elements remain separately represented.
+
+```python
+from circuitgen import bom, bom_csv, bom_json, load_netlist
+
+netlist = load_netlist("led.json")
+result = bom(netlist, series="E24")
+print(bom_json(result))
+with open("led-bom.csv", "w", encoding="utf-8", newline="") as output:
+    output.write(bom_csv(result))
+```
+
+Pass optional `PartMetadata` objects in a mapping keyed by component reference to supply manufacturer, part number, footprint, tolerance, rating, or physical status. Parts are grouped only when explicit identity and all supplied specifications match. `bom_table(result)` provides plain terminal output. Preferred-value suggestions are optional, apply to supported passive values, and do not alter the netlist or determine electrical suitability.
+
 ## Work with `CircuitResult`
 
 `generate()` and `from_netlist()` both return a `CircuitResult`. You can use it after saving a file or keep it for another export.

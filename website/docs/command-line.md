@@ -71,6 +71,8 @@ Set the output directory, filename, and **Export format**, then select **Render 
 
 After rendering, choose **Open schematic**, **View netlist**, **Render another**, or **Back to home**. If **Open schematic** cannot launch a viewer, the file remains saved at the displayed path.
 
+The review screen after generation and the saved schematic screen also provide **View bill of materials**. This opens the BOM for the current netlist and can save CSV or JSON without changing schematic export settings.
+
 ## Review and edit a netlist
 
 The review screen opens after generation. To open it for existing JSON, select **Review and edit netlist** on either Render input screen. Opening the review and exporting an unchanged netlist work offline.
@@ -79,6 +81,7 @@ The review screen opens after generation. To open it for existing JSON, select *
 2. Review the changed components and nets and the separate electrical rule findings. Select **Accept edit** or **Discard edit**. Press **Esc** during a request to cancel waiting for the proposal.
 3. Repeat as needed. Select **Undo last edit** to restore the previous accepted netlist.
 4. Select **Export schematic or netlist**, check the format and destination, and select **Save export**. Return from the export screen to continue editing.
+5. Select **View bill of materials** to inspect the current netlist's parts or save a CSV or JSON file.
 
 ## Interactive export
 
@@ -225,6 +228,28 @@ The command uses a saved provider and manual model when available. It never prom
 The same formats and format-specific options as `circuit export` apply. Use `--json` for a structured report that includes changes and electrical findings. Use `--stdin` in place of the input filename to read a netlist from a pipe, and `-o -` to write only the candidate JSON to stdout. In that mode, change summaries and diagnostics go to stderr.
 
 Review the changes and electrical findings before using the circuit. Structural validation does not verify circuit behavior.
+
+### Build a bill of materials
+
+`circuit bom` builds a BOM locally from a structurally valid JSON netlist. It does not call an AI provider or infer supplier part numbers.
+
+```sh
+circuit bom led.json
+circuit bom led.json -o led-bom.csv
+circuit bom led.json -o led-bom.json --series E24
+```
+
+Without `-o`, the command prints a terminal table. A `.csv` or `.json` extension selects the file format. `--format csv` or `--format json` writes that representation to standard output when no output path is provided. `--format table` is the default for terminal output. A format that conflicts with the filename is rejected. Existing files require `--force`.
+
+| Option | Meaning |
+| --- | --- |
+| `--stdin` | Read JSON from standard input instead of a file. |
+| `-o`, `--output` | Save CSV or JSON to a file. |
+| `--format table/csv/json` | Select terminal or standard-output representation. |
+| `--series E6/E12/E24/E96` | Add informational nearest preferred-value suggestions for supported passive parts. Suggestions do not change the netlist or assert electrical suitability. |
+| `--force` | Replace an existing file. |
+
+The BOM includes physical items, ambiguous components, and excluded ideal or virtual elements in separate categories. Parts are grouped only when explicit identity and supplied specifications match. Unknown physical status remains visible.
 
 ### Validate a netlist
 

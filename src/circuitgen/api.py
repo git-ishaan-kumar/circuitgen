@@ -3,10 +3,11 @@ from __future__ import annotations
 import dataclasses
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from .ai import generate_netlist, list_providers
 from ._edit import EditResult, propose_edit
+from ._bom import BomResult, PartMetadata, build_bom
 from .erc import ERCReport, check_model
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic, normalize_format
@@ -105,6 +106,20 @@ def edit(
     """
     return propose_edit(netlist, instruction, provider=provider, model=model,
                         api_key=api_key, timeout=timeout)
+
+
+def bom(
+    netlist: dict[str, Any],
+    *,
+    metadata: Mapping[str, PartMetadata] | None = None,
+    series: str | None = None,
+) -> BomResult:
+    """Build a deterministic, offline bill of materials from a netlist.
+
+    Optional part metadata is keyed by component reference. Preferred-value
+    suggestions are informational and never modify the supplied netlist.
+    """
+    return build_bom(netlist, metadata=metadata, series=series)
 
 
 # RENDERING

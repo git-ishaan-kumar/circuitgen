@@ -162,6 +162,22 @@ def build_parser() -> argparse.ArgumentParser:
     edit_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
     edit_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    bom_parser = subparsers.add_parser(
+        "bom", help="Build a bill of materials from a JSON netlist.",
+        description="Build an offline bill of materials. Without -o, print a terminal table; use .csv or .json for files.",
+    )
+    bom_inputs = bom_parser.add_mutually_exclusive_group(required=True)
+    bom_inputs.add_argument("input", nargs="?", help="UTF-8 JSON netlist file.")
+    bom_inputs.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
+    bom_parser.add_argument("-o", "--output", help="Write CSV or JSON to this file (use --force to replace).")
+    bom_parser.add_argument("--format", choices=("table", "csv", "json"),
+                            help="Output format; defaults to the output filename or table.")
+    bom_parser.add_argument("--series", choices=("E6", "E12", "E24", "E96"),
+                            help="Include informational preferred-value suggestions.")
+    bom_parser.add_argument("--force", action="store_true", help="Replace an existing output file.")
+    bom_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine file-save confirmation.")
+    bom_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
@@ -182,7 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument(
         "topic",
         nargs="?",
-        choices=("generate", "render", "export", "edit", "validate", "erc", "symbols", "config"),
+        choices=("generate", "render", "export", "edit", "bom", "validate", "erc", "symbols", "config"),
     )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
@@ -268,7 +284,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
         return 0
 
-    if args.command in ("generate", "render", "export", "validate", "erc"):
+    if args.command in ("generate", "render", "export", "bom", "validate", "erc"):
         return _run_direct(args, parser)
 
     if args.command == "edit":
@@ -567,6 +583,8 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
 
     if args.command == "export":
         return _run_export(args)
+    if args.command == "bom":
+        return _run_bom(args, parser)
     if args.command == "generate":
         if bool(args.description) == bool(args.stdin):
             parser.error("generate needs a description or --stdin")
@@ -671,6 +689,47 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             return 2
         sys.stderr.write(f"Error: {exc}\n")
         return 2 if args.command == "erc" else 1
+
+
+def _run_bom(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from circuitgen import CircuitError, bom, bom_csv, bom_json, bom_table
+    from circuitgen.tui.services.file_io import FileIOService
+
+    if bool(args.input) == bool(args.stdin):
+        parser.error("bom needs a JSON file or --stdin")
+    try:
+        data = _read_netlist(args)
+        destination = Path(args.output).expanduser().resolve() if args.output else None
+        if destination is not None and args.input and destination == Path(args.input).expanduser().resolve():
+            raise ValueError("Cannot replace the source netlist.")
+        inferred = destination.suffix.lower().lstrip(".") if destination else ""
+        if destination is not None and not inferred:
+            raise ValueError("BOM output files must end in .csv or .json.")
+        if inferred and inferred not in ("csv", "json"):
+            raise ValueError("BOM output files must use .csv or .json.")
+        selected = args.format or inferred or ("table" if destination is None else "")
+        if not selected:
+            raise ValueError("Choose --format table, csv, or json when the output filename has no .csv or .json extension.")
+        if destination is not None and selected == "table":
+            raise ValueError("Terminal table output cannot be saved to a file; choose CSV or JSON.")
+        if inferred and selected != inferred:
+            raise ValueError(f"BOM format {selected} conflicts with the .{inferred} output extension.")
+        result = bom(data, series=args.series)
+        content = {"table": bom_table, "csv": bom_csv, "json": bom_json}[selected](result)
+        if destination is None:
+            sys.stdout.write(content)
+            return 0
+        if destination.exists() and not args.force:
+            raise ValueError(f"File already exists: {destination}. Use --force to replace it.")
+        ok, message = FileIOService.save_output(content, destination, args.force)
+        if not ok:
+            raise OSError(message)
+        if not args.quiet:
+            sys.stdout.write(f"Saved {destination}\n")
+        return 0
+    except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        sys.stderr.write(f"Error: {exc}\n")
+        return 1
 
 
 if __name__ == "__main__":

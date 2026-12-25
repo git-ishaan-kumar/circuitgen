@@ -9,6 +9,7 @@ from .api import (
     CircuitResult,
     NetlistRenderError,
     ValidationResult,
+    bom,
     edit,
     from_netlist,
     generate,
@@ -27,6 +28,7 @@ from ._exports import (
 )
 from ._netlist_json import load_netlist
 from ._edit import EditChange, EditProposalError, EditResult, EditValidationError
+from ._bom import BomComponent, BomResult, BomRow, BomSuggestion, PartMetadata, bom_csv, bom_json, bom_table
 
 __all__ = [
     "CircuitResult",
@@ -54,6 +56,15 @@ __all__ = [
     "list_symbols",
     "render",
     "validate",
+    "bom",
+    "BomResult",
+    "BomRow",
+    "BomComponent",
+    "BomSuggestion",
+    "PartMetadata",
+    "bom_csv",
+    "bom_json",
+    "bom_table",
     "CircuitError",
     "CircuitModel",
     "SchematicStyle",

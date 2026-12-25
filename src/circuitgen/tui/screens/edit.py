@@ -20,6 +20,7 @@ from ..services.config import AppConfig, ConfigService
 from ..services.credentials import CredentialService
 from ..widgets import EnhancedInput, JsonEditor, MenuItem, SelectableMenu
 from .export import ExportScreen
+from .bom import BomScreen
 from .settings import ProviderSettings
 
 
@@ -79,6 +80,7 @@ class EditScreen(Screen[None]):
             return [MenuItem("accept", "Accept edit", ""), MenuItem("discard", "Discard edit", "")]
         actions = [
             MenuItem("export", "Export schematic or netlist", ""),
+            MenuItem("bom", "View bill of materials", ""),
             MenuItem("edit", "Propose edit", ""),
             MenuItem("provider", "Change provider / model", ""),
         ]
@@ -148,6 +150,8 @@ class EditScreen(Screen[None]):
                 self.data, self.directory, self.filename, self.source, selected=self.selected,
                 image_preferences=self.image_preferences,
             ))
+        elif key == "bom":
+            self.app.push_screen(BomScreen(self.data, self.directory, Path(self.filename).stem, self.source))
         elif key == "back":
             self.action_back()
 

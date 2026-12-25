@@ -29,6 +29,7 @@ from circuitgen.tui.widgets.path_picker import PathPickerModal
 from circuitgen.tui.widgets.selectable_menu import MenuItem, SelectableMenu
 from .export import ExportScreen, confirm_output
 from .edit import EditScreen
+from .bom import BomScreen
 from .processing import close_processing, show_processing
 
 
@@ -672,6 +673,7 @@ class RenderSuccessScreen(Screen[None]):
                     [
                         MenuItem("open", "Open schematic", "Open in the default viewer"),
                         MenuItem("view_netlist", "View netlist", "Inspect the rendered JSON netlist"),
+                        MenuItem("bom", "View bill of materials", "Review physical, unknown, and excluded parts"),
                         MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
                         MenuItem("render_another", f"{workflow} another", ""),
                         MenuItem("home", "Back to home", "Return to the main menu"),
@@ -712,6 +714,10 @@ class RenderSuccessScreen(Screen[None]):
             self._open_schematic()
         elif key == "view_netlist":
             self.app.push_screen(ViewNetlistScreen(netlist=self.netlist, source_file=self.svg_path.stem))
+        elif key == "bom":
+            self.app.push_screen(BomScreen(
+                self.export_data, str(self.svg_path.parent), self.svg_path.stem, self.source_path,
+            ))
         elif key == "export":
             self.app.push_screen(ExportScreen(
                 self.export_data, str(self.svg_path.parent), self.svg_path.name, self.source_path,
