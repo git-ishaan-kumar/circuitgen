@@ -1,0 +1,119 @@
+#if AppArch == "arm64"
+  #define AllowedArch "arm64"
+#else
+  #define AllowedArch "x64os"
+#endif
+
+[Setup]
+AppId=CircuitGen.Standalone.{#AppArch}
+AppName=CircuitGen ({#AppArch})
+AppVersion={#AppVersion}
+DefaultDirName={localappdata}\Programs\CircuitGen
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed={#AllowedArch}
+MinVersion=10.0
+OutputBaseFilename=circuitgen-{#AppVersion}-windows-{#AppArch}-setup
+Compression=lzma2
+SolidCompression=yes
+ChangesEnvironment=yes
+UninstallDisplayIcon={app}\circuit.exe
+
+[Tasks]
+Name: "startmenu"; Description: "Create a Start menu shortcut"
+Name: "userpath"; Description: "Add CircuitGen to my PATH"; Flags: unchecked
+
+[Files]
+Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{userprograms}\CircuitGen"; Filename: "{app}\circuit.exe"; WorkingDir: "{userdocs}"; Tasks: startmenu
+
+[Code]
+const
+  OwnerKey = 'Software\CircuitGen\Installer\{#AppArch}';
+
+function ReadUserPath(var Value: String): Boolean;
+begin
+  Value := '';
+  Result := not RegValueExists(HKCU, 'Environment', 'Path') or
+    RegQueryStringValue(HKCU, 'Environment', 'Path', Value);
+end;
+
+function PathContains(Value, Target: String): Boolean;
+var
+  Entry: String;
+  Separator: Integer;
+begin
+  while Value <> '' do begin
+    Separator := Pos(';', Value);
+    if Separator = 0 then Separator := Length(Value) + 1;
+    Entry := Trim(Copy(Value, 1, Separator - 1));
+    if CompareText(RemoveBackslashUnlessRoot(Entry),
+      RemoveBackslashUnlessRoot(Target)) = 0 then begin
+      Result := True;
+      Exit;
+    end;
+    Delete(Value, 1, Separator);
+  end;
+  Result := False;
+end;
+
+procedure RemoveOwnedPath;
+var
+  Value, Target, Entry: String;
+  Separator, Start: Integer;
+begin
+  if not RegQueryStringValue(HKCU, OwnerKey, 'PathEntry', Target) then Exit;
+  if not ReadUserPath(Value) then Exit;
+  Start := 1;
+  while Start <= Length(Value) do begin
+    Separator := Start;
+    while (Separator <= Length(Value)) and (Value[Separator] <> ';') do
+      Separator := Separator + 1;
+    Entry := Copy(Value, Start, Separator - Start);
+    if CompareText(Entry, Target) = 0 then begin
+      if Start > 1 then
+        Delete(Value, Start - 1, Separator - Start + 1)
+      else
+        Delete(Value, Start, Separator - Start + 1);
+      if not RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Value) then
+        Exit;
+      Break;
+    end;
+    Start := Separator + 1;
+  end;
+  RegDeleteValue(HKCU, OwnerKey, 'PathEntry');
+  RegDeleteKeyIfEmpty(HKCU, OwnerKey);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Value, Target, Previous: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  Target := ExpandConstant('{app}');
+  if not WizardIsTaskSelected('userpath') then begin
+    RemoveOwnedPath;
+    Exit;
+  end;
+  if Pos(';', Target) > 0 then begin
+    Log('CircuitGen install folder contains a PATH separator; PATH was not changed.');
+    Exit;
+  end;
+  if RegQueryStringValue(HKCU, OwnerKey, 'PathEntry', Previous) and
+    (CompareText(Previous, Target) <> 0) then RemoveOwnedPath;
+  if not ReadUserPath(Value) or PathContains(Value, Target) then Exit;
+  if Value <> '' then Value := Value + ';';
+  if RegWriteStringValue(HKCU, OwnerKey, 'PathEntry', Target) then begin
+    if not RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Value + Target) then begin
+      RegDeleteValue(HKCU, OwnerKey, 'PathEntry');
+      Log('Could not update the user PATH.');
+    end;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then RemoveOwnedPath;
+end;

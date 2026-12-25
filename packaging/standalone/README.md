@@ -31,3 +31,23 @@ $env:CIRCUITGEN_CONFIG_DIR = Join-Path $env:TEMP ('circuitgen-smoke-' + [guid]::
 
 Verify the same bundle on a clean target without Python before preparing an
 installer. The runtime reports the package version defined by the checkout.
+
+## Windows packaging
+
+Pass the completed Windows bundle to `windows.py`. It checks the PE machine
+type of the launcher and bundled Python DLL before writing the portable ZIP.
+To also compile the graphical EXE, supply Inno Setup 6's compiler:
+
+```powershell
+python packaging/standalone/windows.py C:\path\to\versioned-bundle C:\path\to\new-output --iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+```
+
+The unsigned setup installs per user. The Start menu shortcut and user PATH
+are selectable tasks. For silent installation use `/VERYSILENT /SUPPRESSMSGBOXES`
+and select tasks explicitly with `/TASKS=startmenu,userpath` if desired. Open a
+new terminal to pick up PATH changes. Use `where.exe circuit` to check whether
+another installation takes precedence.
+
+Before releasing, verify clean install, reinstall, upgrade, and uninstall on
+native hardware for each architecture. Check both PATH choices, a preexisting
+PATH entry, a custom path with spaces, and preservation of user configuration.
