@@ -20,7 +20,14 @@ For larger changes, it's best to discuss the idea before spending time implement
 
 ## Development Setup
 
-Fork and clone the repository, install CircuitGen in editable mode, and install the development dependencies.
+Fork and clone the repository. In an active Python 3.10+ virtual environment, run:
+
+```sh
+python -m pip install -e . pytest setuptools
+python -m pytest -q tests
+```
+
+The package metadata test imports `setuptools` directly. For the optional simulation tests, add ngspice to PATH. On Windows, use the directory containing `ngspice_con.exe`.
 
 ## Development Guidelines
 

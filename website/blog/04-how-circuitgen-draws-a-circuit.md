@@ -70,7 +70,7 @@ The following diagram shows the available rendering paths for a netlist dictiona
 
 ![Validated input tries a compact layout when eligible, then exact bridge recognition, otherwise verified general routing, before SVG styling and export](/img/blog/engine.svg)
 
-<figcaption>Three drawing paths lead to the same export options.</figcaption>
+<figcaption>All three drawing paths can produce SVG, PNG, and PDF images.</figcaption>
 </figure>
 
 The compact renderer handles a subset of two-terminal networks with one battery or DC voltage source. It groups series and parallel sections, calculates their dimensions, and places components within those bounds. `_LayoutUnavailable` triggers fallback to general rendering. Other validation errors propagate.
@@ -157,5 +157,17 @@ circuit render filter.json --optimize -o alternative.svg
 ```
 
 The default router compares a bounded set of candidates. It can also refine a verified general layout for networks of four to eight components. The `--optimize` flag expands the search, so both commands can produce the same drawing. The scoring function considers wire length, bends, area, routed labels, and crossings. A failed candidate cannot replace a verified layout. See [optimization.py](https://github.com/git-ishaan-kumar/circuitgen/blob/v1.1.0/src/circuitgen/optimization.py).
+
+## Netlist and schematic files
+
+CircuitGen 1.2.0 also exports JSON, KiCad, and SPICE. JSON preserves the input fields. The KiCad exporter uses the general router to place editable symbols and connect their pins. The SPICE exporter reads the validated terminal groups directly, so changing a wire bend has no effect on the deck.
+
+```sh
+circuit export filter.json -o filter-copy.json
+circuit export filter.json -o filter.kicad_sch
+circuit export filter.json -o filter.cir --reference-net RETURN --ac-phase V1=0
+```
+
+Here `RETURN` becomes node 0. The source has a small-signal magnitude of 1 V and a phase of zero degrees. See the [export guide](/docs/exports) for supported devices and reference selection.
 
 Grid size and search limits bound the work required for routing. A structurally valid netlist can still fail to produce a verified drawing within those limits. For text input, netlist generation takes place before these layout operations. See [From natural language to circuit schematics](/blog/from-natural-language-to-circuit-schematics).

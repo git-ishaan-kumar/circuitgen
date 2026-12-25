@@ -35,7 +35,7 @@ CircuitGen is a Python library and CLI for generating circuit schematics from te
 - **Offline Rendering**
   > Render existing netlists without an API key or internet connection.
 - **Flexible Export**
-  > Save schematics as SVG, PNG, or PDF with customizable appearance.
+  > Export JSON netlists, editable KiCad schematics, SPICE simulation netlists, and SVG, PNG, or PDF drawings.
 
 
 
@@ -101,6 +101,21 @@ See the [command-line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/
 </p>
 
 
+
+## Engineering exports
+
+CircuitGen 1.2.0 exports existing JSON netlists without an AI provider. For example, export the included RC low-pass filter in each supported format:
+
+```bash
+circuit export examples/rc_low_pass.json -o filter.svg
+circuit export examples/rc_low_pass.json -o filter.png
+circuit export examples/rc_low_pass.json -o filter.pdf
+circuit export examples/rc_low_pass.json -o filter.json
+circuit export examples/rc_low_pass.json -o filter.kicad_sch
+circuit export examples/rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0
+```
+
+Keep the JSON for reuse in CircuitGen. Open the schematic in KiCad to edit the wiring. The SPICE file contains devices and nodes for an external simulator. Add analysis commands before `.end`. Component support and options are in the [export guide](https://git-ishaan-kumar.github.io/circuitgen/docs/exports).
 
 ## Documentation
 

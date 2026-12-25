@@ -68,7 +68,7 @@ Install the package and test dependencies, then run the tests:
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install -e . pytest
+python -m pip install -e . pytest setuptools
 python -m pytest -q tests
 git diff --check
 ```

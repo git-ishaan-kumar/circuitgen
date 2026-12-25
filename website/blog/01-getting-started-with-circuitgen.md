@@ -133,13 +133,13 @@ To check how validation handles an invalid pin, change `D1.a` to `D1.x` and run 
 
 <span id="make-a-version-for-a-document" />
 
-The output filename extension selects SVG, PNG, or PDF. To save a PNG with blue ink, quote the hex color so the shell passes the leading `#` to CircuitGen.
+For `circuit render`, the output filename extension selects SVG, PNG, or PDF. To save a PNG with blue ink, quote the hex color so the shell passes the leading `#` to CircuitGen.
 
 ```sh
 circuit render led.json --color "#245EAB" -o led.png
 ```
 
-In Python, pass `output=None` to `from_netlist()` to render in memory. Call `save()` on the same result for each output format.
+In Python, pass `output=None` to `from_netlist()` to render in memory. Call `save()` on the same result for each image format.
 
 ```python
 import json
@@ -153,6 +153,15 @@ drawing.save("report.pdf")
 ```
 
 SVG preserves vector lines and text. PNG is a bitmap, and PDF contains a rasterized schematic. The [customization guide](/docs/customization) covers separate colors for components, wires, and text.
+
+CircuitGen 1.2.0 adds [JSON, KiCad, and SPICE exports](/docs/exports). Keep a copy of the LED netlist or open the circuit in KiCad with these commands.
+
+```sh
+circuit export led.json -o led-copy.json
+circuit export led.json -o led.kicad_sch
+```
+
+An LED needs a device model for SPICE. CircuitGen reports a missing model for this example. The [voltage divider example](/blog/engineering-exports) uses components supported by both engineering formats.
 
 To extend the circuit, add a second resistor `R2` in series. Replace `D1.a` on the existing resistor's output net with `R2.a`, then connect `R2.b` and `D1.a` on a new net. Give each net a unique name and validate the edited file. The [netlist guide](/docs/netlists) explains how to assign terminals to nets.
 

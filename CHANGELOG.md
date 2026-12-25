@@ -2,11 +2,26 @@
 
 All notable changes to CircuitGen are documented in this file.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-24
 
 ### Added
- 
-- Browser-based CircuitGen Playground for editing JSON netlists, rendering and customizing schematics, and downloading SVG, PNG, PDF, and JSON files.
+
+- JSON netlist import and export, editable KiCad schematic export, and SPICE netlist export with reference and AC phase options.
+- `encode_netlist()`, `export_netlist()`, and `circuit export` with format checks, diagnostics, and component and net mappings.
+- Six export formats in interactive Generate and Render, with a saved default and per-operation selection.
+- Browser-based Playground with a JSON editor, built-in examples, schematic preview, appearance controls, and downloads. KiCad and SPICE downloads require a backend with the new exporter.
+- Technical blog, export guide, and improved documentation discovery through search, sitemap, and LLM indexes.
+- Cross-platform CI, wheel installation checks, and export regression tests including independent KiCad and ngspice checks when installed.
+
+### Changed
+
+- Updated the documentation and Playground branding and added site analytics.
+
+### Fixed
+
+- Isolated configuration write probes and simulated Windows registry access during installation checks.
+- Bounded waits in terminal UI tests and CI to prevent stalled runs.
+- Corrected Playground routing and asset paths and separated preview theme colors from exported image backgrounds.
 
 ## [1.1.0] - 2026-12-06
 

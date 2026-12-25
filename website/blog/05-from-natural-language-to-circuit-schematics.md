@@ -124,4 +124,13 @@ Compare the generated connections with the request. Confirm each required part, 
 
 Structural validation checks the netlist format and references. ERC reports selected conditions such as shorted supplies. Simulation estimates circuit behavior for specific device models and operating conditions. A physical build also requires checking ratings, tolerances, and package pinouts. For example, `Q1.B` identifies the logical base terminal. The part datasheet supplies the package pin number.
 
-Save the reviewed JSON alongside the schematic to reproduce the circuit without another provider request.
+## Export the reviewed circuit
+
+Keep the reviewed JSON to reproduce the circuit without another provider request. Use `circuit render` to create SVG, PNG, or PDF drawings. CircuitGen 1.2.0 also supports [JSON, KiCad, and SPICE output](/docs/exports) through `circuit export`.
+
+```sh
+circuit export switch.json -o reviewed.json
+circuit export switch.json -o switch.kicad_sch
+```
+
+This switch uses an NPN transistor and an LED. Both have KiCad symbols. The SPICE exporter lacks models for these devices and also does not support the switch. A more detailed prompt cannot add that support. For a complete SPICE example, see [Exporting a circuit to KiCad and SPICE](/blog/engineering-exports).

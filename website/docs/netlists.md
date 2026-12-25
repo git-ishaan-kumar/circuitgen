@@ -35,7 +35,7 @@ Each item in `components` describes one part. Each item in `nets` describes one 
 
 Save netlist files as UTF-8 JSON. The current format is unversioned. Only `components` and `nets` are allowed at the top level. CircuitGen rejects unknown fields, including `version` and `schema_version`. The CLI and terminal interface also reject duplicate JSON keys and nonstandard numbers such as `NaN` and `Infinity`.
 
-To edit and render a netlist interactively, open the [CircuitGen Playground](https://circuitgen.vercel.app/playground). It provides a browser-based JSON editor, schematic customization, and SVG, PNG, PDF, and JSON downloads.
+To edit and render a netlist interactively, open the [CircuitGen Playground](https://circuitgen.vercel.app/playground). Download JSON to keep the editable input. The [export guide](./exports.md#playground) covers image downloads and backend requirements for KiCad and SPICE.
 
 ## Built-in components
 

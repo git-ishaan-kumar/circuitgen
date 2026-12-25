@@ -22,7 +22,7 @@ Python tools for drawing circuit schematics differ in how they represent compone
 
 I develop CircuitGen and rendered the CircuitGen example locally. The examples for the other tools follow their project documentation. I did not run those examples or benchmark the tools.
 
-The comparison covers [Schemdraw 0.23](https://pypi.org/project/schemdraw/0.23/), [Lcapy 1.27.1](https://pypi.org/project/lcapy/1.27.1/), [SKiDL 3.0.0](https://pypi.org/project/skidl/3.0.0/), [schematizer 0.3.0](https://pypi.org/project/schematizer/0.3.0/), KiCad 10, and CircuitGen 1.1.0.
+The comparison covers [Schemdraw 0.23](https://pypi.org/project/schemdraw/0.23/), [Lcapy 1.27.1](https://pypi.org/project/lcapy/1.27.1/), [SKiDL 3.0.0](https://pypi.org/project/skidl/3.0.0/), [schematizer 0.3.0](https://pypi.org/project/schematizer/0.3.0/), KiCad 10, and CircuitGen 1.2.0. The KiCad and SPICE examples use exporters added in 1.2.0.
 
 ## Circuit representations
 
@@ -126,6 +126,23 @@ This representation is longer than the Schemdraw script for a single filter. It 
 
 CircuitGen implements its own symbols, placement, and routing. It does not use Schemdraw to render the circuit. Its optional AI generation step produces a draft netlist in the same format. A saved netlist can be reviewed and rendered offline.
 
+The same `parts` and `nets` can supply an editable KiCad sheet, a JSON file, or a SPICE deck. The AC source requires an explicit phase. The source and resistor share the reference node `RETURN`.
+
+```python
+from circuitgen import SpiceOptions, export_netlist
+
+data = {"components": parts, "nets": nets}
+export_netlist(data, output="rl.json")
+export_netlist(data, output="rl.kicad_sch")
+export_netlist(
+    data,
+    output="rl.cir",
+    spice=SpiceOptions(reference_net="RETURN", ac_phase_degrees={"V1": 0}),
+)
+```
+
+The SPICE file describes the devices and connections. Calculating the frequency response requires an external simulator.
+
 ## SKiDL and schematizer
 
 <span id="skidl-and-editable-schematics" />
@@ -170,14 +187,14 @@ The table summarizes the documented workflows used in this comparison. Available
 | SKiDL 3 | ✓ | ✓ | ✓ | ✓† | ✓† | ✓ | — | — | — | — | ✓ |
 | schematizer | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | — | ✓ |
 | KiCad | — | ✓ | — | — | — | ✓ | — | ✓ | — | ✓ | ✓ |
-| CircuitGen | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| CircuitGen | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
 
 A check marks a capability available in the workflows covered here. A dash means it is outside the workflow shown. Schemdraw's PNG and PDF exports use its Matplotlib backend. The KiCad example calls the CLI from Python.
 
 \* Lcapy places symbols from orientation constraints and uses explicit wire elements.  
 † SKiDL delegates automatic placement and routing to schematizer.
 
-CircuitGen covers the most columns in this comparison. Its combination of automatic layout, offline rendering, multiple export formats, and optional text input is useful for turning a list of connections into a finished figure. Lcapy and KiCad cover electrical analysis, and the KiCad-based tools produce editable schematic sheets.
+CircuitGen can produce SVG, PNG, PDF, JSON, KiCad, and SPICE files from the RL filter. Its [KiCad and SPICE component sets](/docs/exports#component-support) are smaller than its drawing catalog. For projects that already use KiCad libraries and footprints, the SKiDL workflow keeps those part choices in the design.
 
 All six workflows can run locally once the required packages, symbol libraries, and rendering tools are installed. CircuitGen's optional text generation requires a provider connection.
 

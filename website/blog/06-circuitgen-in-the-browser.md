@@ -1,6 +1,6 @@
 ---
 title: CircuitGen in the browser
-description: Load, edit, validate, and render an NE555 oscillator in the CircuitGen Playground. Export the schematic or save JSON for offline rendering.
+description: Edit and render an NE555 oscillator in the CircuitGen Playground. Compare image, JSON, KiCad, and SPICE downloads and their component requirements.
 slug: circuitgen-in-the-browser
 date: 2026-12-08
 authors: [ishaan]
@@ -11,12 +11,12 @@ tldr:
   - label: Validation
     text: 'An unknown pin stops rendering. Electrical warnings can appear alongside a completed schematic.'
   - label: Downloads
-    text: 'Save the schematic as SVG, PNG, or PDF. Download JSON to keep an editable copy of the circuit.'
+    text: 'Save the oscillator as SVG, PNG, PDF, or JSON. Use a supported circuit such as the RC filter for KiCad and SPICE.'
   - label: Offline rendering
     text: 'The hosted Playground requires an internet connection to render. Run `circuit render oscillator.json -o local-oscillator.svg` locally with the saved netlist.'
 ---
 
-The CircuitGen Playground is a browser-based JSON netlist editor and schematic renderer. It supports built-in circuit examples, appearance customization, and SVG, PNG, PDF, and JSON downloads without requiring a local installation or API key.
+The CircuitGen Playground is a browser-based JSON netlist editor and schematic renderer. It includes circuit examples, appearance settings, and SVG, PNG, PDF, and JSON downloads. The 1.2.0 backend adds KiCad and SPICE downloads for supported circuits.
 
 <!-- truncate -->
 
@@ -65,7 +65,11 @@ The preview theme and export appearance have separate defaults. Dark mode can di
 
 <span id="which-file-should-you-take-with-you" />
 
-Choose **Download** to save SVG, PNG, PDF, or JSON. SVG preserves vector geometry. PNG saves a bitmap, and PDF contains a rasterized schematic. JSON saves the netlist independently of the preview zoom and appearance settings.
+Choose **Download** after rendering. Under **Schematic**, SVG preserves vector geometry, PNG saves a bitmap, and PDF contains a rasterized schematic. Under **Netlist**, JSON saves the components and connections independently of preview zoom and colors.
+
+The 1.2.0 Playground backend lists **KiCad** under **Schematic** and **SPICE** under **Netlist**. The NE555 timer is outside both [supported component sets](/docs/exports#component-support).
+
+Save the oscillator JSON before switching to **RC Low-Pass Filter**. Render the filter, then download **KiCad** to open `netlist.kicad_sch` in the Schematic Editor. For **SPICE**, choose `RETURN` as the reference net and enter `0` degrees for `V1`. Select **Download .cir** to save `netlist.cir`. The Playground does not run a simulation.
 
 The Playground stores workspace data and preferences in browser storage when available. Download the JSON before clearing browser data or switching devices.
 
@@ -75,7 +79,7 @@ The Playground stores workspace data and preferences in browser storage when ava
 
 The editor runs in the browser. For rendering, the hosted Playground sends the netlist and appearance settings to a Python service that uses the published CircuitGen package. The service returns SVG and electrical findings. Hosted rendering and schematic exports require an internet connection. The workflow uses JSON netlists and makes no AI provider requests.
 
-For local offline rendering, install CircuitGen and save the edited example as `oscillator.json`. See [Getting started with CircuitGen](/blog/getting-started-with-circuitgen).
+For local offline rendering, rename the oscillator's `netlist.json` download to `oscillator.json`. Install CircuitGen as described in [Getting started with CircuitGen](/blog/getting-started-with-circuitgen).
 
 ```sh
 circuit render oscillator.json -o local-oscillator.svg

@@ -194,7 +194,7 @@ To avoid writing the initial file, pass `output=None` to `generate()` or `from_n
 
 ## Export a netlist
 
-The development version adds `export_netlist()` for file output and `encode_netlist()` for in-memory output. Both accept a netlist dictionary, including `result.netlist` from `generate()`. To request a dictionary without rendering an image, call `generate_netlist(prompt, provider=..., model=...)` with the same provider credentials.
+CircuitGen 1.2.0 adds `export_netlist()` for file output and `encode_netlist()` for in-memory output. Both accept a netlist dictionary, including `result.netlist` from `generate()`. To request a dictionary without rendering an image, call `generate_netlist(prompt, provider=..., model=...)` with the same provider credentials.
 
 The following example uses `led.json` and the [RC low-pass filter](/docs/examples#rc-low-pass-filter). It runs offline.
 
@@ -220,6 +220,8 @@ print(deck.net_map)
 - **Images:** Use `image=ImageOptions(color="#336699", optimize=True)` for SVG, PNG, or PDF. Import `ImageOptions` from `circuitgen`.
 
 Existing files require `overwrite=True`. Unsupported components raise `ExportError` with a structured `diagnostic`. Inspect successful exports with `result.diagnostics`. Use `validate()` separately for electrical findings. See the [export API](/api#export-netlist) for return types and options.
+
+`CircuitResult.save()` writes images. For JSON, KiCad, or SPICE, pass `result.netlist` to `export_netlist()`. Use `load_netlist()` directly to export the original file without rendering first. See the [export guide](./exports.md) for development setup and component support.
 
 ## Render schematics with `render()`
 

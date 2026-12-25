@@ -4,6 +4,7 @@ from decimal import Decimal
 import math
 import shutil
 import subprocess
+import sys
 from unittest.mock import patch
 
 import pytest
@@ -198,10 +199,31 @@ def test_option_isolation_and_validation(loop):
     assert exc.value.diagnostic.code == "invalid_netlist"
 
 
+def _find_ngspice():
+    # Windows distributions can ship a GUI and a separate console executable.
+    if sys.platform == "win32":
+        console = shutil.which("ngspice_con.exe")
+        if console:
+            return console
+    return shutil.which("ngspice")
+
+
+@pytest.mark.parametrize("platform, console, expected", [
+    ("win32", "ngspice_con.exe", "ngspice_con.exe"),
+    ("win32", None, "ngspice"),
+    ("linux", "ngspice_con.exe", "ngspice"),
+    ("darwin", "ngspice_con.exe", "ngspice"),
+])
+def test_ngspice_executable_preference(platform, console, expected):
+    binaries = {"ngspice_con.exe": console, "ngspice": "ngspice"}
+    with patch.object(sys, "platform", platform), patch.object(shutil, "which", binaries.get):
+        assert _find_ngspice() == expected
+
+
 def _simulate(tmp_path, result, analysis):
-    binary = shutil.which("ngspice")
+    binary = _find_ngspice()
     if not binary:
-        pytest.skip("Install ngspice 44.2 to run independent deck checks")
+        pytest.skip("Install ngspice to run independent deck checks")
     # Only trusted test fixtures get analysis commands. Never run customer netlists.
     path = tmp_path / "fixture.cir"
     path.write_text(result.content.removesuffix(".end\n") + analysis + "\n.end\n", encoding="ascii")

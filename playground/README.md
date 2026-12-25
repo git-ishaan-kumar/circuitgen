@@ -48,9 +48,9 @@ The service currently caps requests at 64 KiB, netlists at 24 components, 30 net
 
 ## Release and verification
 
-Keep the production pin in `requirements.txt` at 1.1.0 until the approved 1.3.0 distribution is available on PyPI. On the older engine, JSON downloads use the validated editor snapshot and the menu hides KiCad and SPICE. Direct requests for unavailable exporters return 503. To test all formats locally, set `PYTHONPATH` to the checkout as shown above before starting the API.
+Keep the production pin in `requirements.txt` at 1.1.0 until the approved 1.2.0 distribution is available on PyPI. On the older engine, JSON downloads use the validated editor snapshot and the menu hides KiCad and SPICE. Direct requests for unavailable exporters return 503. To test all formats locally, set `PYTHONPATH` to the checkout as shown above before starting the API.
 
-After publication, update the exact pin to `circuitgen==1.3.0` in a separate release change. Install the development requirements in a clean environment without the checkout on `PYTHONPATH`. Run the API tests and confirm that the preview response reports the released version and `netlist_exports: true` before promoting a Vercel preview.
+After publication, update the exact pin to `circuitgen==1.2.0` in a separate release change. Install the development requirements in a clean environment without the checkout on `PYTHONPATH`. Run the API tests and confirm that the preview response reports the released version and `netlist_exports: true` before promoting a Vercel preview.
 
 ### Browser checks
 

@@ -80,9 +80,9 @@ Use the tab for your interface. Output behavior and format precedence are summar
 <Tabs defaultValue="interactive" groupId="customization-interface">
 <TabItem value="interactive" label="Interactive CLI">
 
-1. Run `circuit` and open **Settings → Output**. Choose **File format** (SVG, PNG, or PDF) and set the default output directory, overwrite confirmation, automatic opening, and JSON sidecar options.
+1. Run `circuit` and open **Settings → Output**. Choose **Default export format** (SVG, PNG, PDF, JSON, KiCad, or SPICE) and set the default output directory, overwrite confirmation, automatic opening, and JSON sidecar options. See the [export guide](./exports.md) for component support.
 2. Open **Settings → Schematic Preferences**. Choose a transparent, white, black, or custom hex background. Set component, wire, and text colors with the color picker or a hex code; choose **Default** to leave a color unchanged. Toggle component ID and value visibility.
-3. Save the settings, then use Generate or Render. Their output directory and filename fields can override the saved folder and name for that schematic. The selected **File format** controls the saved extension.
+3. Save the settings, then use Generate or Render. Their output directory and filename fields can override the saved folder and name for that schematic. Choosing another format updates the suggested extension for this operation only.
 
 Settings start with output directory `.`, SVG format, overwrite confirmation on, automatic opening off, JSON sidecar off, transparent background, default colors, and both labels visible. A missing folder triggers a create-directory confirmation. If overwrite confirmation is on, the CLI asks before replacing the schematic or sidecar; turn it off to replace without asking.
 
@@ -127,15 +127,18 @@ Python uses only the parameters passed to its functions; it does not load CLI Se
 
 | Interface and call | Format selection | If the format and filename differ |
 | --- | --- | --- |
-| Interactive CLI | **Settings → Output → File format** selects SVG, PNG, or PDF. | A recognized `.svg`, `.png`, or `.pdf` suffix in the filename field is changed to match the selected format. |
-| Direct `circuit` command | The extension supplied with `-o` selects the format. Without `-o`, the saved File format preference selects it. | Only `.svg`, `.png`, and `.pdf` are accepted. An unsupported extension is an error. |
+| Interactive CLI | Generate and Render preselect the saved default. | A manually entered extension must match the selected format. |
+| `circuit generate` / `circuit render` | Without `-o`, use the saved image format or SVG if the default is JSON, KiCad, or SPICE. | Only `.svg`, `.png`, and `.pdf` are accepted. |
+| `circuit export` / `export_netlist()` | Infer from the path or specify `--format` / `output_format`. | An explicit format must agree with any extension. |
 | Python `generate()` / `from_netlist()` | A recognized `output` suffix is inferred if `output_format` is omitted; otherwise the default is SVG. An explicit `output_format` takes precedence. | Explicit format controls the data but does not rename the file. For example, `output="led.svg", output_format="pdf"` writes PDF content to a `.svg` filename. |
 | Python `CircuitResult.save()` | A recognized path suffix is inferred if `output_format` is omitted; otherwise the result's current format is used. An explicit format takes precedence. | The filename is not changed. Without a recognized suffix, `save()` uses the result's current format and does not append an extension. |
 | Python `render()` | Uses `output_format` directly, default `"svg"`. | It returns SVG text or PNG/PDF bytes and does not write or infer a filename. |
 
-Python accepts `svg`, `png`, and `pdf` case-insensitively. Unsupported format names raise `ValueError`. For `generate()` or `from_netlist()`, no output path means `circuit.svg` in the current working directory by default. `output=None` suppresses the file write and keeps the result in memory.
+The Python image functions accept `svg`, `png`, and `pdf` case-insensitively. Unsupported format names raise `ValueError`. For `generate()` or `from_netlist()`, no output path means `circuit.svg` in the current working directory by default. `output=None` suppresses the file write and keeps the result in memory.
 
 ### Paths, overwriting, and optional files
+
+The table covers image generation and rendering. For [netlist exports](./exports.md), specify the destination and use `--force` or `overwrite=True` to replace an existing file.
 
 | Behavior | Interactive CLI | Direct CLI commands | Python library |
 | --- | --- | --- | --- |
@@ -146,8 +149,8 @@ Python accepts `svg`, `png`, and `pdf` case-insensitively. Unsupported format na
 | Open after save | **Open schematic after saving**, off by default, opens the saved file in the system viewer. | Not available. | Not available. |
 | JSON sidecar | **Save JSON alongside schematic**, off by default, writes the netlist beside the image with a `.json` suffix. | Not available. | Not automatic; use `result.netlist` and save it yourself if needed. |
 
-Interactive and direct CLI workflows use the CLI's saved appearance preferences. Python does not inherit any CLI setting, including format, output directory, overwrite behavior, automatic opening, or sidecar behavior.
+Interactive image exports and direct `generate` and `render` commands use the CLI's saved appearance preferences. Python does not inherit any CLI setting, including format, output directory, overwrite behavior, automatic opening, or sidecar behavior.
 
 ### Optional layout optimization
 
-The Python functions `generate()`, `from_netlist()`, and `render()` accept `optimize: bool = False`. Set it to `True` to try a bounded set of more compact placements. The engine keeps a candidate only when it routes and passes its connectivity checks; otherwise it keeps the original verified layout. For the CLI, `circuit render` supports `--optimize`; there is no equivalent flag for `circuit generate` or a saved CLI setting.
+The Python functions `generate()`, `from_netlist()`, and `render()` accept `optimize: bool = False`. Set it to `True` to try a bounded set of more compact placements. The engine keeps a candidate only when it routes and passes its connectivity checks; otherwise it keeps the original verified layout. For the CLI, `circuit render` and image exports with `circuit export` support `--optimize`; there is no equivalent flag for `circuit generate` or a saved CLI setting.

@@ -348,7 +348,7 @@ def _spice_options(raw: Any):
 def _netlist_export(netlist: dict, payload: dict) -> tuple[bytes, str, str, dict]:
     # The hosted 1.1.0 pin must keep serving image downloads until the release.
     if not hasattr(circuitgen, "encode_netlist"):
-        raise PlaygroundError(503, "export_unavailable", "This backend needs CircuitGen 1.3.0 for netlist exports.")
+        raise PlaygroundError(503, "export_unavailable", "This backend needs CircuitGen 1.2.0 for netlist exports.")
     from circuitgen._exports import resolve_format
 
     target = resolve_format(payload["format"])

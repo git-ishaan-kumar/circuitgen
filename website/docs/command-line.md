@@ -75,6 +75,8 @@ After rendering, choose **Open schematic**, **View netlist**, **Render another**
 
 ## Interactive export
 
+CircuitGen 1.2.0 adds JSON, KiCad, and SPICE to the three image formats. See the [export guide](./exports.md) for component support and options.
+
 Set **Settings → Output → Default export format** to SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). **Generate** and both **Render** input methods preselect this format and list it first. Selecting a different format updates the suggested filename extension for this operation only. A manually entered extension must match the selection.
 
 Image exports use the schematic preferences, auto-open, and optional JSON sidecar settings. Choose **Export as...** from the saved schematic screen to export the original netlist again.
@@ -170,7 +172,7 @@ Rendering is offline. It applies saved schematic appearance settings and does no
 
 ### Export a netlist
 
-The development version adds `circuit export`. Download the LED and [RC low-pass filter](/docs/examples#rc-low-pass-filter) examples and run these commands in the download directory.
+CircuitGen 1.2.0 adds `circuit export`. Download the LED and [RC low-pass filter](/docs/examples#rc-low-pass-filter) examples and run these commands in the download directory.
 
 ```sh
 circuit export led.json -o led.kicad_sch
@@ -200,7 +202,7 @@ Review the saved JSON before exporting the same circuit to other formats. Only t
 
 Exit code `0` means the file was saved. Export or input failures return `1`. Argument parsing errors return `2` and print usage to stderr. JSON status includes `ok`, the output path and format, device and net mappings, and diagnostics on success, or an `error` object on failure.
 
-See the [supported components and format limits](/docs/python#export-a-netlist). Run `circuit erc` separately for electrical checks.
+See the [supported components and format limits](/docs/exports#component-support). Run `circuit erc` separately for electrical checks.
 
 ### Validate a netlist
 

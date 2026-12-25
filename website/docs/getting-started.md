@@ -137,6 +137,10 @@ print(check.valid, check.errors)
 </TabItem>
 </Tabs>
 
+## Export the circuit
+
+In CircuitGen 1.2.0, run `circuit export led.json -o led.kicad_sch` to edit the LED circuit in KiCad. Keep `led.json` for later changes in CircuitGen. For SPICE, start with the [RC filter](./exports.md#export-a-circuit). The LED requires a device model that CircuitGen does not supply.
+
 ## Troubleshooting
 
 Start with the doctor command even if `circuit` will not launch:

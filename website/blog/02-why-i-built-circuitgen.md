@@ -73,7 +73,9 @@ The examples in the repository provide fixed inputs for reviewing changes. Runni
 
 <span id="what-changed-when-other-people-could-use-it" />
 
-When I packaged CircuitGen as a Python library, I made the netlist available alongside the SVG and electrical report. A script can inspect the connections, save the JSON, and export the drawing in several formats. The interactive CLI provides access to the same engine from a terminal.
+When I packaged CircuitGen as a Python library, I made the netlist available alongside the SVG and electrical report. This lets a script inspect the connections, save the JSON, and create SVG, PNG, or PDF drawings from the same circuit.
+
+I used that separation again for the [engineering exports](/blog/engineering-exports) in CircuitGen 1.2.0. KiCad needs symbol positions, pin numbers, and junctions. SPICE needs device values and a list of connected nodes. Both exporters start with the validated netlist, so a SPICE export can proceed without finding a wire route.
 
 The [1.1.0 changelog](https://github.com/git-ishaan-kumar/circuitgen/blob/main/CHANGELOG.md) credits TheElephantCoder with 17 merged pull requests. That release added commands for symbol discovery and electrical rule checking. Both are useful when investigating a rejected netlist. The `circuit symbols` command lists supported component types, and `circuit erc` reports electrical findings separately from rendering.
 
