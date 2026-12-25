@@ -38,6 +38,19 @@ def stage(root: Path, bundle: Path, prefix: str) -> None:
     launcher = root / Path(prefix).relative_to("/") / "bin/circuit"
     launcher.parent.mkdir(parents=True, exist_ok=True)
     launcher.symlink_to(Path("..") / "lib/circuitgen/circuit")
+    if prefix == "/usr":
+        share = root / "usr/share"
+        icon = share / "icons/hicolor/scalable/apps/circuitgen.svg"
+        icon.parent.mkdir(parents=True)
+        shutil.copyfile(bundle / "_internal/circuitgen/assets/icon.svg", icon)
+        desktop = share / "applications/circuitgen.desktop"
+        desktop.parent.mkdir(parents=True)
+        desktop.write_text(
+            "[Desktop Entry]\nType=Application\nName=CircuitGen\n"
+            "Exec=/usr/bin/circuit\nIcon=circuitgen\nTerminal=true\n"
+            "Categories=Development;Electronics;\n",
+            encoding="utf-8",
+        )
 
 
 def build_deb(root: Path, output: Path, version: str, arch: str, depends: str) -> None:
@@ -77,6 +90,8 @@ cp -a "%{{circuitgen_payload}}/." "%{{buildroot}}/"
 %files
 /usr/bin/circuit
 /usr/lib/circuitgen
+/usr/share/applications/circuitgen.desktop
+/usr/share/icons/hicolor/scalable/apps/circuitgen.svg
 """,
         encoding="utf-8",
     )

@@ -2,12 +2,22 @@
 from __future__ import annotations
 
 import argparse
+from io import BytesIO
 import platform
 import subprocess
 import sys
 from pathlib import Path
 
 from circuitgen import __version__
+
+
+def make_windows_icon(source: Path, destination: Path) -> None:
+    import resvg_py
+    from PIL import Image
+
+    png = resvg_py.svg_to_bytes(svg_string=source.read_text(encoding="utf-8"))
+    with Image.open(BytesIO(png)) as image:
+        image.save(destination, sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)])
 
 
 def main() -> None:
@@ -42,6 +52,10 @@ def main() -> None:
     ]
     for distribution in ("circuitgen", "textual", "rich", "keyring", "platformdirs", "resvg-py", "Pillow"):
         command.extend(("--copy-metadata", distribution))
+    if system == "windows":
+        icon = out / "circuit.ico"
+        make_windows_icon(root / "assets/icon.svg", icon)
+        command.extend(("--icon", str(icon), "--add-data", f"{icon}:circuitgen/assets"))
     subprocess.run([*command, str(folder / "launcher.py")], cwd=out, check=True)
     bundle = out / "dist" / f"circuitgen-{__version__}-{system}-{arch}"
     (out / "dist" / "circuit").rename(bundle)

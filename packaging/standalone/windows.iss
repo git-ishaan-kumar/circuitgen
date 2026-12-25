@@ -18,6 +18,7 @@ Compression=lzma2
 SolidCompression=yes
 ChangesEnvironment=yes
 UninstallDisplayIcon={app}\circuit.exe
+SetupIconFile={#BundleDir}\_internal\circuitgen\assets\circuit.ico
 
 [Tasks]
 Name: "startmenu"; Description: "Create a Start menu shortcut"

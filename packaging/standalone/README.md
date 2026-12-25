@@ -98,6 +98,17 @@ For portable use, extract the TAR.GZ and run `./circuit` from the extracted
 folder, or add that folder to PATH. Keep the launcher and its private runtime
 together.
 
+The bundle carries the canonical `assets/icon.svg`. Windows builds convert
+it to an ICO for the executable and installer. Linux system packages register
+the SVG with a terminal launcher for desktop menus that support it. ChromeOS
+uses the Linux launcher where its app integration supports it. The macOS PKG
+installs a terminal executable, with the SVG available in the runtime assets.
+
+Run `circuit` after installing if its launcher directory is on PATH. On Windows,
+select the PATH task and reopen the terminal. macOS installs to
+`/usr/local/bin`, and Linux and ChromeOS use `/usr/bin` inside Linux. Portable
+downloads can be run by path or added to PATH after extraction.
+
 ## CI artifacts and release channels
 
 Run **Standalone builds** from GitHub Actions to build on six native runners.
