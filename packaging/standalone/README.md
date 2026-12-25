@@ -51,3 +51,49 @@ another installation takes precedence.
 Before releasing, verify clean install, reinstall, upgrade, and uninstall on
 native hardware for each architecture. Check both PATH choices, a preexisting
 PATH entry, a custom path with spaces, and preservation of user configuration.
+
+## macOS, Linux, and ChromeOS packaging
+
+Build each runtime with a native interpreter and dependencies for x64 or
+ARM64. Run the packaging command on a matching host. Each command writes
+a portable archive, plus the selected native package:
+
+```sh
+python packaging/standalone/unix.py "$bundle" "$output" --package pkg
+python packaging/standalone/unix.py "$bundle" "$output" --package deb --deb-depends "$verified_deb_dependencies"
+python packaging/standalone/unix.py "$bundle" "$output" --package rpm
+```
+
+Use a new output directory for each invocation. Omit `--package` for a
+portable archive alone. For Debian, supply the package dependencies verified
+against the bundle and its target distro. Build Fedora/RHEL artifacts on the
+appropriate family baseline and review the RPM's generated requirements.
+Record the tested distro versions and glibc floor before distributing a Linux
+archive. Test minimum macOS versions separately for Intel and Apple Silicon.
+
+### Test a native package
+
+- **macOS:** Open the PKG in Installer. It puts the runtime in
+  `/usr/local/lib/circuitgen` and links `/usr/local/bin/circuit`. Use
+  `pkgutil --files io.github.git-ishaan-kumar.circuitgen` to check the receipt.
+  Test upgrades by installing a newer package over an earlier package. For
+  manual removal, verify ownership against the receipt, remove that launcher
+  and runtime tree, then forget the receipt with
+  `sudo pkgutil --forget io.github.git-ishaan-kumar.circuitgen`. The development
+  PKG is unsigned and has no notarization.
+- **Debian/Ubuntu:** Run `sudo apt install ./PACKAGE.deb`. Test a newer
+  package with the same command and remove with `sudo apt remove circuitgen`.
+- **Fedora/RHEL family:** Run `sudo dnf install ./PACKAGE.rpm`. Test upgrades with
+  `sudo dnf upgrade ./PACKAGE.rpm` and remove with `sudo dnf remove circuitgen`.
+- **ChromeOS:** Enable the Linux development environment and check the
+  container's architecture with `dpkg --print-architecture`. Use the matching
+  DEB only if it was verified for that container's Debian release. Open it
+  using **Install with Linux** in Files if offered, or move it to **Linux files**
+  and run `sudo apt install ./PACKAGE.deb` in the Linux terminal. Verify on an
+  actual Chromebook before advertising support.
+
+Linux packages place the runtime at `/usr/lib/circuitgen` and the launcher
+at `/usr/bin/circuit`. Use `command -v circuit` to check which CLI is active.
+For portable use, extract the TAR.GZ and run `./circuit` from the extracted
+folder, or add that folder to PATH. Keep the launcher and its private runtime
+together.
