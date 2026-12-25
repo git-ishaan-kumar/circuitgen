@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 
@@ -117,7 +118,7 @@ def parse_quantity(value: str) -> tuple[float, str] | None:
     return (magnitude, unit) if math.isfinite(magnitude) else None
 
 
-def _parse_rkm(value: str, default_unit: str | None = None) -> tuple[float, str] | None:
+def _rkm_parts(value: str, default_unit: str | None = None) -> tuple[str, str, str] | None:
     match = _RKM_VALUE.fullmatch(value)
     if not match:
         return None
@@ -134,7 +135,54 @@ def _parse_rkm(value: str, default_unit: str | None = None) -> tuple[float, str]
         unit = "Ω"
     if unit is None:
         return None
-    return parse_quantity(f"{whole}.{fraction}{marker_scale}{unit}")
+    return f"{whole}.{fraction}", marker_scale, unit
+
+
+def _parse_rkm(value: str, default_unit: str | None = None) -> tuple[float, str] | None:
+    parts = _rkm_parts(value, default_unit)
+    return parse_quantity("".join(parts)) if parts is not None else None
+
+
+def _exact_passive_quantity(kind: str, value: str) -> tuple[Decimal, str] | None:
+    """Parse a single positive passive value without rounding its digits."""
+    unit = {"resistor": "Ω", "capacitor": "F", "inductor": "H"}.get(kind)
+    if unit is None:
+        return None
+    text = value.strip()
+    parts = _rkm_parts(text, unit)
+    if parts is not None:
+        number, prefix, actual_unit = parts
+        if actual_unit != unit:
+            return None
+    else:
+        resistor_suffix = _R_SUFFIX_VALUE.fullmatch(text) if kind == "resistor" else None
+        if resistor_suffix:
+            number, prefix = resistor_suffix.group(1), ""
+        else:
+            match = _VALUE.fullmatch(text)
+            if not match:
+                return None
+            number, suffix = match.groups()
+            prefix = ""
+            if suffix and _UNIT_ALIASES.get(suffix.casefold()) != unit:
+                # An explicit incompatible unit is not a bare scale suffix.
+                if suffix.casefold() in _UNIT_ALIASES:
+                    return None
+                prefix = next((p for p in sorted(_PREFIXES, key=len, reverse=True) if p and
+                               suffix.startswith(p) and
+                               _UNIT_ALIASES.get(suffix[len(p):].casefold()) == unit), "")
+                if not prefix:
+                    if suffix not in _PREFIXES:
+                        return None
+                    prefix = suffix
+    try:
+        sign, digits, exponent = Decimal(number).as_tuple()
+        if sign or not any(digits) or abs(exponent) > 1000:
+            return None
+        scale = Decimal(str(_PREFIXES[prefix][1])).adjusted()
+        return Decimal((0, digits, exponent + scale)), unit
+    except (InvalidOperation, ValueError):
+        return None
 
 
 def parse_component_quantity(kind: str, value: str) -> tuple[float, str] | None:
