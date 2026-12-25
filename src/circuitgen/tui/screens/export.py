@@ -17,7 +17,6 @@ from circuitgen._exports import (
 from circuitgen.tui.screens.confirm_dialog import CreateDirectoryModal, OverwriteModal
 from circuitgen.tui.services.background import run_background_stage
 from circuitgen.tui.services.config import ConfigService
-from circuitgen.tui.services.file_io import FileIOService
 from circuitgen.tui.widgets.export_format import ExportFormat, output_path
 from circuitgen.tui.widgets import EnhancedInput, MenuItem, SelectableMenu
 
@@ -62,9 +61,11 @@ class ExportScreen(Screen[None]):
     BINDINGS = [("escape", "back", "Back")]
 
     def __init__(self, data: dict[str, Any], directory: str, filename: str,
-                 source: Path | None = None, *, selected: str | None = None) -> None:
+                 source: Path | None = None, *, selected: str | None = None,
+                 image_preferences: bool = False) -> None:
         super().__init__()
         self.selected = selected
+        self.image_preferences = image_preferences
         self.data = data
         self.source = source
         self.directory = directory
@@ -128,6 +129,14 @@ class ExportScreen(Screen[None]):
             if self.source and dest.resolve() == self.source.expanduser().resolve():
                 self.set_status("Cannot replace the source netlist. Choose another filename.")
                 return
+            sidecar = None
+            if self.image_preferences and target.image and self.config.save_netlist:
+                sidecar = dest.with_suffix(".json")
+                if self.source and sidecar.resolve() == self.source.expanduser().resolve():
+                    sidecar = dest.with_suffix(".netlist.json")
+                    if sidecar.resolve() == self.source.expanduser().resolve():
+                        self.set_status("Cannot replace the source netlist. Choose another filename.")
+                        return
             spice = None
             if target.name == "spice":
                 reference = self.query_one("#reference-net", EnhancedInput).value.strip()
@@ -148,11 +157,17 @@ class ExportScreen(Screen[None]):
         image = ImageOptions(style=self.config.schematic_style()) if target.image else None
         encode = partial(encode_netlist, self.data, output_format=target.name,
                          spice=spice, image=image)
-        confirm_output(self, [dest], self.config.overwrite_confirmation,
-                       lambda approved: self._save(dest, dest in approved, encode))
+        targets = [dest, sidecar] if sidecar is not None else [dest]
+        confirm_output(self, targets, self.config.overwrite_confirmation,
+                       lambda approved: self._save(dest, sidecar, approved, encode,
+                                                   self.image_preferences and target.image
+                                                   and self.config.auto_open))
 
     @work(exclusive=True)
-    async def _save(self, dest: Path, overwrite: bool, encode: Callable[[], ExportResult]) -> None:
+    async def _save(self, dest: Path, sidecar: Path | None, approved: set[Path],
+                    encode: Callable[[], ExportResult], auto_open: bool) -> None:
+        from .render import open_file_in_system_viewer, write_outputs
+
         self.saving = True
         for field in self.query("Input, Select"):
             field.disabled = True
@@ -161,10 +176,15 @@ class ExportScreen(Screen[None]):
             result = await run_background_stage(encode)
             if not self.is_mounted or not self.app.is_running or self.app.screen is not self:
                 return
-            ok, message = FileIOService.save_output(result.content, dest, overwrite)
+            ok, message = write_outputs(result.content, dest, self.data, sidecar, approved)
             if ok:
-                message = "\n".join([f"Saved {dest}", *(d.message for d in result.diagnostics)])
+                message = "\n".join(filter(None, [f"Saved {dest}", message,
+                                                  *(d.message for d in result.diagnostics)]))
             self.set_status(message)
+            if ok and auto_open:
+                opened, error = await run_background_stage(partial(open_file_in_system_viewer, dest))
+                if self.is_mounted and self.app.screen is self:
+                    self.set_status(f"{message}\n{'Opened schematic.' if opened else error}")
         except ExportError as exc:
             self.set_status(f"{exc.diagnostic.code}: {exc}")
         except (OSError, ValueError) as exc:

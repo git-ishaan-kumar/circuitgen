@@ -8,12 +8,14 @@ import pytest
 from textual.widgets import Select, Static
 
 from circuitgen.ai import ProviderRequestError
+from circuitgen._exports import ExportDiagnostic, ExportError
+from circuitgen.tui.screens.edit import EditScreen
 from circuitgen.tui.app import CircuitGenApp
 from circuitgen.values import normalize_netlist_values
-from circuitgen.tui.screens.confirm_dialog import CreateDirectoryModal, OverwriteModal
+from circuitgen.tui.screens.confirm_dialog import OverwriteModal
 from circuitgen.tui.screens.export import ExportScreen
 from circuitgen.tui.screens.generate import GenerateScreen, GenerationProgress
-from circuitgen.tui.screens.render import RenderFileScreen, RenderPasteScreen, RenderSuccessScreen, ViewNetlistScreen
+from circuitgen.tui.screens.render import RenderFileScreen, RenderPasteScreen, RenderSuccessScreen
 from circuitgen.tui.screens.settings import ProviderSettings
 from circuitgen.tui.services.config import AppConfig, ConfigService
 from circuitgen.tui.services.credentials import CredentialService
@@ -71,11 +73,9 @@ async def open_generate(app, pilot):
     return page
 
 
-def test_generate_saves_and_opens_netlist(config, tmp_path, monkeypatch):
+def test_generate_reviews_before_export_and_preserves_image_preferences(config, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    expected_netlist = normalize_netlist_values(mock_netlist())
-    assert expected_netlist["components"][0]["value"] == "9 V"
-    assert expected_netlist["components"][1]["value"] == "330 Ω"
+    config.auto_open = True
 
     async def run():
         app = CircuitGenApp()
@@ -85,57 +85,51 @@ def test_generate_saves_and_opens_netlist(config, tmp_path, monkeypatch):
             await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
-            assert isinstance(app.screen, RenderSuccessScreen)
-            assert (app.screen.components_count, app.screen.nets_count) == (3, 3)
-            assert app.screen.ai_source == ("Google Gemini", "mock-actual-model")
-            await select(app, pilot, "open")
-            await app.workers.wait_for_complete()
-            await select(app, pilot, "view_netlist")
-            assert isinstance(app.screen, ViewNetlistScreen)
-            assert app.screen.netlist == expected_netlist
-            await select(app, pilot, "copy")
+            review = app.screen
+            assert isinstance(review, EditScreen)
+            assert review.config.explicit_model == "mock-actual-model"
+            assert json.loads(review.query_one(JsonEditor).text) == mock_netlist()
+            assert not (tmp_path / "led.svg").exists()
+            await select(app, pilot, "export")
+            await save_export(app, pilot)
+            await select(app, pilot, "back")
+            assert app.screen is review
 
     with (
         patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=mock_netlist) as request,
         patch.object(CircuitGenApp, "wait_for_refresh",
                      side_effect=AssertionError("App message pump has no task")),
         patch("circuitgen.tui.screens.render.open_file_in_system_viewer", return_value=(True, "")) as viewer,
-        patch.object(CircuitGenApp, "copy_to_clipboard") as copy,
     ):
         asyncio.run(run())
     assert request.call_args.args == (PROMPT,)
     assert (tmp_path / "led.svg").read_text(encoding="utf-8").startswith("<svg")
-    assert json.loads((tmp_path / "led.json").read_text(encoding="utf-8")) == expected_netlist
+    assert json.loads((tmp_path / "led.json").read_text(encoding="utf-8")) == mock_netlist()
     viewer.assert_called_once_with(tmp_path / "led.svg")
-    assert json.loads(copy.call_args.args[0]) == expected_netlist
 
 
-def test_generate_displays_netlist_when_render_fails(config, tmp_path):
+def test_generate_keeps_review_when_render_fails(config, tmp_path):
     async def run():
         app = CircuitGenApp()
         async with app.run_test(size=(80, 24)) as pilot:
-            page = await open_generate(app, pilot)
-            page.query_one("#generate-directory", EnhancedInput).value = str(tmp_path)
+            await open_generate(app, pilot)
             await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
-            assert isinstance(app.screen, ViewNetlistScreen)
-            editor = app.screen.query_one("#netlist-viewer-editor", JsonEditor)
-            assert json.loads(editor.text) == mock_netlist()
-            assert editor.read_only
-            assert "Could not render the netlist" in str(
-                app.screen.query_one("#netlist-view-notice", Static).content
-            )
+            review = app.screen
+            assert isinstance(review, EditScreen)
+            await select(app, pilot, "export")
+            await save_export(app, pilot)
+            assert "route failed" in str(app.screen.query_one("#export-status", Static).content)
             assert not (tmp_path / "led.svg").exists()
             await select(app, pilot, "back")
-            assert app.screen is page
-            assert "Could not render the netlist" in str(
-                page.query_one("#generate-status", Static).content
-            )
+            assert app.screen is review
+            assert review.data == mock_netlist()
 
     with (
         patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=mock_netlist),
-        patch("circuitgen.tui.screens.generate.from_netlist", side_effect=RuntimeError("route failed")),
+        patch("circuitgen.tui.screens.export.encode_netlist",
+              side_effect=ExportError(ExportDiagnostic("layout_error", "route failed"))),
     ):
         asyncio.run(run())
 
@@ -175,9 +169,7 @@ def test_cancel_delayed_generation_preserves_draft(config, tmp_path):
             directory = tmp_path / "new-output"
             page.query_one("#generate-directory", EnhancedInput).value = str(directory)
             await select(app, pilot, "generate")
-            assert isinstance(app.screen, CreateDirectoryModal)
             try:
-                await select(app, pilot, "create")
                 assert await asyncio.to_thread(started.wait, 2)
                 assert isinstance(app.screen, GenerationProgress)
                 checkpoint = app.screen.query_one(".generation-checkpoint.complete", Static)
@@ -231,7 +223,7 @@ def test_generate_changes_provider_and_retries(config, tmp_path):
             await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
-            assert isinstance(app.screen, RenderSuccessScreen)
+            assert isinstance(app.screen, EditScreen)
 
     with (
         patch("circuitgen.tui.screens.settings.ModelService.discover_models", return_value=["mock-custom-model"]),
@@ -251,16 +243,21 @@ def test_generate_guards_existing_output(config, tmp_path):
     async def run():
         app = CircuitGenApp()
         async with app.run_test() as pilot:
-            page = await open_generate(app, pilot)
+            await open_generate(app, pilot)
             await select(app, pilot, "generate")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            await select(app, pilot, "export")
+            page = app.screen
+            await select(app, pilot, "save")
             assert isinstance(app.screen, OverwriteModal)
             await pilot.press("escape")
             assert app.screen is page
             assert target.read_text(encoding="utf-8") == "existing"
 
-    with patch("circuitgen.tui.screens.generate.generate_netlist") as request:
+    with patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=mock_netlist) as request:
         asyncio.run(run())
-    request.assert_not_called()
+    request.assert_called_once()
 
 
 def test_quit_does_not_wait_for_provider_or_save(config, tmp_path):
@@ -356,6 +353,100 @@ async def save_export(app, pilot):
     await pilot.pause()
 
 
+def test_review_accept_discard_undo_and_export(config, tmp_path, monkeypatch):
+    from circuitgen import EditChange, EditResult
+    from circuitgen.erc import check_electrical_rules
+
+    original = mock_netlist()
+
+    def propose(netlist, instruction, **kwargs):
+        if instruction == "fail":
+            raise ProviderRequestError("timeout", kind="timeout")
+        candidate = json.loads(json.dumps(netlist))
+        before = dict(candidate["components"][1])
+        candidate["components"][1]["value"] = instruction
+        change = EditChange("component", "R1", before, candidate["components"][1])
+        return EditResult(candidate, (change,), check_electrical_rules(candidate))
+
+    monkeypatch.setattr("circuitgen.tui.screens.edit.edit", propose)
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test(size=(80, 24)) as pilot:
+            source = tmp_path / "source.json"
+            source.write_text(json.dumps(original), encoding="utf-8")
+            loaded = RenderFileScreen()
+            await app.push_screen(loaded)
+            loaded.query_one("#render-input-file", EnhancedInput).value = str(source)
+            loaded.query_one("#render-filename", EnhancedInput).value = "refined"
+            await select(app, pilot, "edit")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            review = app.screen
+            assert isinstance(review, EditScreen)
+            assert review.source == source
+            field = review.query_one("#edit-instruction", EnhancedInput)
+            for value, action in (("220 ohms", "accept"), ("470 ohms", "accept"),
+                                  ("2 kohms", "discard"), ("fail", None)):
+                field.value = value
+                await select(app, pilot, "edit")
+                await app.workers.wait_for_complete()
+                await pilot.pause()
+                if action:
+                    diff = review.query_one("#edit-diff", Static).content
+                    assert value in diff.plain
+                    assert any(span.style == app.theme_variables["success"] for span in diff.spans)
+                    assert any(span.style == app.theme_variables["error"] for span in diff.spans)
+                    await select(app, pilot, action)
+                else:
+                    assert "timed out" in str(review.query_one("#edit-status", Static).content)
+            assert review.data["components"][1]["value"] == "470 ohms"
+            await select(app, pilot, "undo")
+            assert review.data["components"][1]["value"] == "220 ohms"
+            await select(app, pilot, "export")
+            app.screen.query_one(Select).value = "json"
+            await pilot.pause()
+            await save_export(app, pilot)
+            assert json.loads(source.read_text(encoding="utf-8")) == original
+            saved = json.loads((tmp_path / "refined.json").read_text(encoding="utf-8"))
+            assert saved["components"][1]["value"] == "220 ohms"
+
+    asyncio.run(run())
+
+
+def test_review_cancel_ignores_late_proposal(config, tmp_path, monkeypatch):
+    started, release = Event(), Event()
+    original = mock_netlist()
+
+    def slow(*args, **kwargs):
+        started.set()
+        release.wait(3)
+        raise ProviderRequestError("late timeout", kind="timeout")
+
+    monkeypatch.setattr("circuitgen.tui.screens.edit.edit", slow)
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test() as pilot:
+            page = EditScreen(original, str(tmp_path), "edited", selected="json")
+            await app.push_screen(page)
+            page.query_one("#edit-instruction", EnhancedInput).value = "Change R1"
+            try:
+                await select(app, pilot, "edit")
+                assert await asyncio.to_thread(started.wait, 2)
+                await pilot.press("escape")
+                await app.workers.wait_for_complete()
+            finally:
+                release.set()
+            await pilot.pause()
+            assert app.screen is page
+            assert page.data == original and page.pending is None
+            assert "cancelled" in str(page.query_one("#edit-status", Static).content)
+            assert not page.query_one("#edit-instruction", EnhancedInput).disabled
+
+    asyncio.run(run())
+
+
 def test_generate_export_recover_from_unsupported_component(config, tmp_path):
     async def run():
         app = CircuitGenApp()
@@ -368,6 +459,9 @@ def test_generate_export_recover_from_unsupported_component(config, tmp_path):
             await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
+            review = app.screen
+            assert isinstance(review, EditScreen)
+            await select(app, pilot, "export")
             assert isinstance(app.screen, ExportScreen)
             fmt = app.screen.query_one(Select)
             assert fmt.value == "spice"
@@ -382,6 +476,8 @@ def test_generate_export_recover_from_unsupported_component(config, tmp_path):
             await save_export(app, pilot)
             assert json.loads((tmp_path / "led.json").read_text(encoding="utf8")) == mock_netlist()
             assert not (tmp_path / "led.svg").exists()
+            await select(app, pilot, "back")
+            assert app.screen is review
             await select(app, pilot, "back")
             assert app.screen is page
             assert page.query_one(JsonEditor).text == PROMPT
@@ -518,7 +614,7 @@ def test_export_again_after_save_failure(config, tmp_path):
             assert page.query_one(Select).value == "svg"
             page.query_one(Select).value = "json"
             await pilot.pause()
-            with patch("circuitgen.tui.screens.export.FileIOService.save_output",
+            with patch("circuitgen.tui.screens.render.FileIOService.save_output",
                        return_value=(False, "Permission denied")):
                 await save_export(app, pilot)
             assert "Permission denied" in str(page.query_one("#export-status", Static).render())
@@ -551,21 +647,22 @@ def test_generate_default_and_one_off_selection(config, tmp_path):
             await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
+            await select(app, pilot, "export")
             assert isinstance(app.screen, ExportScreen)
             assert app.screen.query_one(Select).value == "kicad"
             await save_export(app, pilot)
             assert (tmp_path / "led.kicad_sch").is_file()
             assert not (tmp_path / "led.svg").exists()
             await select(app, pilot, "back")
+            await select(app, pilot, "back")
             selector.value = "png"
             await pilot.pause()
             await select(app, pilot, "generate")
             await app.workers.wait_for_complete()
             await pilot.pause()
-            assert isinstance(app.screen, RenderSuccessScreen)
+            await select(app, pilot, "export")
+            await save_export(app, pilot)
             assert (tmp_path / "led.png").read_bytes().startswith(b"\x89PNG")
-            await select(app, pilot, "render_another")
-            assert app.screen.query_one(Select).value == "kicad"
             assert config.output_format == "kicad"
 
     with patch("circuitgen.tui.screens.generate.generate_netlist", side_effect=mock_netlist):

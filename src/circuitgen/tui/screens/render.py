@@ -28,6 +28,7 @@ from circuitgen.tui.widgets.json_editor import JsonEditor
 from circuitgen.tui.widgets.path_picker import PathPickerModal
 from circuitgen.tui.widgets.selectable_menu import MenuItem, SelectableMenu
 from .export import ExportScreen, confirm_output
+from .edit import EditScreen
 from .processing import close_processing, show_processing
 
 
@@ -266,6 +267,7 @@ class RenderFileScreen(Screen[None]):
                 yield SelectableMenu(
                     [
                         MenuItem("render", "Render schematic", "Use the selected JSON file"),
+                        MenuItem("edit", "Review and edit netlist", "Open the JSON file without exporting"),
                         MenuItem("browse_file", "Browse for input file", "Open file picker to select a .json netlist"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
@@ -309,8 +311,8 @@ class RenderFileScreen(Screen[None]):
 
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
-        if key == "render":
-            self._handle_render()
+        if key in ("render", "edit"):
+            self._handle_render(review=key == "edit")
         elif key == "browse_file":
             self._browse_file()
         elif key == "browse_dir":
@@ -343,7 +345,7 @@ class RenderFileScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
-    def _handle_render(self) -> None:
+    def _handle_render(self, *, review: bool = False) -> None:
         input_path_str = self.query_one("#render-input-file", EnhancedInput).value.strip()
         output_dir_str = self.query_one("#render-output-dir", EnhancedInput).value.strip()
         filename_str = self.query_one("#render-filename", EnhancedInput).value.strip()
@@ -358,11 +360,12 @@ class RenderFileScreen(Screen[None]):
             self.query_one("#render-filename", EnhancedInput).focus()
             return
 
-        self._render_file(input_path_str, output_dir_str, filename_str, self.query_one(ExportFormat).target)
+        self._render_file(input_path_str, output_dir_str, filename_str,
+                          self.query_one(ExportFormat).target, review=review)
 
     @work(exclusive=True, description="Read and validate netlist")
     async def _render_file(self, input_path: str, directory: str, filename: str,
-                            target: Format) -> None:
+                            target: Format, *, review: bool = False) -> None:
         progress = await show_processing(self, "Reading and validating netlist…")
         try:
             data, error, result = await run_background_stage(
@@ -381,6 +384,10 @@ class RenderFileScreen(Screen[None]):
         if not result.valid:
             err_details = "\n".join(f"- {issue}" for issue in result.errors)
             self.set_status(f"× Invalid netlist\n{err_details}")
+            return
+        if review:
+            self.app.push_screen(EditScreen(data, directory, filename, selected=target.name,
+                                            source=Path(input_path), image_preferences=True))
             return
         save_render(self, data, directory, filename, input_path,
                     target=target, input_path=Path(input_path))
@@ -448,6 +455,7 @@ class RenderPasteScreen(Screen[None]):
                 yield SelectableMenu(
                     [
                         MenuItem("render", "Render schematic", "Use the pasted JSON"),
+                        MenuItem("edit", "Review and edit netlist", "Open the pasted JSON without exporting"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
                         MenuItem("clear", "Clear editor", "Clear the JSON editor text"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
@@ -493,8 +501,8 @@ class RenderPasteScreen(Screen[None]):
 
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
-        if key == "render":
-            self._handle_render()
+        if key in ("render", "edit"):
+            self._handle_render(review=key == "edit")
         elif key == "browse_dir":
             self._browse_dir()
         elif key == "clear":
@@ -514,7 +522,7 @@ class RenderPasteScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
-    def _handle_render(self) -> None:
+    def _handle_render(self, *, review: bool = False) -> None:
         editor = self.query_one("#render-paste-editor", JsonEditor)
         output_dir_str = self.query_one("#render-paste-output-dir", EnhancedInput).value.strip()
         filename_str = self.query_one("#render-paste-filename", EnhancedInput).value.strip()
@@ -529,11 +537,12 @@ class RenderPasteScreen(Screen[None]):
             self.query_one("#render-paste-filename", EnhancedInput).focus()
             return
 
-        self._render_paste(editor.text, output_dir_str, filename_str, self.query_one(ExportFormat).target)
+        self._render_paste(editor.text, output_dir_str, filename_str,
+                           self.query_one(ExportFormat).target, review=review)
 
     @work(exclusive=True, description="Validate pasted netlist")
     async def _render_paste(self, raw_text: str, directory: str, filename: str,
-                            target: Format) -> None:
+                            target: Format, *, review: bool = False) -> None:
         progress = await show_processing(self, "Checking JSON and connections…")
         try:
             data, error, result = await run_background_stage(
@@ -552,6 +561,10 @@ class RenderPasteScreen(Screen[None]):
         if not result.valid:
             err_details = "\n".join(f"- {issue}" for issue in result.errors)
             self.set_status(f"× Invalid netlist\n{err_details}")
+            return
+        if review:
+            self.app.push_screen(EditScreen(data, directory, filename, selected=target.name,
+                                            image_preferences=True))
             return
         save_render(self, data, directory, filename, "Pasted JSON", target=target)
 

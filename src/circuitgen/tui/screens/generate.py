@@ -1,7 +1,6 @@
 """Generate a schematic from a circuit description."""
 from __future__ import annotations
 
-import asyncio
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -18,17 +17,16 @@ from textual.worker import Worker, get_current_worker
 from circuitgen.ai import (ClarificationRequired, NetlistGenerationError,
                            PROVIDER_DISPLAY_NAMES, ProviderRequestError,
                            RequestDecisionError, decide_request, generate_netlist)
-from circuitgen.api import from_netlist
 from circuitgen._exports import ExportError
-from ..widgets.export_format import ExportFormat, output_path
-from circuitgen.engine import CircuitError
+from circuitgen.engine import CircuitError, validate_model
 from ..services.config import AppConfig, ConfigService
 from ..services.credentials import CredentialService
 from ..services.models import ModelNotFoundError, ModelService, ProviderError
 from ..services.background import run_background_stage as run_generation_stage
 from ..widgets import EnhancedInput, JsonEditor, MenuItem, PathPickerModal, SelectableMenu
-from .export import ExportScreen, confirm_output
-from .render import RenderSuccessScreen, ViewNetlistScreen, write_outputs
+from ..widgets.export_format import ExportFormat, output_path
+from .edit import EditScreen
+from .render import ViewNetlistScreen
 from .settings import ProviderSettings
 
 
@@ -159,21 +157,17 @@ class GenerateScreen(Screen[None]):
             description += f"\nClarification: {self.clarification_answer}"
         try:
             dest = output_path(directory, filename, target)
+            for parent in dest.parents:
+                if parent.exists() and not parent.is_dir():
+                    self.set_status(f"A file is blocking the output folder: {parent}")
+                    return
         except ExportError as exc:
             self.set_status(str(exc))
             return
         except (OSError, ValueError, RuntimeError):
             self.set_status("Enter a valid output directory and filename.")
             return
-        if not target.image:
-            self._start(description, config, key, None, None, set())
-            return
-        sidecar = dest.with_suffix(".json") if config.save_netlist else None
-        targets = [dest, sidecar] if sidecar else [dest]
-        confirm_output(
-            self, targets, config.overwrite_confirmation,
-            lambda approved: self._start(description, config, key, dest, sidecar, approved),
-        )
+        self._start(description, config, key, dest)
 
     def _use_clarification(self, description: str, choice: tuple[str, bool] | None) -> None:
         if choice is None:
@@ -196,13 +190,12 @@ class GenerateScreen(Screen[None]):
         menu.set_items([MenuItem("cancel", "Cancel generation", "")] if busy else self._actions())
         menu.focus()
 
-    def _start(self, description: str, config: AppConfig, key: str, dest: Path | None,
-               sidecar: Path | None, approved: set[Path]) -> None:
+    def _start(self, description: str, config: AppConfig, key: str, dest: Path) -> None:
         self._set_busy(True)
         self.set_status("")
-        self.progress = GenerationProgress(dest, self.action_back)
+        self.progress = GenerationProgress(self.action_back)
         mounted = self.app.push_screen(self.progress)
-        self.generation = self._generate(description, config, key, dest, sidecar, approved, mounted)
+        self.generation = self._generate(description, config, key, dest, mounted)
 
     def _progress(self, completed: int, text: str) -> None:
         if self.progress is not None:
@@ -225,10 +218,9 @@ class GenerateScreen(Screen[None]):
         self.progress = None
 
     @work(exclusive=True, description="Generate schematic")
-    async def _generate(self, description: str, config: AppConfig, key: str, dest: Path | None,
-                        sidecar: Path | None, approved: set[Path], mounted: Awaitable) -> None:
+    async def _generate(self, description: str, config: AppConfig, key: str, dest: Path,
+                        mounted: Awaitable) -> None:
         actual_model = config.explicit_model
-        selected_model = actual_model
 
         def report_model(model: str) -> None:
             nonlocal actual_model
@@ -291,60 +283,20 @@ class GenerateScreen(Screen[None]):
                 self.set_status("Could not get a netlist from the provider. Try again.")
                 return
 
-            if dest is None:
-                if not self.app.is_running or self.generation is not get_current_worker():
-                    return
-                self._close_progress()
-                self._set_busy(False)
-                self.app.push_screen(ExportScreen(
-                    netlist, self.query_one("#generate-directory", EnhancedInput).value,
-                    self.query_one("#generate-filename", EnhancedInput).value,
-                    selected=config.output_format,
-                ))
-                return
-
-            self._progress(2, "Validating and rendering the netlist…")
-
-            def render_output():
-                result = from_netlist(netlist, output=None, style=config.schematic_style(),
-                                      output_format=config.output_format)
-                return result, result.encode()
-
             try:
-                result, payload = await run_generation_stage(render_output)
-            except Exception as exc:
-                self._show_netlist_failure(netlist, f"Could not render the netlist: {exc}")
+                validate_model(netlist)
+            except CircuitError as exc:
+                self._show_netlist_failure(netlist, f"Invalid netlist: {exc}")
                 return
-
-            if not self.app.is_running:
-                return
-            self._progress(3, "Saving schematic…")
-            await asyncio.sleep(0)
             if not self.app.is_running or self.generation is not get_current_worker():
                 return
-            ok, notice = write_outputs(payload, dest, result.netlist, sidecar, approved)
-            if not ok:
-                self.set_status(notice)
-                return
-            self._progress(4, "Schematic saved.")
-            await asyncio.sleep(0.25)
-            if not self.app.is_running:
-                return
-
-            success = RenderSuccessScreen(
-                dest, "", len(result.model.components), len(result.model.nets), result.netlist,
-                export_data=netlist,
-                ai_source=(PROVIDER_DISPLAY_NAMES[config.default_provider], actual_model),
-                assumptions=tuple(self.assumptions),
-                electrical_report=result.electrical_report,
-                another=lambda: self.app.switch_screen(GenerateScreen(self.config)),
-            )
-            self.set_status("")
             self._close_progress()
-            self.app.switch_screen(success)
-            if actual_model != selected_model:
-                notice += f" Used {actual_model} after {selected_model} was unavailable."
-            success.call_after_refresh(lambda: success.show_saved_status(notice, config.auto_open))
+            self._set_busy(False)
+            self.app.push_screen(EditScreen(
+                netlist, str(dest.parent), dest.name, selected=config.output_format,
+                config=replace(self.config, explicit_model=actual_model),
+                image_preferences=True, assumptions=tuple(self.assumptions),
+            ))
         finally:
             if self.generation is get_current_worker():
                 self.generation = None
@@ -408,18 +360,16 @@ class ClarificationScreen(ModalScreen[tuple[str, bool] | None]):
 
 class GenerationProgress(ModalScreen[None]):
     BINDINGS = [Binding("escape", "cancel", "Cancel", priority=True)]
-    CHECKPOINTS = ("Check model", "Get netlist", "Render", "Save")
+    CHECKPOINTS = ("Check model", "Get netlist")
 
-    def __init__(self, dest: Path | None, cancel: Callable[[], None]) -> None:
+    def __init__(self, cancel: Callable[[], None]) -> None:
         super().__init__()
-        self.dest, self.cancel = dest, cancel
-        if dest is None:
-            self.CHECKPOINTS = self.CHECKPOINTS[:2]
+        self.cancel = cancel
         self.completed = 0
 
     def compose(self) -> ComposeResult:
         with Vertical(id="generation-card"):
-            yield Static("Generating schematic" if self.dest else "Generating netlist", classes="setup-title")
+            yield Static("Generating netlist", classes="setup-title")
             yield Static(f"Step 1 of {len(self.CHECKPOINTS)} · Checking models for your API key…",
                          id="generation-stage", classes="status-message")
             with Horizontal(id="generation-progress-bar"):
@@ -443,7 +393,7 @@ class GenerationProgress(ModalScreen[None]):
         for index, segment in enumerate(self.query(".generation-segment").results(Static)):
             segment.set_class(index < completed, "complete")
             segment.set_class(index == completed, "current")
-        status = "Schematic saved." if completed == len(self.CHECKPOINTS) else text
+        status = "Netlist ready." if completed == len(self.CHECKPOINTS) else text
         step = "Complete" if completed == len(self.CHECKPOINTS) else f"Step {completed + 1} of {len(self.CHECKPOINTS)}"
         self.query_one("#generation-stage", Static).update(f"{step} · {status}")
         self.query_one(SelectableMenu).display = completed < len(self.CHECKPOINTS)

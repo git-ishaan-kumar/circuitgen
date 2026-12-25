@@ -54,11 +54,9 @@ Choose **Generate** from Home. This uses an AI provider and requires internet ac
 1. **Describe your circuit.** Enter the components and how they connect. Use clear terminal or pin names when they matter.
 2. **Choose a provider and model.** The line below the description shows the current selection. Select **Change provider / model** to change it, browse models, manage the API key, or test the connection.
 3. **Choose an export format.** Keep the default or select another format for this circuit. Set the output folder and filename.
-4. Select **Generate schematic**. CircuitGen requests a netlist and can ask for clarification if a wiring detail is unclear. Images render and save directly. For JSON, KiCad, or SPICE, review the [export options](#interactive-export) and select **Save export**.
+4. Select **Generate schematic**. CircuitGen requests a netlist and can ask for clarification if a wiring detail is unclear. A valid netlist opens in the [review screen](#review-and-edit-a-netlist).
 
-The generation screen shows progress through the provider request and any image rendering steps. If the destination folder does not exist, the CLI asks whether to create it. If a file already exists, it asks before replacing it when overwrite confirmation is enabled.
-
-After a successful save, choose **Open schematic**, **View netlist**, **Generate another**, or **Back to home**. If generation fails, the screen shows the provider or validation error. If the provider returned a netlist but rendering failed, choose to view that JSON in the editor, copy it, or return to Generate and edit the description.
+The generation screen shows progress through the provider request. If generation fails, it shows the provider or validation error and keeps the description.
 
 ## Render
 
@@ -72,6 +70,15 @@ Choose **Render** to draw an existing JSON netlist. This uses the local schemati
 Set the output directory, filename, and **Export format**, then select **Render schematic**. Images render and save directly. JSON, KiCad, and SPICE open the [export options](#interactive-export) for the validated netlist.
 
 After rendering, choose **Open schematic**, **View netlist**, **Render another**, or **Back to home**. If **Open schematic** cannot launch a viewer, the file remains saved at the displayed path.
+
+## Review and edit a netlist
+
+The review screen opens after generation. To open it for existing JSON, select **Review and edit netlist** on either Render input screen. Opening the review and exporting an unchanged netlist work offline.
+
+1. Enter an instruction such as “Change R1 to 220 ohms” and select **Propose edit**. CircuitGen sends the current netlist and instruction to the configured provider.
+2. Review the changed components and nets and the separate electrical rule findings. Select **Accept edit** or **Discard edit**. Press **Esc** during a request to cancel waiting for the proposal.
+3. Repeat as needed. Select **Undo last edit** to restore the previous accepted netlist.
+4. Select **Export schematic or netlist**, check the format and destination, and select **Save export**. Return from the export screen to continue editing.
 
 ## Interactive export
 
