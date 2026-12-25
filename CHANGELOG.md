@@ -4,8 +4,12 @@ All notable changes to CircuitGen are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
 ### Added
 
+- AI-assisted netlist editing through Python and the direct and interactive CLI. Interactive review supports accepting, discarding, and undoing edits.
+- Offline bills of materials in Python, the CLI, and the Playground, with CSV and JSON downloads, unknown and excluded parts, and optional preferred-value suggestions.
 - Added ideal DC current sources and explicit SPICE device model and subcircuit bindings to Python and the direct CLI.
 
 ### Fixed
@@ -190,7 +194,8 @@ Initial public prerelease of CircuitGen, originally developed as SchemAI.
 
 - Established automated engine tests and expanded validation coverage.
 
-[Unreleased]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.0.1...v1.1.0

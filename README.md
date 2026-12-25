@@ -102,6 +102,18 @@ See the [command-line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/
 
 
 
+## Edit circuits and list parts
+
+Use an AI provider to propose changes to an existing netlist. The interactive CLI lets you review, accept, discard, or undo edits before export.
+
+```sh
+circuit edit examples/led.json "Change R1 to 470 ohms" --provider gemini --model YOUR_MODEL_ID -o edited.json
+circuit bom examples/led.json
+circuit bom examples/led.json -o led-bom.csv --series E24
+```
+
+The bill of materials works offline and lists unknown and excluded parts separately. Preferred-value suggestions leave the circuit unchanged. See the [command line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/command-line) for setup and options.
+
 ## Engineering exports
 
 Export an existing JSON netlist in any supported format without configuring an AI provider. For example, export the included RC low-pass filter:

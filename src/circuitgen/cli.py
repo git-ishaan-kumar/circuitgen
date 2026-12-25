@@ -717,7 +717,11 @@ def _run_bom(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         result = bom(data, series=args.series)
         content = {"table": bom_table, "csv": bom_csv, "json": bom_json}[selected](result)
         if destination is None:
-            sys.stdout.write(content)
+            # Preserve Unicode in redirected output on Windows legacy code pages.
+            try:
+                sys.stdout.write(content)
+            except UnicodeEncodeError:
+                sys.stdout.buffer.write(content.encode("utf-8"))
             return 0
         if destination.exists() and not args.force:
             raise ValueError(f"File already exists: {destination}. Use --force to replace it.")

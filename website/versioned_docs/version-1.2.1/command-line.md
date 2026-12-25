@@ -1,0 +1,338 @@
+﻿---
+title: Command Line
+description: Use the Circuit CLI to generate AI schematics, render and validate JSON netlists, manage settings, and troubleshoot installation.
+---
+
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
+# Command Line
+
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~5-8 min</span></div>
+
+<div className="docs-tldr">
+  <strong>TL;DR</strong>
+  <ul>
+    <li><strong>Interactive CLI:</strong> Run <code>circuit</code> and choose Generate (AI, provider and model required), Render (draw JSON), or Validate (check JSON). Render and Validate work offline.</li>
+    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>, and <code>circuit symbols</code>. Use <code>--json</code> for structured validation or ERC output, <code>--fail-on-warning</code> to make ERC warnings fail, <code>-o FILE</code> to choose an output path, and <code>--force</code> to replace an existing file.</li>
+    <li><strong>Keys and models:</strong> Generate uses the provider and model saved in Settings unless you pass flags. Keys come from the provider environment variable first, then the CLI's secure credential store. New settings have no provider or model selected.</li>
+    <li><strong>Setup help:</strong> Run <code>python -m circuitgen doctor</code> to check Python, installation, PATH, dependencies, settings, and credential storage.</li>
+  </ul>
+</div>
+
+CircuitGen's CLI lets you generate schematics, render netlists, and check connections from a terminal.
+
+## Open the CLI
+
+```sh
+circuit
+```
+
+Use a terminal at least 80 columns wide and 24 rows tall for the best fit.
+
+## Navigation
+
+To move between screens and choose options in the interactive CLI, use these navigation keys:
+
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ | Move through menus |
+| Enter | Choose an item |
+| Tab / Shift+Tab | Move between fields |
+| Esc | Go back or cancel |
+| Ctrl+Q | Quit CircuitGen |
+| Ctrl+C / Ctrl+V | Copy and paste text |
+| Ctrl+A | Select all text in an editor |
+
+In a text editor, Enter adds a line. Clipboard shortcuts can vary by terminal; if Ctrl+C or Ctrl+V does not work, try Ctrl+Shift+C or Ctrl+Shift+V. Right-clicking selected text copies it, and right-clicking blank space pastes into the focused field.
+
+## Generate
+
+<div className="cli-screenshot"><img src={useBaseUrl('/img/cli-generate.png')} alt="CircuitGen Generate screen" /></div>
+
+Choose **Generate** from Home. This uses an AI provider and requires internet access, a selected provider and model, and a key available from CLI Settings or the provider's environment variable.
+
+1. **Describe your circuit.** Enter the components and how they connect. Use clear terminal or pin names when they matter.
+2. **Choose a provider and model.** The line below the description shows the current selection. Select **Change provider / model** to change it, browse models, manage the API key, or test the connection.
+3. **Choose an export format.** Keep the default or select another format for this circuit. Set the output folder and filename.
+4. Select **Generate schematic**. CircuitGen requests a netlist and can ask for clarification if a wiring detail is unclear. Images render and save directly. For JSON, KiCad, or SPICE, review the [export options](#interactive-export) and select **Save export**.
+
+The generation screen shows progress through the provider request and any image rendering steps. If the destination folder does not exist, the CLI asks whether to create it. If a file already exists, it asks before replacing it when overwrite confirmation is enabled.
+
+After a successful save, choose **Open schematic**, **View netlist**, **Generate another**, or **Back to home**. If generation fails, the screen shows the provider or validation error. If the provider returned a netlist but rendering failed, choose to view that JSON in the editor, copy it, or return to Generate and edit the description.
+
+## Render
+
+<div className="cli-screenshot"><img src={useBaseUrl('/img/cli-render.png')} alt="CircuitGen Render screen" /></div>
+
+Choose **Render** to draw an existing JSON netlist. This uses the local schematic engine and works without an API key or internet connection. Select one of two input methods:
+
+- **Open JSON file:** choose an existing netlist on disk. You can type its path or use the file browser.
+- **Paste JSON:** enter the netlist directly in the editor. This is useful for a small netlist or one copied from another tool.
+
+Set the output directory, filename, and **Export format**, then select **Render schematic**. Images render and save directly. JSON, KiCad, and SPICE open the [export options](#interactive-export) for the validated netlist.
+
+After rendering, choose **Open schematic**, **View netlist**, **Render another**, or **Back to home**. If **Open schematic** cannot launch a viewer, the file remains saved at the displayed path.
+
+## Interactive export
+
+The interactive CLI can export SVG, PNG, PDF, JSON, KiCad, and SPICE. See the [export guide](./exports.md) for component support and format-specific options.
+
+Set **Settings → Output → Default export format** to SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). **Generate** and both **Render** input methods preselect this format and list it first. Selecting a different format updates the suggested filename extension for this operation only. A manually entered extension must match the selection.
+
+Image exports use the schematic preferences, auto-open, and optional JSON sidecar settings. Choose **Export as...** from the saved schematic screen to export the original netlist again.
+
+For JSON, KiCad, and SPICE, review the destination and select **Save export**. Use a different path from the input JSON file. For SPICE, enter the reference net for node `0` or leave it blank for a connected ground symbol. Enter a small-signal phase in degrees for each AC voltage source.
+
+Review any diagnostics and adjust the options or explicitly choose another format to retry with the same netlist. Press **Esc** to return without saving.
+
+## Validate
+
+<div className="cli-screenshot"><img src={useBaseUrl('/img/cli-validate.png')} alt="CircuitGen Validate screen" /></div>
+
+Choose **Validate** to inspect a JSON netlist without creating a schematic. Open a file or paste JSON into the editor, then select **Validate netlist**.
+
+The result reports structural errors and any warnings from CircuitGen's available electrical checks. If validation fails, use **View details** for the full report, then **Edit JSON** or **Change file** to fix the input. You can also validate another netlist or return home.
+
+Validation checks netlist structure and selected electrical rules. It does not render the schematic, simulate analog behavior, guarantee electrical safety, or certify a design for manufacturing. The direct `circuit validate` command reports both structural and electrical findings; use `circuit erc` when you only want the electrical-rule report.
+
+## Settings
+
+<div className="cli-screenshot"><img src={useBaseUrl('/img/cli-settings.png')} alt="CircuitGen Settings screen" /></div>
+
+Open **Settings** from Home to configure these categories. Changes are saved on confirmation.
+
+| Category | What it controls |
+| --- | --- |
+| **AI Providers** | Select provider and model, browse models, manage its key, or test connection. None selected initially. |
+| **Generation** | Set retry, clarification, and request timeout. Defaults: retry off, clarification on, 120 seconds. |
+| **Output** | Set folder, default export format, overwrite prompt, auto-open, and JSON sidecar. Defaults: current folder, SVG, prompt on; auto-open and sidecar off. |
+| **Schematic Preferences** | Set background and colors; show or hide component IDs and values. Defaults keep the current style and show labels. |
+| **Interface** | Choose PCB Green (default), Midnight Blue, Light, Monochrome, or Regular terminal; set motion and terminal color options. |
+| **Reset Settings** | Restore defaults after confirmation. Stored API keys stay saved. |
+| **Run Setup Again** | Reopen setup. Existing settings remain unless changed. |
+
+## Help
+
+Choose **Help** from Home for getting started instructions, keyboard shortcuts, example prompts, common troubleshooting tips, and command help. Select **Documentation** to open the [hosted documentation](https://git-ishaan-kumar.github.io/circuitgen/) or the GitHub repository.
+
+## Direct commands
+
+Direct commands run one operation and return to the shell. Use `circuit --help` for the top-level command list, or `circuit help COMMAND` for a specific command.
+
+### Generate from a description
+
+```sh
+circuit generate "A 9 V battery connected to an LED through a resistor." --provider YOUR_PROVIDER --model YOUR_MODEL_ID -o led.svg
+```
+
+| Argument or flag | Meaning |
+| --- | --- |
+| `DESCRIPTION` | Required circuit description, unless `--stdin` is used. |
+| `--provider ID` | Provider ID. Required unless saved in Settings. |
+| `--model ID` | Exact model ID available to your key. Required unless saved in Settings. |
+| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory. The saved image format applies, or SVG if the default is JSON, KiCad, or SPICE. |
+| `--force` | Replace an existing output file without stopping for confirmation. Without this flag, an existing file causes an error. |
+| `--stdin` | Read the description from standard input instead of the positional description. These input forms cannot be used together. |
+| `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#CC0000"`. Saved component, wire, and text color overrides still apply. |
+| `--quiet`, `-q` | Suppress the saved-file path, generated model name, and informational electrical notes. Errors and electrical warnings remain visible. |
+| `--no-color` | Print plain text without terminal colors. |
+
+For example, pipe a description from a file:
+
+```sh
+type prompt.txt | circuit generate --stdin --provider YOUR_PROVIDER --model YOUR_MODEL_ID -o led.svg
+```
+
+The command gets its API key from the provider's environment variable or the key saved in CLI Settings. If both exist, the environment variable is used. It also uses saved generation and schematic preferences. Python library code does not read the CLI's stored key.
+
+### Render a netlist
+
+```sh
+circuit render led.json -o led.pdf
+```
+
+| Argument or flag | Meaning |
+| --- | --- |
+| `FILE` | JSON netlist file, required unless `--stdin` is used. |
+| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, using the saved image format or SVG if the default is JSON, KiCad, or SPICE. `.svg`, `.png`, or `.pdf` selects the output type. |
+| `--force` | Replace an existing output file. Otherwise, the command stops with an error if the path already exists. |
+| `--stdin` | Read JSON from standard input instead of a file path. These input forms cannot be used together. |
+| `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#3366AA"`. Saved component, wire, and text color overrides still apply. |
+| `--quiet`, `-q` | Suppress the saved-file path and informational electrical notes. Errors and warnings remain visible. |
+| `--optimize` | Try extra verified compact placements. This can take longer on dense circuits; it keeps the default layout unchanged when omitted. |
+| `--no-color` | Print plain text without terminal colors. |
+
+For example, render with a quoted color and optimized placement:
+
+```sh
+circuit render led.json --color "#3366AA" --optimize -o led.svg
+```
+
+Rendering is offline. It applies saved schematic appearance settings and does not use provider keys.
+
+### Export a netlist
+
+Use `circuit export` to save a netlist in any supported format. Download the LED and [RC low-pass filter](/docs/examples#rc-low-pass-filter) examples and run these commands in the download directory.
+
+```sh
+circuit export led.json -o led.kicad_sch
+circuit export led.json -o copy.json
+circuit export rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0 --json
+circuit export led.json --format svg -o figure --color "#336699"
+```
+
+Choose one input. A filename or `--stdin` reads JSON offline. Use `--description` to request a netlist from the provider and model configured in Settings, or pass `--provider` and `--model` with the description.
+
+```sh
+circuit export --description "A 9 V battery in series with a 360 ohm resistor and a red LED" -o proposal.json
+```
+
+Review the saved JSON before exporting the same circuit to other formats. Only the description requires a provider request.
+
+| Option | Behavior |
+| --- | --- |
+| `-o FILE`, `--output FILE` | Required. The suffix selects `.json`, `.kicad_sch`, `.cir`, `.svg`, `.png`, or `.pdf`. Missing parent directories are created. |
+| `--format` | Use `json`, `kicad`, `spice`, `svg`, `png`, or `pdf`. Required for extensionless files. An existing suffix must agree. |
+| `--force` | Allow replacement of an existing file. |
+| `--reference-net NAME` | Select SPICE node 0. Required unless a connected ground marker supplies the reference. |
+| `--ac-phase ID=DEGREES` | Repeat once per AC voltage source for SPICE small-signal analysis. |
+| `--color HEX`, `--optimize` | Set image ink color or enable layout optimization for SVG, PNG, and PDF only. |
+| `--quiet`, `-q` | Suppress routine success output. Warnings and errors still go to stderr. |
+| `--json` | Print a status object to stdout, even with `--quiet`. The file format still comes from the output path or `--format`. |
+
+Exit code `0` means the file was saved. Export or input failures return `1`. Argument parsing errors return `2` and print usage to stderr. JSON status includes `ok`, the output path and format, device and net mappings, and diagnostics on success, or an `error` object on failure.
+
+See the [supported components and format limits](/docs/exports#component-support). Run `circuit erc` separately for electrical checks.
+
+### Validate a netlist
+
+```sh
+circuit validate led.json
+```
+
+| Argument or flag | Meaning |
+| --- | --- |
+| `FILE` | JSON netlist file, required unless `--stdin` is used. |
+| `--stdin` | Read JSON from standard input instead of a file path. |
+| `--no-color` | Print plain text without terminal colors. |
+
+Validation checks structure and the available electrical rules. It does not write an output file. A structurally invalid netlist or a definite electrical error exits with code `1`; warnings alone do not fail the command. `--json` writes one JSON result to stdout, including separate structural and electrical results. Its top-level `valid` is false for either a structural failure or a definite electrical error.
+
+```sh
+circuit validate led.json --json
+```
+
+To validate piped JSON, use `type led.json | circuit validate --stdin --json` in Windows Command Prompt or PowerShell; use `cat led.json | circuit validate --stdin --json` on macOS or Linux. In JSON mode, malformed or unreadable input is also reported as JSON on stdout, with exit code `1`.
+
+### Check electrical rules
+
+```sh
+circuit erc led.json
+circuit erc led.json --json
+```
+
+`erc` runs the electrical-rule checker and prints its error, warning, and informational findings. It does not replace `validate`: `validate` reports both structure and electrical checks, while `erc` focuses on electrical findings. Both commands require a file or `--stdin`.
+
+| Option | Meaning |
+| --- | --- |
+| `--json` | Print only the structured ERC report to stdout. Invalid input is returned as a JSON error object. |
+| `--fail-on-warning` | Return exit code `1` when any warning is present. Without it, warnings alone return `0`. |
+| `--stdin` | Read the JSON netlist from standard input instead of a file. Do not also provide a filename. |
+
+For `circuit erc`, exit code `0` means no definite electrical errors (warnings are allowed unless `--fail-on-warning` is set); `1` means electrical errors or warnings with that option; `2` means the file, JSON, or netlist could not be read or validated. To pipe JSON, use `type led.json | circuit erc --stdin --json` on Windows or `cat led.json | circuit erc --stdin --json` on macOS or Linux.
+
+The equivalent module command requires an explicit file path or `-` for standard input. Omitting the argument is a usage error (exit code `2`):
+
+```sh
+python -m circuitgen.erc led.json --json
+cat led.json | python -m circuitgen.erc - --json
+```
+
+### List built-in symbols
+
+Use `symbols` to discover the built-in component symbol names accepted by CircuitGen. It does not require a netlist, provider key, or network connection.
+
+```sh
+circuit symbols
+circuit symbols --json
+circuit help symbols
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--json` | Print the names as a JSON array, one string per built-in symbol. |
+| `--no-color` | Request plain text output. The default text output is already uncolored; JSON remains machine-readable. |
+
+The command prints one name per line by default and exits with code `0`. Invalid command-line arguments, such as an unknown option, use argparse's usage error exit code `2`.
+
+### Show or open Settings
+
+```sh
+circuit config --show
+```
+
+| Argument or flag | Meaning |
+| --- | --- |
+| `--show` | Print saved preferences as JSON, without API keys. |
+| `--no-color` | Print plain text without terminal colors. |
+
+With no flags, `circuit config` opens the interactive Settings screen in a terminal. If standard input or output is not interactive, it prints the saved configuration instead.
+
+## Troubleshooting
+
+### Run diagnostics
+
+```sh
+python -m circuitgen doctor
+python -m circuitgen doctor --debug
+```
+
+`doctor` checks the Python environment, installed package, launcher and PATH, dependencies, configuration, credential storage, and terminal. It does not change settings. `--debug` shows full tracebacks if a check fails.
+
+### Check or update Windows PATH
+
+```sh
+python -m circuitgen setup-path --check
+python -m circuitgen setup-path
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--check` | Report whether PATH needs an update without changing it. |
+| `--yes`, `-y` | Apply the PATH update without asking for confirmation. |
+
+Without `--check` or `--yes`, the command asks before updating the Windows user PATH. Restart the terminal after a PATH change. This command is for Windows; on other systems, use the relevant shell or environment setup.
+
+### CircuitGen uses the wrong Python environment
+
+Run `python -m circuitgen doctor`. If **Python Version**, **Python Environment Type**, or **CircuitGen Package** shows an unexpected version or location, activate the intended environment and install CircuitGen with that Python:
+
+```sh
+python -m pip install circuitgen
+```
+
+### CircuitGen or a dependency is missing
+
+If Doctor reports a failed **CircuitGen Package** or **Dependency** check, reinstall or upgrade CircuitGen with the Python shown in the report:
+
+```sh
+python -m pip install --upgrade circuitgen
+```
+
+### Settings cannot be saved
+
+The **Config Directory** check uses the same folder as Settings, including any override set through `CIRCUITGEN_CONFIG_DIR`. If it warns or fails, make sure the reported folder is writable by your account.
+
+### Secure API key storage is unavailable
+
+If **Credential Storage** warns, set the provider's environment variable. The CLI can use that key without saving it in Settings.
+
+### Shared command options
+
+| Option | Meaning |
+| --- | --- |
+| `--help`, `-h` | Show help for a command and exit. For example, `circuit render --help`. |
+| `--version`, `-v` | Print the CircuitGen version and exit. |
+| `--debug` | Enable diagnostic traceback output. Use `circuit --debug COMMAND` for global debug mode; `python -m circuitgen doctor --debug` is also supported. |
+
+`--stdin` cannot be combined with a description or input filename. Use `--force` to replace an existing output file. The `generate` and `render` commands accept `.svg`, `.png`, or `.pdf`. Use `export` for additional formats.

@@ -51,7 +51,7 @@ def test_render_returns_svg_erc_version_and_duration_without_saving():
     result = response.json()
     assert result["svg"].startswith("<svg")
     assert result["electrical"]["summary"] == {"errors": 0, "warnings": 0, "info": 0}
-    assert result["engine_version"] == index.__version__ == "1.2.0"
+    assert result["engine_version"] == index.__version__ == circuitgen.__version__
     assert result["duration_ms"] >= 0
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"
