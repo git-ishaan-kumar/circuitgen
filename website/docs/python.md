@@ -233,7 +233,7 @@ print(deck.net_map)
 
 - **JSON:** Preserves supplied component values, connections, and explicit pin lists. Structural validation runs without drawing the circuit.
 - **KiCad:** Creates an editable single-sheet schematic with embedded symbols. See the [export guide](./exports.md#component-support) for supported parts and pin numbering. Embedded symbols use passive electrical pin types, and KiCad may report library registration warnings. Review package pinouts and assign footprints separately.
-- **SPICE:** Exports positive R, C, and L values, ideal batteries and DC voltage sources, small-signal AC voltage sources, and connected ground markers. Each AC source needs a phase in degrees. The deck contains no analysis commands or semiconductor models. Export does not run a simulator.
+- **SPICE:** Exports ideal passives and sources, and supports explicit model bindings for other parts. See the [SPICE export guide](./exports.md#spice) for reference nodes, AC phase, and external models. Export does not run a simulator or add analysis commands.
 - **Images:** Use `image=ImageOptions(color="#336699", optimize=True)` for SVG, PNG, or PDF. Import `ImageOptions` from `circuitgen`.
 
 Existing files require `overwrite=True`. Unsupported components raise `ExportError` with a structured `diagnostic`. Inspect successful exports with `result.diagnostics`. Use `validate()` separately for electrical findings. See the [export API](/api#export-netlist) for return types and options.

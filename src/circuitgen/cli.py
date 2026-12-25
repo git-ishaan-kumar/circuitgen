@@ -131,6 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("--reference-net", help="SPICE node 0 (required without a ground marker).")
     export_parser.add_argument("--ac-phase", action="append", metavar="ID=DEGREES",
                                help="SPICE small-signal phase. Repeat for each AC voltage source.")
+    export_parser.add_argument("--spice-models", metavar="JSON_FILE",
+                               help="Explicit SPICE model bindings and trusted library references.")
     export_parser.add_argument("--color", help="Image ink color in six-digit hex.")
     export_parser.add_argument("--optimize", action="store_true", help="Optimize image layout.")
     export_parser.add_argument("--json", action="store_true", help="Print structured export status to stdout.")
@@ -152,6 +154,8 @@ def build_parser() -> argparse.ArgumentParser:
     edit_parser.add_argument("--reference-net", help="SPICE node 0.")
     edit_parser.add_argument("--ac-phase", action="append", metavar="ID=DEGREES",
                              help="SPICE small-signal phase. Repeat for each AC voltage source.")
+    edit_parser.add_argument("--spice-models", metavar="JSON_FILE",
+                             help="Explicit SPICE model bindings and trusted library references.")
     edit_parser.add_argument("--color", help="Image ink color in six-digit hex.")
     edit_parser.add_argument("--optimize", action="store_true", help="Optimize image layout.")
     edit_parser.add_argument("--json", action="store_true", help="Print structured edit status to stdout.")
@@ -393,6 +397,33 @@ def _ac_phases(entries: Sequence[str]) -> dict[str, float]:
     return phases
 
 
+def _spice_model_options(filename: str) -> tuple[dict, tuple[str, ...]]:
+    from circuitgen import ExportDiagnostic, ExportError, SpiceModel
+    from circuitgen._netlist_json import parse_json
+
+    try:
+        with Path(filename).expanduser().open("rb") as stream:
+            data = stream.read(65537)
+        if len(data) > 65536:
+            raise ValueError("The binding file exceeds 64 KiB.")
+        document = parse_json(data.decode("utf-8"))
+        if (set(document) != {"libraries", "models"}
+                or not isinstance(document["libraries"], list)
+                or not isinstance(document["models"], dict)):
+            raise ValueError("Expected a libraries array and a models object.")
+        models = {}
+        for cid, item in document["models"].items():
+            if (not isinstance(item, dict) or not {"name", "pins"} <= item.keys()
+                    or item.keys() - {"name", "pins", "primitive"}
+                    or not isinstance(item["pins"], list)):
+                raise ValueError("Each model requires a name and pins array, with an optional primitive.")
+            models[cid] = SpiceModel(item["name"], tuple(item["pins"]), item.get("primitive", "X"))
+        return models, tuple(document["libraries"])
+    except (OSError, ValueError) as exc:
+        raise ExportError(ExportDiagnostic(
+            "invalid_option", f"Invalid SPICE binding file: {exc}", field="models")) from exc
+
+
 def _export_options(args: argparse.Namespace) -> tuple[Any, Any]:
     from circuitgen import ImageOptions, SpiceOptions
 
@@ -400,8 +431,9 @@ def _export_options(args: argparse.Namespace) -> tuple[Any, Any]:
     if args.color is not None or args.optimize:
         image = ImageOptions(optimize=args.optimize, color=args.color if args.color is not None else "#000000")
     spice = None
-    if args.reference_net is not None or args.ac_phase:
-        spice = SpiceOptions(args.reference_net, _ac_phases(args.ac_phase or ()))
+    if args.reference_net is not None or args.ac_phase or args.spice_models:
+        models, libraries = _spice_model_options(args.spice_models) if args.spice_models else ({}, ())
+        spice = SpiceOptions(args.reference_net, _ac_phases(args.ac_phase or ()), models, libraries)
     return image, spice
 
 

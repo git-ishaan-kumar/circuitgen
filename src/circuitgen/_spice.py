@@ -1,7 +1,8 @@
 """Circuit-only ngspice 44.2 decks from structurally validated netlists.
 
 The serializer emits no analysis commands. Add analysis to a copy in the
-simulator. There is no support for external models, directives or waveforms.
+simulator. Model bindings can refer to explicitly supplied trusted libraries.
+Netlist values are never interpreted as directives or waveforms.
 
 R, C and L use a,b order, with positive values in ohms, farads and henries.
 Battery and DC voltage sources use p,n order and signed volts. For ac_source
@@ -23,14 +24,17 @@ from decimal import Decimal, InvalidOperation
 import math
 import re
 
-from ._exports import ExportDiagnostic, ExportError, ExportInput, ExportResult, SpiceOptions
+from ._exports import ExportDiagnostic, ExportError, ExportInput, ExportResult, SpiceModel, SpiceOptions
 from .engine import CircuitModel, Component
 
 
 _PREFIX = {"resistor": "R", "capacitor": "C", "inductor": "L",
-           "battery": "V", "dc_source": "V", "ac_source": "V"}
+           "battery": "V", "dc_source": "V", "ac_source": "V", "current_source": "I"}
 _MODELED = {"diode", "led", "npn", "pnp", "nmos", "pmos", "opamp", "ne555"}
-_UNITS = {"R": ("Ω", "Ω", "ohm", "ohms", "R"), "C": ("F",), "L": ("H",), "V": ("V", "VDC")}
+_UNITS = {"R": ("Ω", "Ω", "ohm", "ohms", "R"), "C": ("F",), "L": ("H",),
+          "V": ("V", "VDC"), "I": ("A",)}
+_MODEL_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
+_MODEL_ARITY = {"D": (2,), "Q": (3, 4), "M": (4,)}
 _SCALE = {"": 0, "f": -15, "p": -12, "n": -9, "u": -6, "µ": -6, "μ": -6,
           "m": -3, "k": 3, "K": 3, "M": 6, "G": 9, "T": 12, "meg": 6}
 _QUANTITY = re.compile(r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*([a-zA-ZΩΩµμ]*)")
@@ -67,7 +71,7 @@ def _quantity(text: str, prefix: str) -> Decimal:
     magnitude = float(value)
     if not math.isfinite(magnitude) or (value and not magnitude):
         raise ValueError("quantity outside the simulator's numeric range")
-    if prefix != "V" and value <= 0:
+    if prefix in ("R", "C", "L") and value <= 0:
         raise ValueError("passive components require a positive value")
     return value if value else Decimal(0)
 
@@ -96,7 +100,7 @@ def _value(part: Component, raw: str, options: SpiceOptions) -> str:
                 "invalid_option", f"Expected a finite phase in degrees for {part.cid}.",
                 component=part.cid, field="ac_phase_degrees"))
         return f"DC 0 AC {value:E} {phase}"
-    if part.kind in ("battery", "dc_source"):
+    if part.kind in ("battery", "dc_source", "current_source"):
         return f"DC {value:E}"
     return f"{value:E}"
 
@@ -125,7 +129,7 @@ def _reference(model: CircuitModel, options: SpiceOptions) -> str:
 
 
 def _diagnostics(nodes: dict[str, str], edges: dict[str, set[str]],
-                 terminals: Counter[str]) -> tuple[ExportDiagnostic, ...]:
+                 terminals: Counter[str], *, modeled: bool = False) -> tuple[ExportDiagnostic, ...]:
     # Capacitors are open at DC. This reachability check does not prove convergence.
     reached = set()
     pending = ["0"]
@@ -141,11 +145,45 @@ def _diagnostics(nodes: dict[str, str], edges: dict[str, set[str]],
                 "invalid_connection", f"Net {net} has no device terminals.", net=net))
         if node not in reached:
             warnings.append(ExportDiagnostic(
-                "floating_net", f"No DC path from {net} to the reference.", net=net))
+                "floating_net",
+                (f"No DC path from {net} to the reference through known ideal elements. "
+                 "Check model connectivity in the simulator." if modeled
+                 else f"No DC path from {net} to the reference."), net=net))
         if node != "0" and terminals[node] == 1:
             warnings.append(ExportDiagnostic(
                 "dangling_net", f"Only one device terminal on {net}.", net=net))
     return tuple(warnings)
+
+
+def _validate_bindings(model: CircuitModel, options: SpiceOptions) -> None:
+    def invalid(message: str, cid: str | None = None, field: str = "models") -> ExportError:
+        return ExportError(ExportDiagnostic("invalid_option", message, component=cid, field=field))
+
+    if not isinstance(options.libraries, tuple) or any(
+        not isinstance(path, str) or not path.strip() or len(path) > 1024
+        or any(not 32 <= ord(char) <= 126 or char == '"' for char in path)
+        or path.endswith("\\") for path in options.libraries
+    ):
+        raise invalid("Provide quoted-safe ASCII SPICE library paths.", field="libraries")
+    if not isinstance(options.models, dict):
+        raise invalid("SPICE models must map component IDs to bindings.")
+    if options.models and not options.libraries:
+        raise invalid("Supply a trusted SPICE library for model bindings.", field="libraries")
+    for cid, binding in options.models.items():
+        if cid not in model.components or model.components[cid].kind == "ground":
+            raise invalid("Model bindings must name existing non-ground components.")
+        if (not isinstance(binding, SpiceModel) or not isinstance(binding.name, str)
+                or not _MODEL_NAME.fullmatch(binding.name)
+                or not isinstance(binding.primitive, str) or binding.primitive not in ("D", "Q", "M", "X")
+                or not isinstance(binding.pins, tuple) or not 1 <= len(binding.pins) <= 128
+                or any(not isinstance(pin, str) for pin in binding.pins)):
+            raise invalid(f"Invalid SPICE model binding for {cid}.", cid)
+        if binding.primitive != "X" and len(binding.pins) not in _MODEL_ARITY[binding.primitive]:
+            raise invalid(f"Wrong terminal count for {binding.primitive} model on {cid}.", cid)
+        if set(binding.pins) != set(model.symbols[cid].pin_names):
+            raise invalid(f"Model binding for {cid} must cover every logical pin.", cid)
+        if cid in options.ac_phase_degrees:
+            raise invalid(f"AC phase cannot be applied to a model-bound source ({cid}).", cid)
 
 
 def serialize(source: ExportInput) -> ExportResult:
@@ -157,16 +195,20 @@ def serialize(source: ExportInput) -> ExportResult:
     ):
         raise ExportError(ExportDiagnostic(
             "invalid_option", "Phase settings must name AC voltage sources.", field="ac_phase_degrees"))
+    _validate_bindings(model, options)
 
     parts = sorted(model.components.values(), key=lambda part: part.cid)
     for part in parts:
+        if part.cid in options.models:
+            continue
         if part.kind in _MODELED:
             raise ExportError(ExportDiagnostic(
                 "missing_model", f"{part.cid} needs a verified {part.kind} model. "
-                "Model-based devices are not supported in this exporter.", component=part.cid))
+                "Supply an explicit model binding and library.", component=part.cid))
         if part.kind not in _PREFIX and part.kind != "ground":
             raise ExportError(ExportDiagnostic(
-                "unsupported_component", f"SPICE export does not support {part.kind} ({part.cid}).",
+                "unsupported_component",
+                f"SPICE export needs a subcircuit binding for {part.kind} ({part.cid}).",
                 component=part.cid))
 
     reference = _reference(model, options)
@@ -175,9 +217,9 @@ def serialize(source: ExportInput) -> ExportResult:
         if net != reference:
             nodes[net] = str(len(nodes))
 
-    # Never interpolate user IDs, labels, or directives into simulator input.
+    # Only explicit, validated export options can supply a model name or include.
     raw = {row["id"]: row["value"] for row in source.data["components"]}
-    lines = ["CircuitGen"]
+    lines = ["CircuitGen", *(f'.include "{path}"' for path in dict.fromkeys(options.libraries))]
     devices = {}
     counts = Counter()
     edges = {node: set() for node in nodes.values()}
@@ -185,27 +227,29 @@ def serialize(source: ExportInput) -> ExportResult:
     for part in parts:
         if part.kind == "ground":
             continue
-        prefix = _PREFIX[part.kind]
-        pins = ("p", "n") if prefix == "V" else ("a", "b")
+        binding = options.models.get(part.cid)
+        prefix = binding.primitive if binding else _PREFIX[part.kind]
+        pins = binding.pins if binding else ("p", "n") if prefix in ("I", "V") else ("a", "b")
         for pin in pins:
             if pin not in part.pins:
                 raise ExportError(ExportDiagnostic(
                     "invalid_connection", f"Connect {part.cid}.{pin} before export.",
                     component=part.cid, pin=pin))
-        first, second = (nodes[part.pins[pin]] for pin in pins)
-        if first == second:
+        connected = tuple(nodes[part.pins[pin]] for pin in pins)
+        if binding is None and connected[0] == connected[1]:
             raise ExportError(ExportDiagnostic(
                 "invalid_connection", f"Both pins of {part.cid} share a net.",
                 component=part.cid, net=part.pins[pins[0]]))
-        if prefix != "C":
+        if binding is None and prefix not in ("C", "I"):
+            first, second = connected
             edges[first].add(second)
             edges[second].add(first)
-        terminals.update((first, second))
+        terminals.update(connected)
         counts[prefix] += 1
         devices[part.cid] = f"{prefix}{counts[prefix]}"
-        value = _value(part, raw[part.cid], options)
-        lines.append(f"{devices[part.cid]} {first} {second} {value}")
-    warnings = _diagnostics(nodes, edges, terminals)
+        value = binding.name if binding else _value(part, raw[part.cid], options)
+        lines.append(f"{devices[part.cid]} {' '.join(connected)} {value}")
+    warnings = _diagnostics(nodes, edges, terminals, modeled=bool(options.models))
     lines.append(".end")
     return ExportResult("spice", "\n".join(lines) + "\n", warnings,
                         device_map=devices, net_map=nodes)

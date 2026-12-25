@@ -4,6 +4,10 @@ All notable changes to CircuitGen are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Added ideal DC current sources and explicit SPICE device model and subcircuit bindings to Python and the direct CLI.
+
 ### Fixed
 
 - Expanded editable KiCad export to support more built-in components and generate generic embedded symbols for custom parts, including Arduino Uno.

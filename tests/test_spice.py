@@ -1,6 +1,7 @@
 """Offline deck checks and independent, development-only ngspice comparisons."""
 from copy import deepcopy
 from decimal import Decimal
+import json
 import math
 import shutil
 import subprocess
@@ -9,6 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
+from circuitgen import SpiceModel
+from circuitgen.cli import main
 from circuitgen._exports import ExportError, ImageOptions, SpiceOptions, encode_netlist, export_netlist
 from circuitgen._netlist_json import load_netlist
 
@@ -246,3 +249,104 @@ def test_ngspice_ac_cutoff(rc, tmp_path):
     result = deck(rc, "RETURN", {"V1": 0})
     values = _simulate(tmp_path, result, f".ac lin 1 {frequency} {frequency}\n.print ac vm(2)")
     assert values == pytest.approx([frequency, math.sqrt(0.5)], rel=1e-5)
+
+
+def _current_loop(value="2 mA"):
+    return {
+        "components": [{"id": "I1", "type": "current_source", "value": value},
+                       {"id": "R1", "type": "resistor", "value": "1 kΩ"}],
+        "nets": [{"name": "GND", "pins": ["I1.p", "R1.b"]},
+                 {"name": "OUT", "pins": ["I1.n", "R1.a"]}],
+    }
+
+
+@pytest.mark.parametrize("value,expected", [("2 mA", 2), ("-2 mA", -2), ("0 A", 0)])
+def test_ngspice_ideal_current_source(tmp_path, value, expected):
+    result = deck(_current_loop(value), "GND")
+    assert result.device_map["I1"] == "I1"
+    assert result.diagnostics == ()
+    assert _simulate(tmp_path, result, ".op\n.print op v(1)") == pytest.approx([expected])
+
+
+def test_invalid_current_units():
+    with pytest.raises(ExportError, match="expected A"):
+        deck(_current_loop("2 mV"), "GND")
+
+
+def _custom_load():
+    data = _current_loop()
+    data["components"][1] = {"id": "R1", "type": "custom_load", "value": "test load",
+                             "pins": ["a", "b"]}
+    return data
+
+
+def test_subcircuit_binding_and_ngspice(tmp_path):
+    (tmp_path / "test models.lib").write_text(
+        ".subckt TESTLOAD return input\nR1 input return 2k\n.ends TESTLOAD\n", encoding="ascii")
+    binding = SpiceModel("TESTLOAD", ("b", "a"))
+    data = _custom_load()
+    original = deepcopy(data)
+    result = encode_netlist(data, output_format="spice",
+                            spice=SpiceOptions("GND", models={"R1": binding}, libraries=("test models.lib",)))
+    assert data == original
+    assert result.device_map["R1"] == "X1"
+    assert '.include "test models.lib"\n' in result.content
+    assert "X1 0 1 TESTLOAD\n" in result.content
+    assert _simulate(tmp_path, result, ".op\n.print op v(1)") == pytest.approx([4])
+
+
+def test_bjt_model_binding_and_ngspice(tmp_path):
+    (tmp_path / "bjt.lib").write_text(".model QTEST NPN(IS=1e-15 BF=100)\n", encoding="ascii")
+    data = {
+        "components": [
+            {"id": "V1", "type": "dc_source", "value": "5 V"},
+            {"id": "V2", "type": "dc_source", "value": "0.7 V"},
+            {"id": "R1", "type": "resistor", "value": "1 kΩ"},
+            {"id": "Q1", "type": "npn", "value": "NPN"},
+        ],
+        "nets": [
+            {"name": "GND", "pins": ["V1.n", "V2.n", "Q1.E"]},
+            {"name": "SUPPLY", "pins": ["V1.p", "R1.a"]},
+            {"name": "BASE", "pins": ["V2.p", "Q1.B"]},
+            {"name": "COLLECTOR", "pins": ["Q1.C", "R1.b"]},
+        ],
+    }
+    result = encode_netlist(data, output_format="spice", spice=SpiceOptions(
+        "GND", models={"Q1": SpiceModel("QTEST", ("C", "B", "E"), "Q")}, libraries=("bjt.lib",)))
+    assert "Q1 2 1 0 QTEST\n" in result.content
+    [collector] = _simulate(tmp_path, result, ".op\n.print op v(2)")
+    assert 4.0 < collector < 4.8
+
+
+@pytest.mark.parametrize(("binding", "libraries"), [
+    (SpiceModel("LOAD", ("a", "b")), ()),
+    (SpiceModel("LOAD", ("a", "b")), ('models.lib"\n.end',)),
+    (SpiceModel("LOAD\n.end", ("a", "b")), ("models.lib",)),
+    (SpiceModel("LOAD", ("a", "unknown")), ("models.lib",)),
+    (SpiceModel("LOAD", ("a",), "D"), ("models.lib",)),
+])
+def test_invalid_bindings_leave_output_untouched(tmp_path, binding, libraries):
+    output = tmp_path / "model.cir"
+    output.write_bytes(b"previous output")
+    with pytest.raises(ExportError) as error:
+        export_netlist(_custom_load(), output=output, overwrite=True, spice=SpiceOptions(
+            "GND", models={"R1": binding}, libraries=libraries))
+    assert error.value.diagnostic.code == "invalid_option"
+    assert output.read_bytes() == b"previous output"
+
+
+def test_cli_spice_model_file(tmp_path):
+    input_path = tmp_path / "source.json"
+    input_path.write_text(json.dumps(_custom_load()), encoding="utf-8")
+    binding_path = tmp_path / "models.json"
+    binding_path.write_text(json.dumps({
+        "libraries": ["models.lib"], "models": {"R1": {"name": "TESTLOAD", "pins": ["b", "a"]}},
+    }), encoding="utf-8")
+    output = tmp_path / "output.cir"
+    args = ["export", str(input_path), "-o", str(output), "--reference-net", "GND",
+            "--spice-models", str(binding_path)]
+    assert main(args) == 0
+    assert "X1 0 1 TESTLOAD" in output.read_text(encoding="ascii")
+    binding_path.write_text('{"libraries":[],"libraries":[],"models":{}}', encoding="utf-8")
+    assert main([*args, "--force"]) == 1
+    assert "X1 0 1 TESTLOAD" in output.read_text(encoding="ascii")

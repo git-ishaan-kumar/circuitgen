@@ -22,7 +22,7 @@ from .ai import (ClarificationRequired, NetlistGenerationError, ProviderRequestE
                  RequestDecision, RequestDecisionError, decide_request, generate_netlist)
 from .export import SchematicStyle
 from ._exports import (
-    ExportDiagnostic, ExportError, ExportResult, ImageOptions, SpiceOptions,
+    ExportDiagnostic, ExportError, ExportResult, ImageOptions, SpiceModel, SpiceOptions,
     encode_netlist, export_netlist,
 )
 from ._netlist_json import load_netlist
@@ -49,6 +49,7 @@ __all__ = [
     "ExportResult",
     "ImageOptions",
     "SpiceOptions",
+    "SpiceModel",
     "list_providers",
     "list_symbols",
     "render",

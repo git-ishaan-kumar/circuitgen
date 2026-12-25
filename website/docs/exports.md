@@ -109,10 +109,11 @@ JSON preserves structurally valid netlists, including custom components with exp
 | `resistor`, `capacitor`, `inductor` | Embedded symbols | Positive resistance, capacitance, or inductance |
 | `battery`, `dc_source` | Voltage source symbols | Ideal DC voltage in volts |
 | `ac_source` | AC symbol | Positive small-signal magnitude in volts and explicit phase in degrees |
-| `diode`, `led`, `npn`, `pnp`, `nmos`, `pmos`, `opamp`, `ne555` | Embedded symbols | Requires a device model, currently unsupported |
-| `switch`, `lamp`, `fuse`, `current_source` | Embedded symbols | Unsupported |
+| `current_source` | Embedded symbol | Ideal DC current in amperes |
+| `diode`, `led`, `npn`, `pnp`, `nmos`, `pmos`, `opamp`, `ne555` | Embedded symbols | Requires an explicit model or subcircuit binding |
+| `switch`, `lamp`, `fuse` | Embedded symbols | Requires a subcircuit binding |
 | `ground` | Local ground marker, excluded from BOM and board | Connected reference marker |
-| `arduino_uno` and custom components | Generic embedded symbols with named pins | Unsupported |
+| `arduino_uno` and custom components | Generic embedded symbols with named pins | Requires a subcircuit binding |
 
 KiCad export uses the validated netlist and requires a layout CircuitGen can route. Unsupported parts stop SPICE export.
 
@@ -132,7 +133,32 @@ The reference net becomes node `0`. Specify its exact name or connect a `ground`
 
 The filter uses `RETURN` and a 1 V AC source. `--ac-phase V1=0` sets its phase to zero degrees. Repeat `--ac-phase` for each additional AC source. The exporter uses zero DC bias for these sources. It does not generate transient waveforms.
 
-The deck contains no analysis commands or external models. Add analysis commands to a working copy before `.end`. Independent checks with ngspice 44.2 and 47 covered a DC operating point and an AC cutoff. Use `net_map` to find the node number for each measurement.
+An ideal DC current source accepts a signed value such as `2 mA`. Positive current flows from `p` to `n`.
+
+Add analysis commands to a working copy before `.end`. Use `net_map` to find the node number for each measurement.
+
+#### Bind an external model
+
+Pass a separate JSON file with `--spice-models` on `circuit export` or `circuit edit`. For example, this binds diode `D1` to an existing `.model DTEST D(...)` definition:
+
+```json
+{
+  "libraries": ["devices.lib"],
+  "models": {
+    "D1": {"name": "DTEST", "primitive": "D", "pins": ["a", "b"]}
+  }
+}
+```
+
+```bash
+circuit export circuit.json -o modeled.cir --reference-net GND --spice-models bindings.json
+```
+
+Use `D` for a diode (anode, cathode), `Q` for a BJT (collector, base, emitter, optional substrate), `M` for a MOSFET (drain, gate, source, bulk), or `X` for a subcircuit. `X` is the default and uses the terminal order in the library's `.subckt` declaration. Each binding must cover every logical pin. Repeat a pin only for an intentional terminal tie, such as a bulk terminal tied to source.
+
+In Python, use `SpiceOptions(reference_net="GND", models={"D1": SpiceModel("DTEST", ("a", "b"), "D")}, libraries=("devices.lib",))`. The interactive CLI and Playground currently export ideal parts without model bindings.
+
+CircuitGen writes `.include` references to the deck. Make the libraries available to ngspice when it runs, and use trusted libraries. CircuitGen checks the binding syntax and connections. ngspice resolves model names and checks the actual library and model compatibility.
 
 ## Export errors
 
@@ -141,7 +167,7 @@ The deck contains no analysis commands or external models. Add analysis commands
 | `format_conflict` | Match the filename extension to the requested format. |
 | `already_exists` | Choose another destination or explicitly allow replacement. |
 | `invalid_netlist` | Check component IDs, pin references, and net membership. |
-| `unsupported_component` or `missing_model` | Check the support table. Keep JSON if a part has no engineering representation. |
+| `unsupported_component` or `missing_model` | Supply a compatible library and explicit model binding, or keep JSON if the part has no simulation model. |
 | `missing_field` or `invalid_reference` | Check the reference net and the phase of every AC source. |
 | `invalid_value` | Check the quantity and unit for the component type. |
 

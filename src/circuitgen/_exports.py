@@ -54,11 +54,22 @@ class ImageOptions:
 
 
 @dataclass(frozen=True)
+class SpiceModel:
+    """Bind a named library model to logical pins in simulator terminal order."""
+
+    name: str
+    pins: tuple[str, ...]
+    primitive: Literal["D", "Q", "M", "X"] = "X"
+
+
+@dataclass(frozen=True)
 class SpiceOptions:
     reference_net: str | None = None
     # Explicitly opt each AC voltage source into small-signal analysis.
     # Its netlist value supplies the magnitude in volts.
     ac_phase_degrees: dict[str, float] = field(default_factory=dict)
+    models: dict[str, SpiceModel] = field(default_factory=dict)
+    libraries: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
