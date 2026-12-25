@@ -4,6 +4,8 @@ description: Build and validate JSON circuit netlists with component IDs, pin re
 ---
 
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
 # Netlists
 
@@ -35,7 +37,7 @@ Each item in `components` describes one part. Each item in `nets` describes one 
 
 Save netlist files as UTF-8 JSON. The current format is unversioned. Only `components` and `nets` are allowed at the top level. CircuitGen rejects unknown fields, including `version` and `schema_version`. The CLI and terminal interface also reject duplicate JSON keys and nonstandard numbers such as `NaN` and `Infinity`.
 
-To edit and render a netlist interactively, open the [CircuitGen Playground](https://circuitgen.vercel.app/playground). Download JSON to keep the editable input. The [export guide](./exports.md#playground) covers image downloads and backend requirements for KiCad and SPICE.
+To edit and render a netlist interactively, open the [CircuitGen Playground](https://circuitgen.vercel.app/playground). Download JSON to keep the editable input. The [export guide](./exports.md) covers the available formats and their component requirements.
 
 ## Built-in components
 
@@ -194,6 +196,11 @@ Correct it by putting `R1.a` in only one net. If the terminals should all be con
 
 ## Validate and render
 
+Use the interface that fits the current workflow to validate and render the netlist.
+
+<Tabs defaultValue="command" groupId="netlist-workflow">
+<TabItem value="command" label="Command Line">
+
 Validate the JSON and its terminal references before rendering:
 
 ```sh
@@ -209,3 +216,31 @@ circuit render led.json -o led.svg
 ```
 
 Rendering also checks that CircuitGen can create an electrically verified layout and route the wires. A valid netlist may still fail to render if a collision-free layout cannot be found.
+
+</TabItem>
+<TabItem value="interactive" label="Interactive CLI">
+
+Run `circuit` and choose **Validate** to check the JSON structure and available electrical rules. Choose **Render** to open a JSON file and create a schematic. Both workflows work offline.
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+from circuitgen import from_netlist, load_netlist, validate
+
+netlist = load_netlist("led.json")
+check = validate(netlist)
+print(check.valid, check.errors)
+
+result = from_netlist(netlist, output="led.svg")
+```
+
+`validate()` checks the netlist structure and available electrical rules. `from_netlist()` validates again before rendering and raises `NetlistRenderError` if the netlist cannot be rendered.
+
+</TabItem>
+<TabItem value="playground" label="Playground">
+
+Open the [CircuitGen Playground](https://circuitgen.vercel.app/playground), load the LED example or import a JSON file, and select **Render**. The preview shows the rendered schematic or an error if the input cannot be rendered.
+
+</TabItem>
+</Tabs>
