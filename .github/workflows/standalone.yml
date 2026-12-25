@@ -1,0 +1,80 @@
+name: Standalone builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, system: windows, arch: x64 }
+          - { runner: windows-11-arm, system: windows, arch: arm64 }
+          - { runner: macos-15-intel, system: macos, arch: x64 }
+          - { runner: macos-15, system: macos, arch: arm64 }
+          - { runner: ubuntu-24.04, system: linux, arch: x64 }
+          - { runner: ubuntu-24.04-arm, system: linux, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.arch }}
+      - name: Install build dependencies
+        run: python -m pip install . -r packaging/standalone/requirements.txt
+      - name: Check dependencies
+        run: python -m pip check
+      - name: Build standalone runtime
+        run: python packaging/standalone/build.py standalone-build
+      - name: Package and verify artifacts
+        env:
+          TARGET_SYSTEM: ${{ matrix.system }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: python packaging/standalone/ci_artifacts.py standalone-build/dist standalone-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circuitgen-${{ matrix.system }}-${{ matrix.arch }}
+          path: standalone-artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  python-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test wheel installation with pip, pipx, and uv
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m pip install pipx==1.7.1 uv==0.7.22
+          wheels=("$RUNNER_TEMP"/wheels/circuitgen-*.whl)
+          test "${#wheels[@]}" -eq 1
+          cd "$RUNNER_TEMP"
+          export CIRCUITGEN_CONFIG_DIR="$RUNNER_TEMP/circuitgen-config"
+          python -m venv wheel-test
+          wheel-test/bin/python -m pip install "${wheels[0]}"
+          wheel-test/bin/python -c 'import circuitgen; print(circuitgen.__version__)'
+          wheel-test/bin/circuit --version
+          export PIPX_HOME="$RUNNER_TEMP/pipx-home"
+          export PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
+          python -m pipx install "${wheels[0]}"
+          "$PIPX_BIN_DIR/circuit" --version
+          export UV_TOOL_DIR="$RUNNER_TEMP/uv-tools"
+          export UV_TOOL_BIN_DIR="$RUNNER_TEMP/uv-bin"
+          uv tool install --python "$(command -v python)" "${wheels[0]}"
+          "$UV_TOOL_BIN_DIR/circuit" --version

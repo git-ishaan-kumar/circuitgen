@@ -97,3 +97,25 @@ at `/usr/bin/circuit`. Use `command -v circuit` to check which CLI is active.
 For portable use, extract the TAR.GZ and run `./circuit` from the extracted
 folder, or add that folder to PATH. Keep the launcher and its private runtime
 together.
+
+## CI artifacts and release channels
+
+Run **Standalone builds** from GitHub Actions to build on six native runners.
+Each successful job uploads a portable archive, license, manifest, and
+SHA-256 checksums. macOS jobs also build an unsigned PKG. A separate job
+installs the checkout's wheel through pip, pipx, and uv and runs each launcher.
+The workflow requires no publishing credentials.
+
+The runner smoke checks establish that the extracted archive works on the
+build runner. Record clean-machine compatibility separately before publishing.
+Windows EXE and Linux DEB/RPM preparation still use the native packaging
+commands above until the installer compiler and distro dependency baselines
+are verified for CI.
+
+Prepare WinGet manifests from a published Windows installer with its verified
+URL and checksum, Scoop entries from the verified portable ZIP, and Homebrew
+formula entries from the verified architecture-specific archives. Confirm
+package identifiers, silent install and upgrade behavior, and registry
+requirements before submission. Build artifacts expire, so use durable
+release asset URLs for accepted package definitions. Signed installers and
+macOS notarization require separately authorized signing infrastructure.
