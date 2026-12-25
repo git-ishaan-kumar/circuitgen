@@ -5,10 +5,12 @@ edit and resave the sheet without installing a library. ERC can report
 lib_symbol_issues because CircuitGen is not in the library table. Updating
 symbols from a library requires a separate matching library.
 
-The _PARTS table defines the supported subset and logical pin numbering.
-Pins use passive electrical types. No package pinout, footprint, part
-number, power flags or simulation model is inferred. Review these before
-PCB design. Unsupported kinds fail before layout. Remapped references
+The _PARTS table defines specialized shapes and pin numbering. Other
+parts use embedded blocks with logical pin numbers in declared order.
+Pins use passive electrical types. The NE555 uses its standard eight-pin
+numbering; generic parts use logical numbering. No footprint, part number,
+power flags or simulation model is inferred. Review these before
+PCB design. Generic blocks are excluded from the board. Remapped references
 retain the input ID as a hidden CircuitGen_ID field. Single-sheet labels
 keep net names verbatim (KiCad prefixes local names with / in XML).
 
@@ -23,7 +25,7 @@ import math
 import re
 from uuid import NAMESPACE_URL, uuid5
 
-from ._exports import ExportDiagnostic, ExportError, ExportInput, ExportResult
+from ._exports import ExportInput, ExportResult
 from .engine import CircuitModel
 from .routing import RoutedCircuit, route_model, verify_display_connectivity
 from .symbols import SymbolSpec, pin_positions
@@ -33,7 +35,12 @@ _PARTS = {
     "resistor": ("R", "ab"), "capacitor": ("C", "ab"), "inductor": ("L", "ab"),
     "diode": ("D", "ba"), "led": ("D", "ba"), "switch": ("SW", "ab"),
     "battery": ("BT", "pn"), "dc_source": ("V", "pn"), "ac_source": ("V", "pn"),
-    "npn": ("Q", "BCE"),
+    "npn": ("Q", "BCE"), "pnp": ("Q", "BCE"),
+    "nmos": ("Q", "GDS"), "pmos": ("Q", "GDS"),
+    "lamp": ("H", "ab"), "fuse": ("F", "ab"),
+    "current_source": ("I", "pn"), "ground": ("GND", ("gnd",)),
+    "opamp": ("U", ("IN+", "IN-", "OUT", "V+", "V-")),
+    "ne555": ("U", ("GND", "TRIG", "OUT", "RESET", "CTRL", "THRES", "DISCH", "VCC")),
 }
 _STROKE = "(stroke (width 0.254) (type default)) (fill (type none))"
 _FONT = "(font (size 1.0 1.0))"
@@ -52,8 +59,9 @@ def _line(*points) -> str:
     return f"(polyline (pts {pts}) {_STROKE})"
 
 
-def _graphics(kind: str) -> str:
+def _graphics(symbol: SymbolSpec) -> str:
     """Library coordinates use positive Y upwards. Leads end one unit from center."""
+    kind = symbol.kind
     if kind == "resistor":
         return _line((-1, 0), (-.75, .45), (-.25, -.45), (.25, .45), (.75, -.45), (1, 0))
     if kind == "capacitor":
@@ -78,11 +86,37 @@ def _graphics(kind: str) -> str:
     if kind == "battery":
         return (_line((0, 1), (0, .2)) + _line((-1, .2), (1, .2))
                 + _line((0, -1), (0, -.2)) + _line((-.5, -.2), (.5, -.2)))
-    if kind == "npn":
+    if kind in ("npn", "pnp"):
+        arrow = (_line((.48, -.97), (1, -1), (.7, -.55)) if kind == "npn"
+                 else _line((.37, -.35), (-.25, -.375), (.04, -.91)))
         return (_line((-1, 0), (-.4, 0)) + _line((-.4, 1), (-.4, -1))
                 + _line((1, 1), (-.4, .3)) + _line((-.4, -.3), (1, -1))
-                + _line((.48, -.97), (1, -1), (.7, -.55)))
+                + arrow)
+    if kind in ("nmos", "pmos"):
+        body = (_line((-1, 0), (-.55, 0), (-.55, .8))
+                + _line((-.55, 0), (-.55, -.8)) + _line((-.25, -.75), (-.25, .75))
+                + _line((1, 1), (1, .65), (-.25, .65))
+                + _line((1, -1), (1, -.65), (-.25, -.65))
+                + _line((-.25, 0), (1, 0), (1, -.65)))
+        x, direction = (-.25, 1) if kind == "nmos" else (1, -1)
+        return body + _line((x + direction * .35, .25), (x, 0), (x + direction * .35, -.25))
+    if kind == "fuse":
+        return _line((-1, 0), (1, 0)) + _line((-1, -.35), (1, -.35), (1, .35),
+                                                (-1, .35), (-1, -.35))
+    if kind == "ground":
+        return (_line((0, 1), (0, .1)) + _line((-.65, .1), (.65, .1))
+                + _line((-.42, -.15), (.42, -.15)) + _line((-.2, -.4), (.2, -.4)))
+    if kind == "opamp":
+        return (_line((-1, -1.5), (-1, 1.5), (2, 0), (-1, -1.5))
+                + _line((-.84, -.85), (-.46, -.85)) + _line((-.65, -1), (-.65, -.7))
+                + _line((-.84, .85), (-.46, .85)))
+    if kind == "ne555":
+        return _line((-2, -2.5), (-2, 2.5), (2, 2.5), (2, -2.5), (-2, -2.5))
     circle = f"(circle (center 0 0) (radius 2.54) {_STROKE})"
+    if kind == "lamp":
+        return circle + _line((-.7, -.7), (.7, .7)) + _line((-.7, .7), (.7, -.7))
+    if kind == "current_source":
+        return circle + _line((0, -.65), (0, .65), (-.3, .25), (0, .65), (.3, .25))
     if kind == "dc_source":
         return (circle + _line((-.25, .45), (.25, .45)) + _line((0, .2), (0, .7))
                 + _line((-.25, -.45), (.25, -.45)))
@@ -91,25 +125,61 @@ def _graphics(kind: str) -> str:
     raise ValueError(f"Missing KiCad geometry for {kind}")
 
 
+def _generic_symbol(symbol: SymbolSpec) -> SymbolSpec:
+    """Snap the block and its leads together so wires land on its real pins."""
+    left = max((len(pin.name) for pin in symbol.pins if pin.x < 0), default=0)
+    right = max((len(pin.name) for pin in symbol.pins if pin.x > 0), default=0)
+    width = max(2.5, math.ceil((left + right) * .25) / 2 + .5)
+    height = math.ceil(symbol.half_height * 2) / 2
+    pins = tuple(replace(pin, x=math.copysign(width + 1, pin.x), y=round(pin.y*2)/2)
+                 for pin in symbol.pins)
+    return replace(symbol, pins=pins, half_width=width, half_height=height)
+
+
+def _symbol_key(symbol: SymbolSpec) -> str:
+    if symbol.kind in _PARTS:
+        return symbol.kind
+    # One kind can have multiple pin layouts, including reordered pins.
+    signature = json.dumps(symbol.pin_names)
+    return f"custom_{symbol.kind}_{uuid5(NAMESPACE_URL, signature).hex}"
+
+
+def _flags(kind: str) -> str:
+    if kind == "ground":
+        return "(in_bom no) (on_board no)"
+    return "(in_bom yes) (on_board yes)" if kind in _PARTS else "(in_bom yes) (on_board no)"
+
+
 def _library(symbol: SymbolSpec) -> str:
     kind = symbol.kind
-    prefix, order = _PARTS[kind]
+    generic = kind not in _PARTS
+    prefix, order = _PARTS.get(kind, ("U", symbol.pin_names))
+    key = _symbol_key(symbol)
     pins = []
     for pin in symbol.pins:
-        if abs(pin.y) == 2:
+        if not generic and ((kind == "ne555" and pin.x == 0)
+                            or (kind != "ne555" and abs(pin.y) == 2)):
             angle = 270 if pin.y < 0 else 90
         else:
             angle = 0 if pin.x < 0 else 180
-        number = order.index(pin.name) + 1
+        name = "gnd" if kind == "ground" else pin.name
+        number = order.index(name) + 1
         pins.append(f'(pin passive line (at {_xy(pin.x, -pin.y)} {angle}) (length 2.54) '
-                    f'(name "{pin.name}" (effects {_FONT})) (number "{number}" (effects {_FONT})))')
-    return f'''(symbol "CircuitGen:{kind}"
-      (pin_numbers (hide yes)) (pin_names (offset 0) (hide yes))
-      (exclude_from_sim yes) (in_bom yes) (on_board yes)
+                    f'(name "{name}" (effects {_FONT})) (number "{number}" (effects {_FONT})))')
+    pin_names = ("(pin_names (offset 0.508))" if generic or kind == "ne555"
+                 else "(pin_names (offset 0) (hide yes))")
+    if generic:
+        x, y = symbol.half_width, symbol.half_height
+        graphics = _line((-x, -y), (-x, y), (x, y), (x, -y), (-x, -y))
+    else:
+        graphics = _graphics(symbol)
+    return f'''(symbol "CircuitGen:{key}"
+      (pin_numbers (hide yes)) {pin_names}
+      (exclude_from_sim yes) {_flags(kind)}
       (property "Reference" "{prefix}" (at 0 7.62 0) (effects {_FONT}))
       (property "Value" "{kind}" (at 0 -7.62 0) (effects {_FONT}))
-      (symbol "{kind}_0_1" {_graphics(kind)})
-      (symbol "{kind}_1_1" {" ".join(pins)}))'''
+      (symbol "{key}_0_1" {graphics})
+      (symbol "{key}_1_1" {" ".join(pins)}))'''
 
 
 def _layout(model: CircuitModel) -> RoutedCircuit:
@@ -132,15 +202,12 @@ def _references(model: CircuitModel) -> dict[str, str]:
     refs = {}
     used = set()
     for cid, part in model.components.items():
-        if part.kind not in _PARTS:
-            raise ExportError(ExportDiagnostic("unsupported_component",
-                              f"No KiCad mapping for {cid} ({part.kind}).", component=cid))
         if re.fullmatch("[A-Za-z]+[1-9][0-9]{0,7}", cid) and cid.upper() not in used:
             refs[cid] = cid
             used.add(cid.upper())
     for cid, part in model.components.items():
         if cid not in refs:
-            prefix = _PARTS[part.kind][0]
+            prefix = _PARTS.get(part.kind, ("U", ()))[0]
             number = 1
             while f"{prefix}{number}" in used:
                 number += 1
@@ -178,6 +245,17 @@ def _sheet(routed: RoutedCircuit) -> tuple[int, int, str]:
 def serialize(source: ExportInput) -> ExportResult:
     model = source.model
     refs = _references(model)
+    # Use the same KiCad grid-aligned pin positions for routing and symbols.
+    symbols = {}
+    for cid, symbol in model.symbols.items():
+        if symbol.kind == "ne555":
+            symbol = replace(symbol, pins=tuple(
+                replace(pin, x=round(pin.x*2)/2, y=round(pin.y*2)/2) for pin in symbol.pins
+            ))
+        elif symbol.kind not in _PARTS:
+            symbol = _generic_symbol(symbol)
+        symbols[cid] = symbol
+    model = replace(model, symbols=symbols)
     routed = _layout(model)
     items = routed.placement.symbols
     values = {row["id"]: row["value"] for row in source.data["components"]}
@@ -195,7 +273,7 @@ def serialize(source: ExportInput) -> ExportResult:
 
     lines = ['(kicad_sch (version 20250114) (generator "circuitgen")',
              f'(uuid "{root}")', paper, '(lib_symbols']
-    libraries = {s.kind: s for s in model.symbols.values()}
+    libraries = {_symbol_key(s): s for s in model.symbols.values()}
     lines.extend(_library(s) for s in libraries.values())
     lines.append(")")
 
@@ -226,8 +304,10 @@ def serialize(source: ExportInput) -> ExportResult:
         mirror = ""
         if item.mirror:
             mirror = "(mirror x)" if angle % 180 else "(mirror y)"
-        lines.append(f'(symbol (lib_id "CircuitGen:{kind}") (at {point((item.x, item.y))} {angle}) '
-                     f'{mirror} (unit 1) (exclude_from_sim yes) (in_bom yes) (on_board yes) '
+        symbol = model.symbols[cid]
+        lines.append(f'(symbol (lib_id "CircuitGen:{_symbol_key(symbol)}") '
+                     f'(at {point((item.x, item.y))} {angle}) '
+                     f'{mirror} (unit 1) (exclude_from_sim yes) {_flags(kind)} '
                      f'{uid("symbol:"+cid)}')
         for key, text, dx, dy in (
             ("Reference", ref, item.title_x, item.title_y),
@@ -240,7 +320,7 @@ def serialize(source: ExportInput) -> ExportResult:
         if cid != ref:
             lines.append(f'(property "CircuitGen_ID" "{cid}" (at {point((item.x, item.y))} 0) '
                          f'(effects {_FONT} (hide yes)))')
-        for i in range(1, len(_PARTS[kind][1])+1):
+        for i in range(1, len(symbol.pins)+1):
             lines.append(f'(pin "{i}" {uid(f"pin:{cid}:{i}")})')
         lines.append(f'(instances (project "" (path "/{root}" (reference "{ref}") (unit 1)))))')
     lines.append('(sheet_instances (path "/" (page "1"))) (embedded_fonts no))')

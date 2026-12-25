@@ -22,6 +22,40 @@ def _encode(data):
     return encode_netlist(data, output_format="kicad")
 
 
+# Expected logical numbering for the new embedded symbols. The NE555
+# follows the 8-pin package numbering in the TI datasheet.
+NEW_PIN_ORDERS = {
+    "lamp": "ab", "fuse": "ab", "current_source": "pn",
+    "pnp": "BCE", "nmos": "GDS", "pmos": "GDS",
+    "ground": ("earth",),
+    "opamp": ("IN+", "IN-", "OUT", "V+", "V-"),
+    "ne555": ("GND", "TRIG", "OUT", "RESET", "CTRL", "THRES", "DISCH", "VCC"),
+}
+
+
+def _pin_fixture(kind, order):
+    component = {"id": "X1", "type": kind, "value": kind}
+    if kind == "ground":
+        component["pins"] = ["earth"]
+    return {"components": [component],
+            "nets": [{"name": f"N{i}", "pins": [f"X1.{pin}"]}
+                     for i, pin in enumerate(order, 1)]}
+
+
+@pytest.mark.parametrize("kind,order", NEW_PIN_ORDERS.items())
+def test_new_embedded_symbols(kind, order):
+    schematic = _encode(_pin_fixture(kind, order)).content
+    assert f'(lib_id "CircuitGen:{kind}")' in schematic
+    for i, pin in enumerate(order, 1):
+        name = "gnd" if kind == "ground" else pin
+        assert re.search(rf'\(name "{re.escape(name)}" \(effects .*?\) \(number "{i}"', schematic)
+
+
+@pytest.mark.parametrize("kind,order", NEW_PIN_ORDERS.items())
+def test_new_symbol_pin_connections(cli, tmp_path, kind, order):
+    _compare_xml(cli, tmp_path, _pin_fixture(kind, order))
+
+
 def _crossing():
     # K3,3 cannot be drawn without a crossing. Each edge is a resistor.
     return {
@@ -103,20 +137,47 @@ def test_branch_wires_end_at_native_junctions_on_grid():
             assert units == pytest.approx(round(units))
 
 
-def test_validation_and_unsupported_parts_preserve_destination(tmp_path):
+def test_invalid_custom_parts_preserve_destination(tmp_path):
     data = load_netlist("examples/led.json")
     path = tmp_path / "existing.kicad_sch"
     path.write_bytes(b"previous project")
     data["components"][2].update(type="custom", pins=["a", "b"])
-    with pytest.raises(ExportError) as error:
-        export_netlist(data, output=path, overwrite=True)
-    assert error.value.diagnostic.code == "unsupported_component"
-    assert error.value.diagnostic.component == "D1"
     data["nets"][0]["pins"].append("R1.bad")
     with pytest.raises(ExportError) as error:
         export_netlist(data, output=path, overwrite=True)
     assert error.value.diagnostic.code == "invalid_netlist"
     assert path.read_bytes() == b"previous project"
+
+
+def _custom_variants():
+    return {
+        "components": [
+            {"id": "S1", "type": "soil_sensor", "value": "Sensor", "pins": ["VCC", "GND", "AO"]},
+            {"id": "S2", "type": "soil_sensor", "value": "Sensor", "pins": ["GND", "OUT"]},
+            {"id": "S3", "type": "soil_sensor", "value": "Sensor", "pins": ["VCC", "GND", "AO"]},
+        ],
+        "nets": [
+            {"name": "PWR", "pins": ["S1.VCC"]},
+            {"name": "RETURN", "pins": ["S1.GND", "S2.GND", "S3.GND"]},
+            {"name": "PWR3", "pins": ["S3.VCC"]},
+            {"name": "ANALOG", "pins": ["S1.AO"]},
+            {"name": "DIGITAL", "pins": ["S2.OUT"]},
+            {"name": "OTHER", "pins": ["S3.AO"]},
+        ],
+    }
+
+
+def test_custom_symbols_reuse_only_matching_pin_lists():
+    result = _encode(_custom_variants())
+    definitions = re.findall(r'\(symbol "(CircuitGen:custom_soil_sensor_[^"]+)"', result.content)
+    instances = re.findall(r'\(lib_id "(CircuitGen:custom_soil_sensor_[^"]+)"', result.content)
+    assert len(set(definitions)) == len(definitions) == 2
+    assert instances[0] == instances[2] != instances[1]
+    assert result.content.count("(exclude_from_sim yes) (in_bom yes) (on_board no)") == 5
+
+
+def test_custom_symbols_preserve_connections(cli, tmp_path):
+    _compare_xml(cli, tmp_path, _custom_variants())
 
 
 @pytest.fixture
@@ -164,13 +225,28 @@ def _compare_xml(cli, tmp_path, data, *, edit=False):
         cid, pin = ref.split(".")
         kind = components[cid]["type"]
         order = {"battery": "pn", "ac_source": "pn", "dc_source": "pn",
-                 "led": "ba", "diode": "ba", "npn": "BCE"}.get(kind, "ab")
+                 "led": "ba", "diode": "ba", "npn": "BCE", **NEW_PIN_ORDERS}.get(kind, "ab")
+        if kind == "ground":
+            return result.device_map[cid], "1"
+        if kind == "arduino_uno":
+            order = [*(f"D{i}" for i in range(14)), *(f"A{i}" for i in range(6)),
+                     "3V3", "5V", "VIN", "GND", "RESET"]
+        elif kind == "soil_sensor" or kind == "sensor_xyz":
+            order = components[cid]["pins"]
         return result.device_map[cid], str(order.index(pin) + 1)
 
     actual = {n.attrib["name"].removeprefix("/"):
               sorted((p.attrib["ref"], p.attrib["pin"]) for p in n.findall("node"))
               for n in xml.findall("./nets/net")}
-    assert actual == {result.net_map[n["name"]]: sorted(map(terminal, n["pins"])) for n in data["nets"]}
+    expected = {result.net_map[n["name"]]: sorted(map(terminal, n["pins"])) for n in data["nets"]}
+    # KiCad assigns a synthetic net to each unconnected pin. No source
+    # terminal may appear there, and no synthetic net may join two pins.
+    extras = actual.keys() - expected.keys()
+    connected = {pin for terminals in expected.values() for pin in terminals}
+    for name in extras:
+        assert name.startswith("unconnected-")
+        assert len(actual[name]) == 1 and actual[name][0] not in connected
+    assert {name: pins for name, pins in actual.items() if name not in extras} == expected
 
 
 def test_versioned_filter_connections(cli, tmp_path):
@@ -180,7 +256,7 @@ def test_versioned_filter_connections(cli, tmp_path):
 
 @pytest.mark.parametrize("example", [
     "led", "rc_low_pass", "wheatstone", "bridge_rectifier", "transistor_switch",
-    "parallel", "crossing",
+    "parallel", "crossing", "ne555", "noninverting_opamp", "controller",
 ])
 def test_kicad_extracts_source_connections(cli, tmp_path, example):
     if example == "crossing":

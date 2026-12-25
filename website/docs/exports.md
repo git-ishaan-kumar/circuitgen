@@ -109,18 +109,22 @@ JSON preserves structurally valid netlists, including custom components with exp
 | `resistor`, `capacitor`, `inductor` | Embedded symbols | Positive resistance, capacitance, or inductance |
 | `battery`, `dc_source` | Voltage source symbols | Ideal DC voltage in volts |
 | `ac_source` | AC symbol | Positive small-signal magnitude in volts and explicit phase in degrees |
-| `diode`, `led`, `npn` | Embedded symbols | Requires a device model, currently unsupported |
-| `switch` | Embedded symbol | Unsupported |
-| `ground` | Unsupported | Connected reference marker |
-| Other built-in types and custom components | Unsupported | Unsupported |
+| `diode`, `led`, `npn`, `pnp`, `nmos`, `pmos`, `opamp`, `ne555` | Embedded symbols | Requires a device model, currently unsupported |
+| `switch`, `lamp`, `fuse`, `current_source` | Embedded symbols | Unsupported |
+| `ground` | Local ground marker, excluded from BOM and board | Connected reference marker |
+| `arduino_uno` and custom components | Generic embedded symbols with named pins | Unsupported |
 
-An unsupported part stops the export. CircuitGen does not remove the part or substitute a different circuit.
+KiCad export uses the validated netlist and requires a layout CircuitGen can route. Unsupported parts stop SPICE export.
 
 ### KiCad
 
 Open the `.kicad_sch` file in KiCad's Schematic Editor. The exporter writes schematic format `20250114`. Tests with KiCad 10.0.9 compare the component values and connected terminals in KiCad's XML netlist with the original JSON.
 
 KiCad can assign a different reference to a part, for example `R1` for `Load`. Check `device_map` or the hidden `CircuitGen_ID` field. The embedded symbols use passive electrical pin types. KiCad may report library registration warnings. Check physical pin numbers, assign footprints, and review electrical pin types before PCB work.
+
+The NE555 uses the standard eight-pin package numbering. Generic transistors and op-amps use logical pin numbering that must be matched to the selected physical part. Ground markers retain the original net name and do not join separate nets.
+
+Arduino Uno and custom components export as editable blocks. Custom components use the explicit `pins` list to name their terminals. Pin numbers follow the declared pin order, or CircuitGen's registered order for the Uno. These are schematic numbers. Before using a block for PCB work, verify its physical pinout, assign a footprint, and enable it for board inclusion in KiCad.
 
 ### SPICE
 

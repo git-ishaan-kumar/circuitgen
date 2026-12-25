@@ -232,7 +232,7 @@ print(deck.net_map)
 ```
 
 - **JSON:** Preserves supplied component values, connections, and explicit pin lists. Structural validation runs without drawing the circuit.
-- **KiCad:** Creates an editable single-sheet schematic tested with KiCad 10.0.9. Supported types are `resistor`, `capacitor`, `inductor`, `diode`, `led`, `switch`, `battery`, `dc_source`, `ac_source`, and `npn`. Embedded symbols use logical pins and passive electrical types. Library registration warnings are expected. Review package pinouts and assign footprints separately.
+- **KiCad:** Creates an editable single-sheet schematic with embedded symbols. See the [export guide](./exports.md#component-support) for supported parts and pin numbering. Embedded symbols use passive electrical pin types, and KiCad may report library registration warnings. Review package pinouts and assign footprints separately.
 - **SPICE:** Exports positive R, C, and L values, ideal batteries and DC voltage sources, small-signal AC voltage sources, and connected ground markers. Each AC source needs a phase in degrees. The deck contains no analysis commands or semiconductor models. Export does not run a simulator.
 - **Images:** Use `image=ImageOptions(color="#336699", optimize=True)` for SVG, PNG, or PDF. Import `ImageOptions` from `circuitgen`.
 
