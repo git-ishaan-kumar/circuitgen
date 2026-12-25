@@ -154,7 +154,7 @@ drawing.save("report.pdf")
 
 SVG preserves vector lines and text. PNG is a bitmap, and PDF contains a rasterized schematic. The [customization guide](/docs/customization) covers separate colors for components, wires, and text.
 
-CircuitGen 1.2.0 adds [JSON, KiCad, and SPICE exports](/docs/exports). Keep a copy of the LED netlist or open the circuit in KiCad with these commands.
+CircuitGen also supports [JSON, KiCad, and SPICE exports](/docs/exports). Keep a copy of the LED netlist or open the circuit in KiCad with these commands.
 
 ```sh
 circuit export led.json -o led-copy.json

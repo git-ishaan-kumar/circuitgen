@@ -194,7 +194,7 @@ To avoid writing the initial file, pass `output=None` to `generate()` or `from_n
 
 ## Export a netlist
 
-CircuitGen 1.2.0 adds `export_netlist()` for file output and `encode_netlist()` for in-memory output. Both accept a netlist dictionary, including `result.netlist` from `generate()`. To request a dictionary without rendering an image, call `generate_netlist(prompt, provider=..., model=...)` with the same provider credentials.
+Use `export_netlist()` to write a netlist in a selected format or `encode_netlist()` to return the encoded content in memory. Both accept a netlist dictionary, including `result.netlist` from `generate()`. To request a dictionary without rendering an image, call `generate_netlist(prompt, provider=..., model=...)` with the same provider credentials.
 
 The following example uses `led.json` and the [RC low-pass filter](/docs/examples#rc-low-pass-filter). It runs offline.
 

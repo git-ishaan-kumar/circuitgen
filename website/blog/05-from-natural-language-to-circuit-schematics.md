@@ -126,7 +126,7 @@ Structural validation checks the netlist format and references. ERC reports sele
 
 ## Export the reviewed circuit
 
-Keep the reviewed JSON to reproduce the circuit without another provider request. Use `circuit render` to create SVG, PNG, or PDF drawings. CircuitGen 1.2.0 also supports [JSON, KiCad, and SPICE output](/docs/exports) through `circuit export`.
+Keep the reviewed JSON to reproduce the circuit without another provider request. Use `circuit render` to create SVG, PNG, or PDF drawings. The [`circuit export` command](/docs/exports) also supports JSON, KiCad, and SPICE output.
 
 ```sh
 circuit export switch.json -o reviewed.json

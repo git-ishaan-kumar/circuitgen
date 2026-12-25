@@ -75,7 +75,7 @@ After rendering, choose **Open schematic**, **View netlist**, **Render another**
 
 ## Interactive export
 
-CircuitGen 1.2.0 adds JSON, KiCad, and SPICE to the three image formats. See the [export guide](./exports.md) for component support and options.
+The interactive CLI can export SVG, PNG, PDF, JSON, KiCad, and SPICE. See the [export guide](./exports.md) for component support and format-specific options.
 
 Set **Settings → Output → Default export format** to SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). **Generate** and both **Render** input methods preselect this format and list it first. Selecting a different format updates the suggested filename extension for this operation only. A manually entered extension must match the selection.
 
@@ -172,7 +172,7 @@ Rendering is offline. It applies saved schematic appearance settings and does no
 
 ### Export a netlist
 
-CircuitGen 1.2.0 adds `circuit export`. Download the LED and [RC low-pass filter](/docs/examples#rc-low-pass-filter) examples and run these commands in the download directory.
+Use `circuit export` to save a netlist in any supported format. Download the LED and [RC low-pass filter](/docs/examples#rc-low-pass-filter) examples and run these commands in the download directory.
 
 ```sh
 circuit export led.json -o led.kicad_sch

@@ -20,7 +20,7 @@ CircuitGen can export a JSON netlist as an editable KiCad schematic or a SPICE c
 
 <!-- truncate -->
 
-These commands use CircuitGen 1.2.0. All steps use a local netlist and require no AI provider.
+These commands use a local netlist and require no AI provider.
 
 ## Loaded voltage divider
 

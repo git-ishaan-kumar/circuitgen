@@ -17,9 +17,7 @@ description: Export CircuitGen netlists as JSON, editable KiCad schematics, SPIC
   </ul>
 </div>
 
-:::info CircuitGen 1.2.0
-CircuitGen 1.2.0 supports all six export formats. JSON, KiCad, and SPICE exports use existing netlists and do not require an AI provider.
-:::
+CircuitGen supports six export formats. JSON, KiCad, and SPICE exports use existing netlists and do not require an AI provider.
 
 ## Choose a format
 
@@ -108,7 +106,7 @@ The deck contains no analysis commands or external models. Add analysis commands
 
 ## Playground
 
-Open the [Playground](https://circuitgen.vercel.app/playground), load a built-in example or import a UTF-8 JSON file, and select **Render**. Downloads require an up-to-date preview. The menu groups KiCad with schematics and SPICE with netlists when the backend supports engineering exports. The hosted 1.1.0 backend offers SVG, PNG, PDF, and JSON until its package is updated.
+Open the [Playground](https://circuitgen.vercel.app/playground), load a built-in example or import a UTF-8 JSON file, and select **Render**. Downloads require an up-to-date preview. The menu groups KiCad with schematics and SPICE with netlists.
 
 Image [appearance settings](./customization.md) affect SVG, PNG, and PDF. Engineering files use circuit data independently of preview colors and zoom.
 

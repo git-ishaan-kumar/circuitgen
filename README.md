@@ -104,7 +104,7 @@ See the [command-line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/
 
 ## Engineering exports
 
-CircuitGen 1.2.0 exports existing JSON netlists without an AI provider. For example, export the included RC low-pass filter in each supported format:
+Export an existing JSON netlist in any supported format without configuring an AI provider. For example, export the included RC low-pass filter:
 
 ```bash
 circuit export examples/rc_low_pass.json -o filter.svg
@@ -115,7 +115,7 @@ circuit export examples/rc_low_pass.json -o filter.kicad_sch
 circuit export examples/rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0
 ```
 
-Keep the JSON for reuse in CircuitGen. Open the schematic in KiCad to edit the wiring. The SPICE file contains devices and nodes for an external simulator. Add analysis commands before `.end`. Component support and options are in the [export guide](https://git-ishaan-kumar.github.io/circuitgen/docs/exports).
+The JSON file remains a CircuitGen netlist that can be edited and exported again. Open the KiCad file in KiCad to edit the schematic. The SPICE file contains device and node definitions for an external simulator; add analysis commands before `.end` to run a simulation. See the [export guide](https://git-ishaan-kumar.github.io/circuitgen/docs/exports) for component support and format-specific options.
 
 ## Documentation
 

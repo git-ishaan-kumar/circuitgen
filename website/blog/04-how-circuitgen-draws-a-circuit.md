@@ -160,7 +160,7 @@ The default router compares a bounded set of candidates. It can also refine a ve
 
 ## Netlist and schematic files
 
-CircuitGen 1.2.0 also exports JSON, KiCad, and SPICE. JSON preserves the input fields. The KiCad exporter uses the general router to place editable symbols and connect their pins. The SPICE exporter reads the validated terminal groups directly, so changing a wire bend has no effect on the deck.
+CircuitGen also exports JSON, KiCad, and SPICE. JSON preserves the input fields. The KiCad exporter uses the general router to place editable symbols and connect their pins. The SPICE exporter reads the validated terminal groups directly, so changing a wire bend has no effect on the deck.
 
 ```sh
 circuit export filter.json -o filter-copy.json

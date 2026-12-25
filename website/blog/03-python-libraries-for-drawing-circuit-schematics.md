@@ -22,7 +22,7 @@ Python tools for drawing circuit schematics differ in how they represent compone
 
 I develop CircuitGen and rendered the CircuitGen example locally. The examples for the other tools follow their project documentation. I did not run those examples or benchmark the tools.
 
-The comparison covers [Schemdraw 0.23](https://pypi.org/project/schemdraw/0.23/), [Lcapy 1.27.1](https://pypi.org/project/lcapy/1.27.1/), [SKiDL 3.0.0](https://pypi.org/project/skidl/3.0.0/), [schematizer 0.3.0](https://pypi.org/project/schematizer/0.3.0/), KiCad 10, and CircuitGen 1.2.0. The KiCad and SPICE examples use exporters added in 1.2.0.
+The comparison covers [Schemdraw 0.23](https://pypi.org/project/schemdraw/0.23/), [Lcapy 1.27.1](https://pypi.org/project/lcapy/1.27.1/), [SKiDL 3.0.0](https://pypi.org/project/skidl/3.0.0/), [schematizer 0.3.0](https://pypi.org/project/schematizer/0.3.0/), KiCad 10, and CircuitGen. The KiCad and SPICE examples use CircuitGen's engineering exporters.
 
 ## Circuit representations
 
