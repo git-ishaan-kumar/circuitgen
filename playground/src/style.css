@@ -110,6 +110,11 @@ body.panning { cursor:grabbing; user-select:none; }
 .toast { position:fixed; z-index:30; left:50%; bottom:18px; transform:translateX(-50%); padding:7px 11px; border:1px solid var(--border); border-radius:4px; background:var(--surface); color:var(--text); font-size:11px; }
 .modal-backdrop { position:fixed; z-index:20; inset:0; padding:18px; display:grid; place-items:center; background:#0007; }
 .settings-modal { width:min(440px,100%); max-height:min(90vh,680px); overflow:auto; padding:17px 19px 14px; border:1px solid var(--border); border-radius:4px; background:var(--surface); }
+.bom-modal { width:min(720px, calc(100% - 24px)); color:var(--text); }
+.bom-modal::backdrop { background:#0008; }
+.bom-table { overflow-x:auto; }
+.bom-table table { border-collapse:collapse; width:100%; font-size:12px; }
+.bom-table th,.bom-table td { padding:6px 8px; text-align:left; border-bottom:1px solid var(--border-soft); overflow-wrap:anywhere; }
 .modal-header { height:34px; margin-bottom:4px; display:flex; align-items:center; justify-content:space-between; }
 .modal-header h2 { margin:0; font-size:15px; font-weight:600; }
 .settings-help { margin:2px 0 10px; color:var(--muted); font-size:11px; line-height:1.45; }

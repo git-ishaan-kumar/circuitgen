@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod } from "monaco-editor";
 import * as monaco from "monaco-editor";
+import BomPanel from "./BomPanel";
 import { canDownload, downloads, downloadPayload, importNetlist, parseNetlist, previewAppearanceFor, downloadFilename, type DownloadFormat } from "./exportPayload";
 
 loader.config({ monaco });
@@ -31,7 +32,7 @@ type RenderPayload = {
     optimize: boolean;
   };
 };
-type RenderResult = { netlist_exports?: boolean; svg: string; electrical: { summary?: { errors?: number; warnings?: number; info?: number }; issues?: unknown[] } | null; engine_version: string; duration_ms: number };
+type RenderResult = { bom_available?: boolean; netlist_exports?: boolean; svg: string; electrical: { summary?: { errors?: number; warnings?: number; info?: number }; issues?: unknown[] } | null; engine_version: string; duration_ms: number };
 type ApiError = { code: string; message: string; diagnostics?: { message: string; line?: number; column?: number; path?: string }[] };
 type IconName = "github" | "moon" | "sun" | "examples" | "upload" | "sliders" | "format" | "play" | "copy" | "download" | "zoomIn" | "zoomOut" | "hand" | "reset" | "file" | "close" | "chevron";
 
@@ -193,6 +194,7 @@ export default function App() {
   const [electricalOpen, setElectricalOpen] = useState(false);
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [bomSelection, setBomSelection] = useState<{ snapshot: RenderResult; format: "csv" | "json" } | null>(null);
   const [importing, setImporting] = useState(false);
   const [exportNotice, setExportNotice] = useState("");
   const [spiceOpen, setSpiceOpen] = useState(false);
@@ -643,6 +645,15 @@ export default function App() {
               <span className="download-menu-label">Netlist</span>
               {downloadItem("json")}
               {rendered?.netlist_exports && downloadItem("spice")}
+              {rendered?.bom_available && <>
+                <div className="menu-divider" />
+                <span className="download-menu-label">Bill of materials (BOM)</span>
+                {(["csv", "json"] as const).map(format => <button key={format} role="menuitem"
+                  disabled={!schematicAvailable} onClick={() => {
+                    setDownloadsOpen(false);
+                    setBomSelection({ snapshot: rendered, format });
+                  }}><Icon name="file" size={14} />{format.toUpperCase()}<span>.{format}</span></button>)}
+              </>}
               {exporting ? <p role="status">Preparing download...</p>
                 : !schematicAvailable ? <p>Render a valid netlist to enable downloads.</p>
                 : exportNotice && !spiceOpen && <p role="alert">{exportNotice}</p>}
@@ -713,6 +724,9 @@ export default function App() {
 
       {message && <div className="toast" role="status" aria-live="polite">{message}</div>}
 
+      {bomSelection && bomSelection.snapshot === rendered && schematicAvailable && successfulPayloadRef.current &&
+        <BomPanel netlist={successfulPayloadRef.current.netlist} format={bomSelection.format}
+          close={() => setBomSelection(null)} />}
       {spiceOpen && <dialog ref={spiceDialog} className="settings-modal spice-modal" aria-labelledby="spice-title"
         onCancel={event => { event.preventDefault(); if (!exporting) setSpiceOpen(false); }}>
         <form

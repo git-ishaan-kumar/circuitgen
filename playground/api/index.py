@@ -321,6 +321,7 @@ async def render_endpoint(request: Request):
             "electrical": result.electrical_report.as_dict() if result.electrical_report else None,
             "engine_version": __version__,
             "netlist_exports": hasattr(circuitgen, "encode_netlist"),
+            "bom_available": hasattr(circuitgen, "bom"),
             "duration_ms": elapsed_ms,
         })
         if len(response.body) > MAX_RENDER_RESPONSE_BYTES:
@@ -328,6 +329,29 @@ async def render_endpoint(request: Request):
         return _security_headers(response)
     except PlaygroundError as exc:
         return _error_response(exc)
+
+
+@app.post("/api/bom")
+async def bom_endpoint(request: Request):
+    try:
+        payload = await _read_json(request)
+        if not isinstance(payload, dict) or "netlist" not in payload or set(payload) - {"netlist", "series"}:
+            raise PlaygroundError(422, "invalid_request", "Supply a netlist and optional series.")
+        series = payload.get("series")
+        if series not in (None, "E6", "E12", "E24", "E96"):
+            raise PlaygroundError(422, "invalid_option", "Choose E6, E12, E24, or E96.")
+        if not hasattr(circuitgen, "bom"):
+            raise PlaygroundError(503, "bom_unavailable", "This backend does not support BOM generation yet.")
+        netlist = _validate_netlist(payload["netlist"])
+        result = circuitgen.bom(netlist, series=series)
+        return _security_headers(JSONResponse({
+            "bom": json.loads(circuitgen.bom_json(result)),
+            "csv": circuitgen.bom_csv(result),
+        }))
+    except PlaygroundError as exc:
+        return _error_response(exc)
+    except ValueError:
+        return _error_response(PlaygroundError(422, "invalid_netlist", "Could not build a BOM from this netlist."))
 
 
 def _spice_options(raw: Any):

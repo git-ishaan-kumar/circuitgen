@@ -59,3 +59,14 @@ After publication, update the exact pin to `circuitgen==1.2.0` in a separate rel
 3. Import the JSON download and render it. Change a component value and confirm that downloads stay disabled until the new render succeeds. Repeat while an export is pending and verify that the stale response produces no file.
 4. Try SPICE with the LED example. Check the missing-model diagnostic and confirm the preview stays available. Try importing a non-JSON file and a file over 64 KiB.
 5. Repeat at mobile width and in both themes. Check keyboard navigation, scrolling and the SPICE dialog. Repeat on the hosted site after an authorized deployment.
+
+### Bill of materials
+
+Render a netlist, then open **Download** and choose **CSV** or **JSON** under
+**Bill of materials (BOM)**. Review the parts, unknown components, and exclusions,
+choose an optional preferred-value series, and download the selected format.
+After editing the netlist, render again to refresh the BOM.
+
+The Playground enables this feature when its backend runs a CircuitGen build
+with the BOM API. For local development, point PYTHONPATH at the checkout src
+directory. The hosted dependency pin is updated during release preparation.

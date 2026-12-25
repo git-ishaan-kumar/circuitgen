@@ -27,6 +27,23 @@ def body(netlist: dict | None = None, **extra) -> dict:
     return {"netlist": example() if netlist is None else netlist, **extra}
 
 
+@pytest.mark.skipif(not hasattr(circuitgen, "bom"), reason="Requires the checkout BOM engine")
+def test_bom_matches_shared_serializers():
+    result = circuitgen.bom(example(), series="E24")
+    response = CLIENT.post("/api/bom", json=body(series="E24"))
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "bom": json.loads(circuitgen.bom_json(result)),
+        "csv": circuitgen.bom_csv(result),
+    }
+
+
+@pytest.mark.parametrize("extra", [{"series": "E48"}, {"format": "svg"}, {"series": []}])
+def test_bom_rejects_unsupported_options(extra):
+    assert CLIENT.post("/api/bom", json=body(**extra)).status_code == 422
+
+
 def test_render_returns_svg_erc_version_and_duration_without_saving():
     response = CLIENT.post("/api/render", json=body())
 
