@@ -348,7 +348,8 @@ def _http_failure(exc: urllib.error.HTTPError, provider: str) -> ProviderRequest
 
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str],
-               provider: str, *, timeout: float = 120) -> dict[str, Any]:
+               provider: str, *, timeout: float = 120,
+               response_limit: int | None = None) -> dict[str, Any]:
     req = urllib.request.Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -357,7 +358,10 @@ def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str],
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as res:
-            data = json.loads(res.read().decode("utf-8"))
+            body = res.read() if response_limit is None else res.read(response_limit + 1)
+            if response_limit is not None and len(body) > response_limit:
+                raise ProviderRequestError("AI response is too large", kind="bad_response")
+            data = json.loads(body.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise _http_failure(exc, provider) from None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -396,7 +400,8 @@ def _parse_netlist(raw: str, provider: str, *, clarify: bool = False) -> dict[st
     return decoded
 
 
-def _gemini(full_text: str, model: str, key: str, *, timeout: float = 120, clarify: bool = False) -> str:
+def _gemini(full_text: str, model: str, key: str, *, timeout: float = 120,
+            clarify: bool = False, edit: bool = False) -> str:
     payload = {
         "contents": [{"role": "user", "parts": [{"text": full_text}]}],
         "generationConfig": {
@@ -409,10 +414,13 @@ def _gemini(full_text: str, model: str, key: str, *, timeout: float = 120, clari
             ]},
         },
     }
+    if edit:
+        del payload["generationConfig"]["responseJsonSchema"]
     safe_model = urllib.parse.quote(model, safe="-._/")
     data = _post_json(
         f"https://generativelanguage.googleapis.com/v1beta/models/{safe_model}:generateContent",
         payload, {"x-goog-api-key": key}, "gemini", timeout=timeout,
+        **(_EDIT_RESPONSE_OPTIONS if edit else {}),
     )
     if data.get("promptFeedback", {}).get("blockReason"):
         raise RequestDecisionError("refused")
@@ -425,17 +433,20 @@ def _gemini(full_text: str, model: str, key: str, *, timeout: float = 120, clari
         raise ProviderRequestError("Gemini returned no usable text", kind="bad_response") from None
 
 
-def _anthropic(full_text: str, model: str, key: str, *, timeout: float = 120) -> str:
+def _anthropic(full_text: str, model: str, key: str, *, timeout: float = 120,
+               edit: bool = False) -> str:
     payload = {
         "model": model,
         "max_tokens": 8192,
         "temperature": 0,
-        "system": "Return only the requested JSON netlist. No markdown or commentary.",
+        "system": ("Return only the requested JSON object. No markdown or commentary."
+                   if edit else "Return only the requested JSON netlist. No markdown or commentary."),
         "messages": [{"role": "user", "content": full_text}],
     }
     data = _post_json(
         PROVIDERS["anthropic"]["url"], payload,
         {"x-api-key": key, "anthropic-version": "2023-06-01"}, "anthropic", timeout=timeout,
+        **(_EDIT_RESPONSE_OPTIONS if edit else {}),
     )
     if data.get("stop_reason") == "max_tokens":
         raise ProviderRequestError("Anthropic response was truncated; try a simpler circuit",
@@ -449,7 +460,8 @@ def _anthropic(full_text: str, model: str, key: str, *, timeout: float = 120) ->
     return raw
 
 
-def _openai_compatible(full_text: str, provider: str, model: str, key: str, *, timeout: float = 120) -> str:
+def _openai_compatible(full_text: str, provider: str, model: str, key: str, *,
+                       timeout: float = 120, edit: bool = False) -> str:
     payload = {
         "model": model,
         "messages": [
@@ -460,6 +472,7 @@ def _openai_compatible(full_text: str, provider: str, model: str, key: str, *, t
     data = _post_json(
         PROVIDERS[provider]["url"], payload,
         {"Authorization": f"Bearer {key}"}, provider, timeout=timeout,
+        **(_EDIT_RESPONSE_OPTIONS if edit else {}),
     )
     try:
         choice = data["choices"][0]
@@ -475,6 +488,27 @@ def _openai_compatible(full_text: str, provider: str, model: str, key: str, *, t
         raise TypeError("No text content")
     except (KeyError, IndexError, TypeError) as exc:
         raise ProviderRequestError(f"{provider} returned no usable text", kind="bad_response") from None
+
+
+_EDIT_RESPONSE_OPTIONS = {"response_limit": 1024 * 1024}
+
+
+def _provider_credentials(provider: str | None, model: str | None,
+                          api_key: str | None) -> tuple[str, str, str]:
+    if not isinstance(provider, str) or not provider.strip():
+        raise CircuitError("Choose an AI provider")
+    provider = ALIASES.get(provider.strip().lower(), provider.strip().lower())
+    if provider not in PROVIDERS:
+        raise CircuitError(
+            f"Unsupported AI provider: {provider}. Available: {', '.join(list_providers())}"
+        )
+    if not isinstance(model, str) or not model.strip():
+        raise CircuitError("Choose a model ID")
+    key_name = PROVIDERS[provider]["key"]
+    key, _ = resolve_api_key(key_name, api_key)
+    if not key:
+        raise CircuitError(f"{key_name} is not set")
+    return provider, model.strip(), key
 
 
 def generate_netlist(
@@ -497,21 +531,7 @@ def generate_netlist(
         raise ClarificationRequired(decision.question, decision.assumption)
     if not 0 < timeout <= 600:
         raise ValueError("Request timeout must be greater than 0 and at most 600 seconds")
-    if not isinstance(provider, str) or not provider.strip():
-        raise CircuitError("Choose an AI provider")
-    provider = ALIASES.get(provider.strip().lower(), provider.strip().lower())
-    if provider not in PROVIDERS:
-        raise CircuitError(
-            f"Unsupported AI provider: {provider}. Available: {', '.join(list_providers())}"
-        )
-    settings = PROVIDERS[provider]
-    if not isinstance(model, str) or not model.strip():
-        raise CircuitError("Choose a model ID")
-    chosen_model = model.strip()
-
-    key, _ = resolve_api_key(settings["key"], api_key)
-    if not key:
-        raise CircuitError(f"{settings['key']} is not set")
+    provider, chosen_model, key = _provider_credentials(provider, model, api_key)
 
     full_text = PROMPT + user_prompt
     full_text += ('\nIf the request is unrelated to circuits, return only {"status":"out_of_scope"}.'
