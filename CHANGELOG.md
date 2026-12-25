@@ -2,6 +2,16 @@
 
 All notable changes to CircuitGen are documented in this file.
 
+## [1.2.1] - 2026-12-25
+
+Patch release with updated package documentation and versioned documentation navigation.
+
+### Documentation
+
+- Added a documentation version selector with archived guides for `1.0.0`, `1.0.1`, `1.1.0`, and `1.2.0`.
+- Kept the current guides at the stable `/docs` routes and added instructions for archiving future documentation versions.
+- Updated the README export guide with clearer descriptions of JSON, KiCad, and SPICE output.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added
@@ -170,7 +180,9 @@ Initial public prerelease of CircuitGen, originally developed as SchemAI.
 
 - Established automated engine tests and expanded validation coverage.
 
-[Unreleased]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/git-ishaan-kumar/circuitgen/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/git-ishaan-kumar/circuitgen/compare/v0.2.0...v1.0.0
