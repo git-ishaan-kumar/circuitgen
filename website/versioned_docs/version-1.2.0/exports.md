@@ -1,0 +1,128 @@
+---
+title: Exports
+description: Export CircuitGen netlists as JSON, editable KiCad schematics, SPICE decks, SVG, PNG, or PDF. Check component support and resolve export errors.
+---
+
+# Exports
+
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-4 min</span></div>
+
+<div className="docs-tldr">
+  <strong>TL;DR</strong>
+  <ul>
+    <li><strong>Drawings:</strong> Use SVG, PNG, or PDF for reports and documentation.</li>
+    <li><strong>Editable files:</strong> Save JSON to reload a circuit in CircuitGen or export a KiCad schematic to edit its symbols and wires.</li>
+    <li><strong>Simulation:</strong> Select a reference net and supply a phase for each AC source. Run the exported deck in an external simulator.</li>
+    <li><strong>Offline use:</strong> Run <code>circuit export</code> on a JSON file or call <code>export_netlist()</code> with a Python dictionary.</li>
+  </ul>
+</div>
+
+:::info CircuitGen 1.2.0
+CircuitGen 1.2.0 supports all six export formats. JSON, KiCad, and SPICE exports use existing netlists and do not require an AI provider.
+:::
+
+## Choose a format
+
+| Format | Extension | Contents |
+| --- | --- | --- |
+| SVG | `.svg` | Vector symbols, wires, and text |
+| PNG | `.png` | Bitmap image |
+| PDF | `.pdf` | Document containing a rasterized schematic |
+| JSON | `.json` | CircuitGen components, values, optional pin declarations, and nets |
+| KiCad | `.kicad_sch` | Editable single-sheet schematic with embedded symbols |
+| SPICE | `.cir` | Device statements and numbered nodes for external analysis |
+
+CircuitGen reads [JSON netlists](./netlists.md). Keep the source JSON to regenerate a circuit. Changes made in KiCad or a SPICE editor cannot be imported back into CircuitGen.
+
+## Export a circuit
+
+Download the [RC low-pass filter](./examples.md#rc-low-pass-filter) and open a terminal in the download folder. This example uses all six formats without an AI provider.
+
+```sh
+circuit validate rc_low_pass.json
+circuit export rc_low_pass.json -o filter.svg
+circuit export rc_low_pass.json -o filter.png
+circuit export rc_low_pass.json -o filter.pdf
+circuit export rc_low_pass.json -o filter.json
+circuit export rc_low_pass.json -o filter.kicad_sch
+circuit export rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0
+```
+
+The extension selects the format. For an extensionless path, specify `--format`, for example `circuit export filter.json --format svg -o figure`. CircuitGen writes `figure` exactly as supplied. If both the format and extension are present, they must agree. Existing files require `--force`.
+
+In the interactive CLI, choose **Generate** or **Render** and select **Export format**. The first choice is the default from **Settings → Output**. Changing the selection for one file leaves the saved default unchanged. For JSON, KiCad, or SPICE, check the destination and select **Save export**.
+
+### Python
+
+```python
+from circuitgen import SpiceOptions, encode_netlist, export_netlist, load_netlist
+
+data = load_netlist("rc_low_pass.json")
+sheet = export_netlist(data, output="editable.kicad_sch")
+deck = encode_netlist(
+    data,
+    output_format="spice",
+    spice=SpiceOptions(reference_net="RETURN", ac_phase_degrees={"V1": 0}),
+)
+
+print(sheet.device_map)
+print(deck.net_map)
+print(deck.content)
+for finding in deck.diagnostics:
+    print(finding.code, finding.message)
+```
+
+`export_netlist()` saves a file and returns an `ExportResult`. Set `overwrite=True` to replace it. `encode_netlist()` returns the same encoded content in memory. PNG and PDF produce bytes. The other formats produce text.
+
+For AI input, review the dictionary returned by `generate_netlist()` before exporting. A single dictionary can supply multiple exports without repeating the provider request. See the [Python API](/api#export-netlist) and [CLI options](./command-line.md#export-a-netlist).
+
+## Component support
+
+JSON preserves structurally valid netlists, including custom components with explicit pins. Images use the [symbol catalog](./components.md) and require a layout that CircuitGen can draw. KiCad and SPICE support specific component types.
+
+| CircuitGen type | KiCad | SPICE |
+| --- | --- | --- |
+| `resistor`, `capacitor`, `inductor` | Embedded symbols | Positive resistance, capacitance, or inductance |
+| `battery`, `dc_source` | Voltage source symbols | Ideal DC voltage in volts |
+| `ac_source` | AC symbol | Positive small-signal magnitude in volts and explicit phase in degrees |
+| `diode`, `led`, `npn` | Embedded symbols | Requires a device model, currently unsupported |
+| `switch` | Embedded symbol | Unsupported |
+| `ground` | Unsupported | Connected reference marker |
+| Other built-in types and custom components | Unsupported | Unsupported |
+
+An unsupported part stops the export. CircuitGen does not remove the part or substitute a different circuit.
+
+### KiCad
+
+Open the `.kicad_sch` file in KiCad's Schematic Editor. The exporter writes schematic format `20250114`. Tests with KiCad 10.0.9 compare the component values and connected terminals in KiCad's XML netlist with the original JSON.
+
+KiCad can assign a different reference to a part, for example `R1` for `Load`. Check `device_map` or the hidden `CircuitGen_ID` field. The embedded symbols use passive electrical pin types. KiCad may report library registration warnings. Check physical pin numbers, assign footprints, and review electrical pin types before PCB work.
+
+### SPICE
+
+The reference net becomes node `0`. Specify its exact name or connect a `ground` component. All ground markers and any explicit selection must agree. A name such as `GND` alone does not select the reference.
+
+The filter uses `RETURN` and a 1 V AC source. `--ac-phase V1=0` sets its phase to zero degrees. Repeat `--ac-phase` for each additional AC source. The exporter uses zero DC bias for these sources. It does not generate transient waveforms.
+
+The deck contains no analysis commands or external models. Add analysis commands to a working copy before `.end`. Independent checks with ngspice 44.2 and 47 covered a DC operating point and an AC cutoff. Use `net_map` to find the node number for each measurement.
+
+## Playground
+
+Open the [Playground](https://circuitgen.vercel.app/playground), load a built-in example or import a UTF-8 JSON file, and select **Render**. Downloads require an up-to-date preview. The menu groups KiCad with schematics and SPICE with netlists when the backend supports engineering exports. The hosted 1.1.0 backend offers SVG, PNG, PDF, and JSON until its package is updated.
+
+Image [appearance settings](./customization.md) affect SVG, PNG, and PDF. Engineering files use circuit data independently of preview colors and zoom.
+
+## Export errors
+
+| Diagnostic | Action |
+| --- | --- |
+| `format_conflict` | Match the filename extension to the requested format. |
+| `already_exists` | Choose another destination or explicitly allow replacement. |
+| `invalid_netlist` | Check component IDs, pin references, and net membership. |
+| `unsupported_component` or `missing_model` | Check the support table. Keep JSON if a part has no engineering representation. |
+| `missing_field` or `invalid_reference` | Check the reference net and the phase of every AC source. |
+| `invalid_value` | Check the quantity and unit for the component type. |
+
+In Python, catch `ExportError` and inspect `exc.diagnostic`. For machine-readable CLI output, add `--json`. The file format still comes from the output path or `--format`.
+
+A successful SPICE export can include `floating_net` or `dangling_net` warnings. Inspect those connections before simulation. Structural validation and [electrical checks](./command-line.md#check-electrical-rules) do not establish that a physical circuit will work.

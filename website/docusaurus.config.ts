@@ -121,6 +121,10 @@ const config: Config = {
           routeBasePath: 'docs',
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/git-ishaan-kumar/circuitgen/edit/main/website/',
+          lastVersion: 'current',
+          versions: {
+            current: {label: '1.2.1'},
+          },
         },
         sitemap: {
           filename: 'sitemap.xml',
@@ -179,6 +183,7 @@ const config: Config = {
         src: 'img/icon.svg',
       },
       items: [
+        {type: 'docsVersionDropdown', position: 'right'},
         {to: '/docs/getting-started', label: 'Docs', position: 'right'},
         {to: '/api', label: 'API', position: 'right'},
         {to: '/blog', label: 'Blog', position: 'right'},
