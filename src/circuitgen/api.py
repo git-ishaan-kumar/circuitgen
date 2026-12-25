@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .ai import generate_netlist, list_providers
+from ._edit import EditResult, propose_edit
 from .erc import ERCReport, check_model
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic, normalize_format
@@ -83,6 +84,27 @@ def validate(data: dict[str, Any]) -> ValidationResult:
                                 electrical_report=check_model(model))
     except (CircuitError, ValueError, TypeError, KeyError) as exc:
         return ValidationResult(valid=False, errors=[str(exc)], model=None)
+
+
+# EDITING
+
+
+def edit(
+    netlist: dict[str, Any],
+    instruction: str,
+    *,
+    provider: str,
+    model: str,
+    api_key: str | None = None,
+    timeout: float = 120,
+) -> EditResult:
+    """Send an existing netlist and instruction to a provider and validate its proposal.
+
+    The result contains a separate candidate, a change list, and an electrical
+    report. Export the candidate separately after reviewing it.
+    """
+    return propose_edit(netlist, instruction, provider=provider, model=model,
+                        api_key=api_key, timeout=timeout)
 
 
 # RENDERING

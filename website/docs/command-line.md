@@ -204,6 +204,21 @@ Exit code `0` means the file was saved. Export or input failures return `1`. Arg
 
 See the [supported components and format limits](/docs/exports#component-support). Run `circuit erc` separately for electrical checks.
 
+### Edit a netlist
+
+Use `circuit edit` to propose changes to an existing JSON netlist. The configured provider receives the netlist and the instruction. The command validates the candidate and saves it to a separate destination.
+
+```bash
+circuit edit rc_low_pass.json "Change R1 to 3.3 kOhm" --provider gemini --model YOUR_MODEL_ID -o edited.json
+circuit validate edited.json
+```
+
+The command uses a saved provider and manual model when available. It never prompts for confirmation. Use a new destination or pass `--force` to replace an existing output. The input file cannot be the destination.
+
+The same formats and format-specific options as `circuit export` apply. Use `--json` for a structured report that includes changes and electrical findings. Use `--stdin` in place of the input filename to read a netlist from a pipe, and `-o -` to write only the candidate JSON to stdout. In that mode, change summaries and diagnostics go to stderr.
+
+Review the changes and electrical findings before using the circuit. Structural validation does not verify circuit behavior.
+
 ### Validate a netlist
 
 ```sh

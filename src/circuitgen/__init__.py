@@ -9,6 +9,7 @@ from .api import (
     CircuitResult,
     NetlistRenderError,
     ValidationResult,
+    edit,
     from_netlist,
     generate,
     list_providers,
@@ -17,7 +18,7 @@ from .api import (
     validate,
 )
 from .engine import CircuitError, CircuitModel
-from .ai import (ClarificationRequired, NetlistGenerationError,
+from .ai import (ClarificationRequired, NetlistGenerationError, ProviderRequestError,
                  RequestDecision, RequestDecisionError, decide_request, generate_netlist)
 from .export import SchematicStyle
 from ._exports import (
@@ -25,6 +26,7 @@ from ._exports import (
     encode_netlist, export_netlist,
 )
 from ._netlist_json import load_netlist
+from ._edit import EditChange, EditProposalError, EditResult, EditValidationError
 
 __all__ = [
     "CircuitResult",
@@ -32,6 +34,12 @@ __all__ = [
     "ValidationResult",
     "from_netlist",
     "generate",
+    "edit",
+    "EditChange",
+    "EditProposalError",
+    "EditResult",
+    "EditValidationError",
+    "ProviderRequestError",
     "generate_netlist",
     "load_netlist",
     "encode_netlist",

@@ -137,6 +137,27 @@ def build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
     export_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    edit_parser = subparsers.add_parser(
+        "edit", help="Propose changes to an existing netlist using an AI provider.")
+    edit_inputs = edit_parser.add_mutually_exclusive_group(required=True)
+    edit_inputs.add_argument("input", nargs="?", help="UTF-8 JSON netlist file.")
+    edit_inputs.add_argument("--stdin", action="store_true", help="Read the netlist from stdin.")
+    edit_parser.add_argument("instruction", help="Describe the changes to make.")
+    edit_parser.add_argument("--provider", help="AI provider ID; required unless saved in Settings.")
+    edit_parser.add_argument("--model", help="Exact model ID; required unless saved in Settings.")
+    edit_parser.add_argument("-o", "--output", required=True,
+                             help="Destination filename, or - for JSON on stdout.")
+    edit_parser.add_argument("--format", help="svg, png, pdf, json, kicad, or spice.")
+    edit_parser.add_argument("--force", action="store_true", help="Replace an existing destination file.")
+    edit_parser.add_argument("--reference-net", help="SPICE node 0.")
+    edit_parser.add_argument("--ac-phase", action="append", metavar="ID=DEGREES",
+                             help="SPICE small-signal phase. Repeat for each AC voltage source.")
+    edit_parser.add_argument("--color", help="Image ink color in six-digit hex.")
+    edit_parser.add_argument("--optimize", action="store_true", help="Optimize image layout.")
+    edit_parser.add_argument("--json", action="store_true", help="Print structured edit status to stdout.")
+    edit_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
+    edit_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
@@ -157,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument(
         "topic",
         nargs="?",
-        choices=("generate", "render", "export", "validate", "erc", "symbols", "config"),
+        choices=("generate", "render", "export", "edit", "validate", "erc", "symbols", "config"),
     )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
@@ -246,6 +267,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command in ("generate", "render", "export", "validate", "erc"):
         return _run_direct(args, parser)
 
+    if args.command == "edit":
+        return _run_edit(args)
+
     if args.command == "symbols":
         from circuitgen import list_symbols
         if getattr(args, "json", False):
@@ -325,10 +349,19 @@ def _read_netlist(args: argparse.Namespace) -> dict[str, Any]:
 def _generate_draft(args: argparse.Namespace, description: str, config: Any,
                     actual_model: list[str]) -> dict[str, Any]:
     from circuitgen.ai import generate_netlist
-    from circuitgen.tui.services.credentials import CredentialService
 
     if not description.strip():
         raise ValueError("Enter a circuit description.")
+    provider, model, key = _configured_provider(args, config)
+    return generate_netlist(description, provider=provider, model=model, api_key=key,
+                            retry_transient=config.retry_transient,
+                            clarify=config.essential_clarifications,
+                            timeout=config.request_timeout, on_model=actual_model.append)
+
+
+def _configured_provider(args: argparse.Namespace, config: Any) -> tuple[str, str, str | None]:
+    from circuitgen.tui.services.credentials import CredentialService
+
     provider = args.provider or config.default_provider
     model = args.model or (config.explicit_model if provider == config.default_provider
                            and config.model_mode == "manual" else None)
@@ -337,10 +370,7 @@ def _generate_draft(args: argparse.Namespace, description: str, config: Any,
     if not model:
         raise ValueError("Choose a model with --model or in Settings.")
     key, _ = CredentialService.resolve_key(provider)
-    return generate_netlist(description, provider=provider, model=model, api_key=key,
-                            retry_transient=config.retry_transient,
-                            clarify=config.essential_clarifications,
-                            timeout=config.request_timeout, on_model=actual_model.append)
+    return provider, model, key
 
 
 def _ac_phases(entries: Sequence[str]) -> dict[str, float]:
@@ -363,9 +393,94 @@ def _ac_phases(entries: Sequence[str]) -> dict[str, float]:
     return phases
 
 
+def _export_options(args: argparse.Namespace) -> tuple[Any, Any]:
+    from circuitgen import ImageOptions, SpiceOptions
+
+    image = None
+    if args.color is not None or args.optimize:
+        image = ImageOptions(optimize=args.optimize, color=args.color if args.color is not None else "#000000")
+    spice = None
+    if args.reference_net is not None or args.ac_phase:
+        spice = SpiceOptions(args.reference_net, _ac_phases(args.ac_phase or ()))
+    return image, spice
+
+
+def _run_edit(args: argparse.Namespace) -> int:
+    from circuitgen import (CircuitError, EditProposalError, EditValidationError,
+                            ExportError, ProviderRequestError, edit, export_netlist)
+    from circuitgen._exports import check_options, resolve_format, resolve_output
+    from circuitgen.tui.services.config import ConfigService
+
+    stream = args.output == "-"
+    try:
+        image, spice = _export_options(args)
+        if stream:
+            if args.json or args.force:
+                raise ValueError("--json and --force cannot be used with -o -.")
+            target = resolve_format(args.format, Path("stdout.json"))
+        else:
+            destination, target = resolve_output(args.output, args.format, args.force)
+            if args.input:
+                source = Path(args.input).expanduser().resolve()
+                if (source == destination
+                        or (destination.exists() and source.is_file() and source.samefile(destination))):
+                    raise ValueError("Choose an output file distinct from the input netlist.")
+        check_options(target, image, spice)
+        data = _read_netlist(args)
+        config = ConfigService.load()
+        provider, model, key = _configured_provider(args, config)
+        result = edit(data, args.instruction, provider=provider, model=model, api_key=key,
+                      timeout=config.request_timeout)
+        saved = None if stream else export_netlist(
+            result.netlist, output=destination, output_format=target.name, overwrite=args.force,
+            image=image, spice=spice,
+        )
+    except (CircuitError, OSError, ValueError) as exc:
+        if args.json and not stream:
+            if isinstance(exc, ExportError):
+                error = asdict(exc.diagnostic)
+            else:
+                code = "input_error"
+                if isinstance(exc, ProviderRequestError):
+                    code = "provider_error"
+                elif isinstance(exc, EditProposalError):
+                    code = "invalid_proposal"
+                elif isinstance(exc, EditValidationError):
+                    code = "invalid_candidate"
+                error = {"code": code, "message": str(exc)}
+            print(json.dumps({"ok": False, "error": error}))
+        else:
+            print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if stream:
+        print(json.dumps(result.netlist, indent=2))
+    elif args.json:
+        print(json.dumps({
+            "ok": True, "output_format": saved.output_format, "output_path": str(saved.output_path),
+            "changes": [asdict(change) for change in result.changes],
+            "electrical": result.electrical_report.as_dict(),
+            "diagnostics": [asdict(item) for item in saved.diagnostics],
+        }))
+        return 0
+    if not args.quiet:
+        if saved is not None:
+            print(f"Saved {saved.output_path}", file=sys.stderr)
+        print(f"{len(result.changes)} changed component or net record(s).", file=sys.stderr)
+        for change in result.changes:
+            action = "Added" if change.before is None else "Removed" if change.after is None else "Changed"
+            print(f"{action} {change.entity} {change.reference}", file=sys.stderr)
+    for issue in result.electrical_report.issues:
+        if not args.quiet or issue.severity != "info":
+            print(f"Electrical {issue.severity}: {issue.message}", file=sys.stderr)
+    if saved is not None:
+        for diagnostic in saved.diagnostics:
+            print(f"Warning: {diagnostic.message}", file=sys.stderr)
+    return 0
+
+
 def _run_export(args: argparse.Namespace) -> int:
-    from circuitgen import (CircuitError, ExportDiagnostic, ExportError, ImageOptions,
-                            SpiceOptions, export_netlist)
+    from circuitgen import CircuitError, ExportDiagnostic, ExportError, export_netlist
     from circuitgen._exports import check_options, resolve_output
     from circuitgen.tui.services.config import ConfigService
 
@@ -373,12 +488,7 @@ def _run_export(args: argparse.Namespace) -> int:
     try:
         if args.description is None and (args.provider is not None or args.model is not None):
             raise ExportError(ExportDiagnostic("invalid_option", "--provider and --model require --description."))
-        image = None
-        if args.color is not None or args.optimize:
-            image = ImageOptions(optimize=args.optimize, color=args.color if args.color is not None else "#000000")
-        spice = None
-        if args.reference_net is not None or args.ac_phase:
-            spice = SpiceOptions(args.reference_net, _ac_phases(args.ac_phase or ()))
+        image, spice = _export_options(args)
         if args.description is not None:
             _, target = resolve_output(args.output, args.format, args.force)
             check_options(target, image, spice)

@@ -167,6 +167,23 @@ Replace the provider and model placeholders with values your account can use, an
 
 Review generated values and connections before using a design.
 
+## Edit a netlist with `edit()`
+
+`edit()` sends a netlist and an instruction to the selected AI provider. It returns an `EditResult` with a structurally valid candidate, a list of changes, and an electrical rule report.
+
+```python
+from circuitgen import edit, export_netlist, load_netlist
+
+original = load_netlist("rc_low_pass.json")
+result = edit(original, "Change R1 to 3.3 kOhm", provider="gemini", model="YOUR_MODEL_ID")
+for change in result.changes:
+    print(change.entity, change.reference, change.before, change.after)
+print(result.electrical_report.format_text())
+export_netlist(result.netlist, output="edited.json")
+```
+
+Set the provider key as for `generate()`, or pass `api_key=`. The original dictionary remains available for comparison. Review the candidate before saving or rendering it. `ProviderRequestError` reports provider failures, `EditProposalError` indicates malformed edit data, and `EditValidationError` indicates an invalid proposed change. An empty change list means the edit produced no changes.
+
 ## Work with `CircuitResult`
 
 `generate()` and `from_netlist()` both return a `CircuitResult`. You can use it after saving a file or keep it for another export.
