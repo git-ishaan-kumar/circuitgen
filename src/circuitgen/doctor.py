@@ -70,6 +70,13 @@ def check_python_environment() -> CheckResult:
 
 def check_virtual_environment() -> CheckResult:
     """Check if running in a virtual environment or Conda."""
+    if getattr(sys, "frozen", False):
+        return CheckResult(
+            status="PASS",
+            title="Python Environment Type",
+            message="Standalone CircuitGen runtime",
+        )
+
     in_venv = is_virtual_environment()
     venv_path = os.environ.get("VIRTUAL_ENV") or os.environ.get("CONDA_PREFIX") or (sys.prefix if in_venv else None)
 
