@@ -43,7 +43,8 @@ python packaging/standalone/windows.py C:\path\to\versioned-bundle C:\path\to\ne
 ```
 
 The unsigned setup installs per user. The Start menu shortcut and user PATH
-are selectable tasks. For silent installation use `/VERYSILENT /SUPPRESSMSGBOXES`
+are selected by default on a fresh install. The desktop shortcut is optional.
+Setup remembers your task choices for upgrades. For silent installation use `/VERYSILENT /SUPPRESSMSGBOXES`
 and select tasks explicitly with `/TASKS=startmenu,userpath` if desired. Open a
 new terminal to pick up PATH changes. Use `where.exe circuit` to check whether
 another installation takes precedence.

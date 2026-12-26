@@ -8,8 +8,14 @@
 AppId=CircuitGen.Standalone.{#AppArch}
 AppName=CircuitGen ({#AppArch})
 AppVersion={#AppVersion}
+AppPublisher=CircuitGen
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=CircuitGen
 DefaultDirName={localappdata}\Programs\CircuitGen
+DisableWelcomePage=no
+DisableDirPage=no
 DisableProgramGroupPage=yes
+LicenseFile={#BundleDir}\_internal\circuitgen\LICENSE
 PrivilegesRequired=lowest
 ArchitecturesAllowed={#AllowedArch}
 MinVersion=10.0
@@ -22,13 +28,15 @@ SetupIconFile={#BundleDir}\_internal\circuitgen\assets\circuit.ico
 
 [Tasks]
 Name: "startmenu"; Description: "Create a Start menu shortcut"
-Name: "userpath"; Description: "Add CircuitGen to my PATH"; Flags: unchecked
+Name: "userpath"; Description: "Add CircuitGen to my PATH"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{userprograms}\CircuitGen"; Filename: "{app}\circuit.exe"; WorkingDir: "{userdocs}"; Tasks: startmenu
+Name: "{userdesktop}\CircuitGen"; Filename: "{app}\circuit.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
 
 [Code]
 const
@@ -50,6 +58,9 @@ begin
     Separator := Pos(';', Value);
     if Separator = 0 then Separator := Length(Value) + 1;
     Entry := Trim(Copy(Value, 1, Separator - 1));
+    if Length(Entry) >= 2 then
+      if (Entry[1] = '"') and (Entry[Length(Entry)] = '"') then
+        Entry := Copy(Entry, 2, Length(Entry) - 2);
     if CompareText(RemoveBackslashUnlessRoot(Entry),
       RemoveBackslashUnlessRoot(Target)) = 0 then begin
       Result := True;
@@ -70,8 +81,10 @@ begin
   Start := 1;
   while Start <= Length(Value) do begin
     Separator := Start;
-    while (Separator <= Length(Value)) and (Value[Separator] <> ';') do
+    while Separator <= Length(Value) do begin
+      if Value[Separator] = ';' then Break;
       Separator := Separator + 1;
+    end;
     Entry := Copy(Value, Start, Separator - Start);
     if CompareText(Entry, Target) = 0 then begin
       if Start > 1 then
@@ -103,7 +116,13 @@ begin
     Exit;
   end;
   if RegQueryStringValue(HKCU, OwnerKey, 'PathEntry', Previous) and
-    (CompareText(Previous, Target) <> 0) then RemoveOwnedPath;
+    (CompareText(Previous, Target) <> 0) then begin
+    RemoveOwnedPath;
+    if RegValueExists(HKCU, OwnerKey, 'PathEntry') then begin
+      Log('Could not remove the old CircuitGen PATH entry; PATH was not changed.');
+      Exit;
+    end;
+  end;
   if not ReadUserPath(Value) or PathContains(Value, Target) then Exit;
   if Value <> '' then Value := Value + ';';
   if RegWriteStringValue(HKCU, OwnerKey, 'PathEntry', Target) then begin

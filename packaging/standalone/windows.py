@@ -48,6 +48,8 @@ def main() -> None:
     if compiler and not compiler.is_file():
         parser.error("ISCC.exe was not found.")
     output = args.output.resolve()
+    if output.is_relative_to(bundle):
+        parser.error("Choose an output directory outside the bundle.")
     output.mkdir(parents=True, exist_ok=False)
     archive = output / f"{bundle.name}-portable.zip"
     with ZipFile(archive, "x", compression=ZIP_DEFLATED) as zip_file:
@@ -61,6 +63,10 @@ def main() -> None:
             str(compiler), f"/DAppVersion={version}", f"/DAppArch={arch}",
             f"/DBundleDir={bundle}", f"/O{output}", str(script),
         ], check=True)
+        installer = output / f"{bundle.name}-setup.exe"
+        if not installer.is_file():
+            parser.exit(1, f"Installer compiler did not produce {installer.name}.\n")
+        print(installer)
 
 
 if __name__ == "__main__":
