@@ -41,7 +41,7 @@ jobs:
           brew install --cask ./packaging/homebrew/Casks/circuitgen.rb
           cask_bin="$(brew --prefix)/bin/circuit"
           test "$("$cask_bin" --version)" = "CircuitGen 1.4.0"
-          brew uninstall --cask circuitgen
+          brew uninstall --cask ./packaging/homebrew/Casks/circuitgen.rb
           test ! -e "$cask_bin"
       - name: Install Inno Setup
         if: matrix.system == 'windows'
