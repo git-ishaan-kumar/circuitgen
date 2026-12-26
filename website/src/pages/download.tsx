@@ -64,11 +64,20 @@ function Option({name, checked, onChange, title, description}: {
   </label>;
 }
 
+function defaultArchitecture(target: Target): Architecture | '' {
+  if (target === 'python') return '';
+  return (['x64', 'arm64'] as const).find(arch => matchingDownloads(target, arch).length > 0) ?? '';
+}
+
 export default function Download(): ReactNode {
   const [target, setTarget] = useState<Target>('python');
   const [architecture, setArchitecture] = useState<Architecture | ''>('');
   const [format, setFormat] = useState<DownloadFormat | ''>('');
-  useEffect(() => setTarget(detectTarget(navigator.userAgent)), []);
+  useEffect(() => {
+    const detected = detectTarget(navigator.userAgent);
+    setTarget(detected);
+    setArchitecture(defaultArchitecture(detected));
+  }, []);
 
   const name = platforms.find(([key]) => key === target)?.[1];
   const native = target !== 'python' ? target : null;
@@ -90,7 +99,11 @@ export default function Download(): ReactNode {
       </header>
       <div className={styles.platforms} role="group" aria-label="Choose a platform">
         {platforms.map(([key, label]) => <button key={key} type="button" aria-pressed={target === key}
-          className={styles.platform} onClick={() => {setTarget(key); setArchitecture(''); setFormat('');}}>
+          className={styles.platform} onClick={() => {
+            setTarget(key);
+            setArchitecture(defaultArchitecture(key));
+            setFormat('');
+          }}>
           <PlatformIcon target={key} /><span>{label}</span>
         </button>)}
       </div>
