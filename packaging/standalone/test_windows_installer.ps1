@@ -25,6 +25,7 @@ if (!$compiler) {
 }
 
 $version = python -c 'from circuitgen import __version__; print(__version__)'
+$buildScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
 $bundleName = "circuitgen-$version-windows-$Architecture"
 $work = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
 $packages = Join-Path $work 'packages'
@@ -50,9 +51,11 @@ try {
             throw 'The Start menu shortcut was not created.'
         }
 
-        # Rebuild PATH from Windows so the CI Python Scripts directory cannot shadow the installer.
+        # The build's pip installation can also appear in the runner's registered PATH.
         $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
-        $env:Path = "$machinePath;$userPath"
+        $env:Path = ("$machinePath;$userPath" -split ';' | Where-Object {
+            $_.Trim().Trim('"').TrimEnd('\', '/') -ne $buildScripts.TrimEnd('\', '/')
+        }) -join ';'
         $env:CIRCUITGEN_TEST_EXE = Join-Path $installDir 'circuit.exe'
         $env:CIRCUITGEN_TEST_VERSION = "CircuitGen $version"
         if (!(Test-Path -LiteralPath $env:CIRCUITGEN_TEST_EXE -PathType Leaf)) {
