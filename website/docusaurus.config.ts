@@ -4,7 +4,7 @@ import type {PrismTheme} from 'prism-react-renderer';
 import googleGtag from '@docusaurus/plugin-google-gtag';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import {isPinnedPost} from './src/data/blogPins';
+import {pinRank} from './src/data/blogPins';
 
 const githubDark: PrismTheme = {
   plain: {color: '#e6edf3', backgroundColor: '#0d1117'},
@@ -139,10 +139,9 @@ const config: Config = {
           blogAuthorsPostsComponent: '@site/src/theme/Blog/Pages/BlogAuthorsPostsPage',
           blogSidebarCount: 'ALL',
           blogSidebarTitle: 'Blog',
-          processBlogPosts: async ({blogPosts}) => {
-            const pinned = blogPosts.find(post => isPinnedPost(post.metadata.permalink));
-            return pinned ? [pinned, ...blogPosts.filter(post => post !== pinned)] : blogPosts;
-          },
+          processBlogPosts: async ({blogPosts}) => [...blogPosts].sort(
+            (a, b) => pinRank(a.metadata.permalink) - pinRank(b.metadata.permalink),
+          ),
           showReadingTime: true,
           feedOptions: {type: ['rss', 'atom']},
         },

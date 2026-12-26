@@ -8,7 +8,7 @@ import {useWindowSize} from '@docusaurus/theme-common';
 import {groupBlogSidebarItemsByYear, useVisibleBlogSidebarItems} from '@docusaurus/plugin-content-blog/client';
 import type {Props} from '@theme/BlogLayout';
 import BlogPin from '@site/src/components/BlogPin';
-import {isPinnedPost} from '@site/src/data/blogPins';
+import {isPinnedPost, pinRank} from '@site/src/data/blogPins';
 import styles from './styles.module.css';
 
 function Navigation({sidebar}: {sidebar: NonNullable<Props['sidebar']>}) {
@@ -17,7 +17,8 @@ function Navigation({sidebar}: {sidebar: NonNullable<Props['sidebar']>}) {
   const {pathname} = useLocation();
   const mobile = useWindowSize() === 'mobile';
   const current = pathname.replace(/\/$/, '');
-  const pinned = items.filter(({permalink}) => isPinnedPost(permalink));
+  const pinned = items.filter(({permalink}) => isPinnedPost(permalink))
+    .sort((a, b) => pinRank(a.permalink) - pinRank(b.permalink));
   const renderPost = ({permalink, title}: typeof items[number]) => (
     <li key={permalink} className="menu__list-item">
       <Link to={permalink} aria-current={current === permalink ? 'page' : undefined}
