@@ -35,21 +35,22 @@ export function detectTarget(agent: string): Target {
   return /Linux/i.test(agent) ? 'linux' : 'python';
 }
 
-// Devicon v2.17.0 (MIT). The marks identify their respective platforms.
+// Microsoft and Chrome marks from Wikimedia Commons. Other marks from Devicon v2.17.0 (MIT).
+const devicon = 'https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons';
 const platformMarks: Record<Target, string> = {
-  windows: 'windows11/windows11-original.svg',
-  macos: 'apple/apple-original.svg',
-  linux: 'linux/linux-plain.svg',
-  chromeos: 'chrome/chrome-plain.svg',
-  python: 'python/python-plain.svg',
+  windows: 'https://upload.wikimedia.org/wikipedia/commons/2/25/Microsoft_icon.svg',
+  macos: `${devicon}/apple/apple-original.svg`,
+  linux: `${devicon}/linux/linux-original.svg`,
+  chromeos: 'https://upload.wikimedia.org/wikipedia/commons/e/e1/Google_Chrome_icon_%28February_2022%29.svg',
+  python: `${devicon}/python/python-original.svg`,
 };
 
 function PlatformIcon({target}: {target: Target}) {
   const mark = platformMarks[target];
   const [failed, setFailed] = useState(false);
   return <span className={styles.iconSlot} aria-hidden="true">
-    {!failed && <img src={`https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/${mark}`}
-      alt="" referrerPolicy="no-referrer" className={styles.platformIcon}
+    {!failed && <img src={mark}
+      alt="" referrerPolicy="no-referrer" className={target === 'macos' ? `${styles.platformIcon} ${styles.apple}` : styles.platformIcon}
       onError={() => setFailed(true)} />}
   </span>;
 }
