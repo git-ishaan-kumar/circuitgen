@@ -124,8 +124,6 @@ export default function Download(): ReactNode {
                 <small>.{asset.format} (version {verifiedRelease?.version})</small>
               </a>
               <p className={styles.filename}>{asset.filename} ({(asset.bytes / 1024 ** 2).toFixed(1)} MiB)</p>
-              <p className={styles.supporting}>{asset.requirements}</p>
-              <p className={styles.supporting}>{asset.signing}</p>
             </> : <>
               <button type="button" className={styles.download} disabled>
                 <strong><DownloadIcon /> Download for {name}{archLabel ? ` (${archLabel})` : ''}</strong>
