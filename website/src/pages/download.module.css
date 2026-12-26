@@ -1,4 +1,4 @@
-﻿.page { max-width: 51rem; padding: clamp(1.65rem, 4vw, 2.75rem) 1.25rem 3rem; }
+.page { max-width: 57rem; padding: clamp(1.65rem, 4vw, 2.75rem) 1.25rem 3rem; }
 .intro { text-align: center; margin-bottom: 1.45rem; }
 .intro h1 { font-size: clamp(2.2rem, 4vw, 2.8rem); font-weight: 600; letter-spacing: -.035em; margin-bottom: .45rem; }
 .intro p { margin: 0; }
@@ -31,6 +31,7 @@
 .fieldset legend { font-weight: 600; padding: 0; margin-bottom: .38rem; }
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .option { position: relative; display: block; min-width: 0; padding: .54rem 1.55rem .54rem .72rem; }
+.optionDisabled { cursor: not-allowed; opacity: .72; }
 .option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .option:has(input:checked)::after {
   content: ''; position: absolute; width: .52rem; height: .29rem; top: .85rem; right: .65rem;
@@ -38,6 +39,7 @@
 }
 .option strong { font-weight: 600; }
 .option small, .resources small { display: block; font-size: .86rem; }
+.unavailableLabel { color: var(--ifm-color-emphasis-700); font-style: italic; }
 .actionArea { text-align: center; margin-top: 1rem; }
 .download {
   display: grid; justify-items: center; gap: .16rem; width: 100%; border: 1px solid transparent;
@@ -53,6 +55,12 @@
 }
 .actionArea p { margin: .55rem 0; }
 .filename, .checksum code { overflow-wrap: anywhere; }
+.installSection { margin-top: 1.35rem; }
+.installHeading h2 { margin-bottom: .75rem; }
+.installWarning { margin: 1rem 0 0; }
+.installWarning p { margin: 0; }
+.installWarning { margin: 1rem 0 0; }
+.installWarning p { margin: 0; }
 .section { margin-top: 1.6rem; }
 .section h2, .playground h2 { font-size: 1.4rem; }
 .section h3 { font-size: 1rem; margin-bottom: .4rem; }

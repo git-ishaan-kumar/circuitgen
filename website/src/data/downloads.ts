@@ -1,6 +1,6 @@
 export type NativeTarget = 'windows' | 'macos' | 'linux' | 'chromeos';
 export type Architecture = 'x64' | 'arm64';
-export type DownloadFormat = 'exe' | 'zip' | 'pkg' | 'tar.gz' | 'deb' | 'rpm';
+export type DownloadFormat = 'exe' | 'zip' | 'tar.gz' | 'deb' | 'rpm';
 
 export interface VerifiedDownload {
   os: Exclude<NativeTarget, 'chromeos'>;

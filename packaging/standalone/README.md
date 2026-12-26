@@ -60,7 +60,7 @@ ARM64. Run the packaging command on a matching host. Each command writes
 a portable archive, plus the selected native package:
 
 ```sh
-python packaging/standalone/unix.py "$bundle" "$output" --package pkg
+python packaging/standalone/unix.py "$bundle" "$output"
 python packaging/standalone/unix.py "$bundle" "$output" --package deb --package rpm --deb-depends "$verified_deb_dependencies"
 ```
 
@@ -73,14 +73,8 @@ archive. Test minimum macOS versions separately for Intel and Apple Silicon.
 
 ### Test a native package
 
-- **macOS:** Open the PKG in Installer. It puts the runtime in
-  `/usr/local/lib/circuitgen` and links `/usr/local/bin/circuit`. Use
-  `pkgutil --files io.github.git-ishaan-kumar.circuitgen` to check the receipt.
-  Test upgrades by installing a newer package over an earlier package. For
-  manual removal, verify ownership against the receipt, remove that launcher
-  and runtime tree, then forget the receipt with
-  `sudo pkgutil --forget io.github.git-ishaan-kumar.circuitgen`. The development
-  PKG is unsigned and has no notarization.
+- **macOS:** Use the portable TAR.GZ or the Homebrew Cask after its public
+  tap is available. The archive is unsigned and not notarized.
 - **Debian/Ubuntu:** Run `sudo apt install ./PACKAGE.deb`. Test a newer
   package with the same command and remove with `sudo apt remove circuitgen`.
 - **Fedora/RHEL family:** Run `sudo dnf install ./PACKAGE.rpm`. Test upgrades with
@@ -101,13 +95,13 @@ together.
 The bundle carries the canonical `assets/icon.svg`. Windows builds convert
 it to an ICO for the executable and installer. Linux system packages register
 the SVG with a terminal launcher for desktop menus that support it. ChromeOS
-uses the Linux launcher where its app integration supports it. The macOS PKG
-installs a terminal executable, with the SVG available in the runtime assets.
+uses the Linux launcher where its app integration supports it. macOS portable
+archives include a terminal executable and SVG runtime assets.
 
 Run `circuit` after installing if its launcher directory is on PATH. On Windows,
-select the PATH task and reopen the terminal. macOS installs to
-`/usr/local/bin`, and Linux and ChromeOS use `/usr/bin` inside Linux. Portable
-downloads can be run by path or added to PATH after extraction.
+select the PATH task and reopen the terminal. Linux and ChromeOS use `/usr/bin`
+inside Linux. Portable downloads can be run by path or added to PATH after
+extraction.
 
 ## Homebrew Cask
 
@@ -131,8 +125,9 @@ Linux jobs also build DEB and RPM candidates and use
 native-architecture Ubuntu 24.04, Debian 13, and Fedora 43 containers to
 check install, launcher resolution, offline rendering, reinstall, and
 removal. These checks do not cover cross-version upgrades or Chromebooks.
-macOS jobs also build an unsigned development PKG. A separate job
-installs the checkout's wheel through pip, pipx, and uv and runs each launcher.
+macOS jobs build portable archives for Homebrew Cask and direct download. A
+separate job installs the checkout's wheel through pip, pipx, and uv and runs
+each launcher.
 The workflow requires no publishing credentials.
 
 The runner smoke checks establish that the extracted archive works on the

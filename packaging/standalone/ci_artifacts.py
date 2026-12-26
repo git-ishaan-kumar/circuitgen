@@ -72,7 +72,7 @@ def main() -> None:
     bundle = args.bundles.resolve() / name
     output = args.output.resolve()
     packager = "windows.py" if system == "windows" else "unix.py"
-    options = ["--package", "pkg"] if system == "macos" else []
+    options = []
     if system == "linux":
         options = [
             "--package", "deb", "--package", "rpm",
@@ -113,7 +113,7 @@ def main() -> None:
         with path.open("rb") as artifact:
             checksum = hashlib.file_digest(artifact, "sha256").hexdigest()
         suffix = "tar.gz" if path.name.endswith(".tar.gz") else path.suffix[1:]
-        signing = "unsigned" if suffix in {"exe", "pkg"} else "no distribution signature"
+        signing = "unsigned" if suffix == "exe" else "no distribution signature"
         files.append({"filename": path.name, "format": suffix, "sha256": checksum,
                       "size": path.stat().st_size, "signing": signing})
     (output / "manifest.json").write_text(json.dumps({

@@ -52,12 +52,12 @@ Standalone downloads are listed only after release files and platform compatibil
 
 | Platform | Package options when available |
 | --- | --- |
-| Windows | Choose x64 or ARM64. Run the setup EXE, or extract the portable ZIP and keep `circuit.exe` next to `_internal`. |
-| macOS | Choose Intel or Apple Silicon. Open the PKG in Installer, or extract the portable archive. |
-| Linux | Choose x64 or ARM64 and a supported package: DEB for Debian and Ubuntu, RPM for Fedora and RHEL-family systems, or a compatible portable archive. |
-| ChromeOS | Enable the Linux development environment. Use a DEB verified for the container's Debian release and architecture. Run `dpkg --print-architecture` in the Linux terminal to check. |
+| Windows | Choose x64 or ARM64. The published v1.4.0 release currently provides a portable ZIP. Extract it and keep `circuit.exe` next to `_internal`. The setup EXE is planned for a later release. |
+| macOS | Choose Intel or Apple Silicon and extract the portable TAR.GZ. The Homebrew Cask passes CI checks, but its public tap is not published yet. macOS may warn about or block the archive. |
+| Linux | Choose x64 or ARM64. The published v1.4.0 release currently provides a portable TAR.GZ. DEB and RPM packages are planned for a later release. |
+| ChromeOS | ChromeOS is not listed as supported yet. A DEB will be offered after testing on an actual Chromebook and the supported Linux container. |
 
-For a compatible DEB, run `sudo apt install ./PACKAGE.deb` from the folder containing the file. For a compatible RPM, use `sudo dnf install ./PACKAGE.rpm`. Replace the example filename with the downloaded file.
+When DEB or RPM packages are published, install a DEB with `sudo apt install ./PACKAGE.deb` or an RPM with `sudo dnf install ./PACKAGE.rpm`, from the folder containing the downloaded file.
 
 ### Verify and manage the installation
 
@@ -74,7 +74,7 @@ If there are multiple installations, run `where.exe circuit` on Windows or `comm
 | DEB or RPM | Install the newer package with the same package manager. | Use `sudo apt remove circuitgen` or `sudo dnf remove circuitgen`. |
 | Portable archive | Extract the new version into a separate folder and update PATH if needed. | Remove the extracted folder and its PATH entry, if added. |
 
-For macOS PKG installations, the receipt ID is `io.github.git-ishaan-kumar.circuitgen`. Use `pkgutil --files io.github.git-ishaan-kumar.circuitgen` to inspect installed files. A newer PKG updates the runtime. Manual removal deletes the package's launcher and private runtime before forgetting the receipt.
+There is no macOS PKG installer in the current packaging plan. macOS users can run the portable archive now; Homebrew installation will be documented once a public tap is available.
 
 ## Python library or CLI?
 
