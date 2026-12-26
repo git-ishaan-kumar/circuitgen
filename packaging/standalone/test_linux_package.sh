@@ -25,6 +25,7 @@ check_installation() {
     test "$(command -v circuit)" = /usr/bin/circuit
     test "$(circuit --version)" = "CircuitGen $version"
     circuit validate /examples/led.json
+    rm -f /tmp/led.png
     circuit render /examples/led.json -o /tmp/led.png
     test -s /tmp/led.png
 }
