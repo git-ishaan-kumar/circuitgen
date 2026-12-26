@@ -61,8 +61,7 @@ a portable archive, plus the selected native package:
 
 ```sh
 python packaging/standalone/unix.py "$bundle" "$output" --package pkg
-python packaging/standalone/unix.py "$bundle" "$output" --package deb --deb-depends "$verified_deb_dependencies"
-python packaging/standalone/unix.py "$bundle" "$output" --package rpm
+python packaging/standalone/unix.py "$bundle" "$output" --package deb --package rpm --deb-depends "$verified_deb_dependencies"
 ```
 
 Use a new output directory for each invocation. Omit `--package` for a
@@ -114,19 +113,23 @@ downloads can be run by path or added to PATH after extraction.
 
 Run **Standalone builds** from GitHub Actions to build on six native runners.
 Each successful job uploads a portable archive, license, manifest, and
-SHA-256 checksums. macOS jobs also build an unsigned PKG. A separate job
+SHA-256 checksums. Linux jobs also build DEB and RPM candidates and use
+native-architecture Ubuntu 24.04, Debian 13, and Fedora 43 containers to
+check install, launcher resolution, offline rendering, reinstall, and
+removal. These checks do not cover cross-version upgrades or Chromebooks.
+macOS jobs also build an unsigned development PKG. A separate job
 installs the checkout's wheel through pip, pipx, and uv and runs each launcher.
 The workflow requires no publishing credentials.
 
 The runner smoke checks establish that the extracted archive works on the
 build runner. Record clean-machine compatibility separately before publishing.
-Windows EXE and Linux DEB/RPM preparation still use the native packaging
-commands above until the installer compiler and distro dependency baselines
-are verified for CI.
+Do not advertise Linux distributions or ChromeOS environments based solely on
+the packaging runner's version. The Windows jobs test the EXE installer
+without including it in the public artifact manifest.
 
 Prepare WinGet manifests from a published Windows installer with its verified
 URL and checksum, Scoop entries from the verified portable ZIP, and Homebrew
-formula entries from the verified architecture-specific archives. Confirm
+formula entries from a verified source release. Confirm
 package identifiers, silent install and upgrade behavior, and registry
 requirements before submission. Build artifacts expire, so use durable
 release asset URLs for accepted package definitions. Signed installers and

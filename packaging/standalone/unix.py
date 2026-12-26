@@ -40,6 +40,9 @@ def stage(root: Path, bundle: Path, prefix: str) -> None:
     launcher.symlink_to(Path("..") / "lib/circuitgen/circuit")
     if prefix == "/usr":
         share = root / "usr/share"
+        doc = share / "doc/circuitgen/copyright"
+        doc.parent.mkdir(parents=True)
+        shutil.copyfile(bundle / "_internal/circuitgen/LICENSE", doc)
         icon = share / "icons/hicolor/scalable/apps/circuitgen.svg"
         icon.parent.mkdir(parents=True)
         shutil.copyfile(bundle / "_internal/circuitgen/assets/icon.svg", icon)
@@ -92,6 +95,7 @@ cp -a "%{{circuitgen_payload}}/." "%{{buildroot}}/"
 /usr/lib/circuitgen
 /usr/share/applications/circuitgen.desktop
 /usr/share/icons/hicolor/scalable/apps/circuitgen.svg
+%license /usr/share/doc/circuitgen/copyright
 """,
         encoding="utf-8",
     )
@@ -107,7 +111,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("output", type=Path, help="New output directory.")
-    parser.add_argument("--package", choices=("pkg", "deb", "rpm"), help="Also build a native package.")
+    parser.add_argument("--package", action="append", default=[], choices=("pkg", "deb", "rpm"),
+                        help="Also build a native package. Repeat for multiple formats.")
     parser.add_argument("--deb-depends", help="Verified Debian runtime dependencies for this bundle.")
     args = parser.parse_args()
     bundle = args.bundle.resolve()
@@ -119,9 +124,10 @@ def main() -> None:
     local_arch = {"x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine())
     if (system, arch) != (local_system, local_arch):
         parser.error("Package the bundle on a matching OS and architecture.")
-    if args.package and args.package not in ({"pkg"} if system == "macos" else {"deb", "rpm"}):
+    formats = list(dict.fromkeys(args.package))
+    if set(formats) - ({"pkg"} if system == "macos" else {"deb", "rpm"}):
         parser.error("The package format does not match the target OS.")
-    if args.package == "deb" and (not args.deb_depends or not re.fullmatch(
+    if "deb" in formats and (not args.deb_depends or not re.fullmatch(
         r"[a-zA-Z0-9.+,()~:<>=| -]+", args.deb_depends
     )):
         parser.error("Provide verified --deb-depends for the target distribution.")
@@ -139,24 +145,26 @@ def main() -> None:
     with tarfile.open(archive, "x:gz") as tar:
         tar.add(bundle, arcname=bundle.name)
     print(archive, flush=True)
-    if not args.package:
+    if not formats:
         return
-    artifact = output / f"{bundle.name}.{args.package}"
     with tempfile.TemporaryDirectory(prefix="circuitgen-package-") as temporary:
         work = Path(temporary)
         root = work / "payload"
         stage(root, bundle, "/usr/local" if system == "macos" else "/usr")
-        if args.package == "pkg":
-            subprocess.run([
-                "pkgbuild", "--root", str(root), "--identifier", PACKAGE_ID,
-                "--version", version, "--install-location", "/", "--ownership",
-                "recommended", str(artifact),
-            ], check=True)
-        elif args.package == "deb":
-            build_deb(root, artifact, version, arch, args.deb_depends)
-        else:
-            build_rpm(root, work, artifact, version, arch)
-    print(artifact)
+        for package in formats:
+            artifact = output / f"{bundle.name}.{package}"
+            if package == "pkg":
+                subprocess.run([
+                    "pkgbuild", "--root", str(root), "--identifier", PACKAGE_ID,
+                    "--version", version, "--install-location", "/", "--ownership",
+                    "recommended", str(artifact),
+                ], check=True)
+            elif package == "deb":
+                build_deb(root, artifact, version, arch, args.deb_depends)
+                shutil.rmtree(root / "DEBIAN")
+            else:
+                build_rpm(root, work, artifact, version, arch)
+            print(artifact, flush=True)
 
 
 if __name__ == "__main__":

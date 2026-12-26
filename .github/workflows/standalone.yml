@@ -40,6 +40,11 @@ jobs:
       - name: Test Windows installer
         if: matrix.system == 'windows'
         run: ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}'
+      - name: Install Linux packaging tools
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes rpm
       - name: Package and verify artifacts
         env:
           TARGET_SYSTEM: ${{ matrix.system }}

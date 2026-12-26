@@ -59,6 +59,11 @@ def main() -> None:
     output = args.output.resolve()
     packager = "windows.py" if system == "windows" else "unix.py"
     options = ["--package", "pkg"] if system == "macos" else []
+    if system == "linux":
+        options = [
+            "--package", "deb", "--package", "rpm",
+            "--deb-depends", "libc6 (>= 2.39), libgcc-s1, libstdc++6, zlib1g",
+        ]
     subprocess.run([sys.executable, str(HERE / packager), str(bundle), str(output), *options], check=True)
     with tempfile.TemporaryDirectory(prefix="circuitgen-artifact-") as temp:
         work = Path(temp)
@@ -69,6 +74,20 @@ def main() -> None:
             with tarfile.open(output / f"{name}-portable.tar.gz") as archive:
                 archive.extractall(work, filter="data")
         smoke(work / name, work, system)
+
+    if system == "linux":
+        for image, format_name in (
+            ("ubuntu:24.04", "deb"), ("debian:13", "deb"), ("fedora:43", "rpm"),
+        ):
+            print(f"Testing {format_name} lifecycle on {image}", flush=True)
+            subprocess.run([
+                "docker", "run", "--rm",
+                "--mount", f"type=bind,source={output},target=/packages,readonly",
+                "--mount", f"type=bind,source={HERE},target=/checks,readonly",
+                "--mount", f"type=bind,source={ROOT / 'examples'},target=/examples,readonly",
+                image, "sh", "/checks/test_linux_package.sh", format_name,
+                f"/packages/{name}.{format_name}", __version__,
+            ], check=True, timeout=600)
 
     shutil.copyfile(ROOT / "LICENSE", output / "LICENSE")
     files = []
