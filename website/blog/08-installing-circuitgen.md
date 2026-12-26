@@ -2,10 +2,9 @@
 title: Installing CircuitGen without Python
 description: Get CircuitGen from the Download page and run the CLI with its bundled Python runtime.
 slug: installing-circuitgen
-date: 2026-12-25
+date: 2026-12-26
 authors: [ishaan]
 tags: [python]
-draft: true
 tldr:
   - label: Python projects
     text: 'Install CircuitGen in the environment that imports it.'
@@ -24,27 +23,27 @@ CircuitGen 1.4.0 adds standalone CLI downloads. The bundle includes the Python r
 
 ## Choose a download
 
-Use an installer for a standard installation or a portable archive to run CircuitGen from an extracted folder. Check the Download page for the verified formats, system requirements, and checksums for each target.
+This release provides portable archives for Windows, macOS, and Linux. Extract the archive and keep the files together. The Download page lists the tested targets and checksums.
 
 <Tabs groupId="circuitgen-install-platform">
 <TabItem value="windows" label="Windows">
 
-Choose x64 or ARM64. With the setup wizard, select the PATH option to run `circuit` by name in a new terminal. With the portable ZIP, extract the whole folder and keep `circuit.exe` beside `_internal`.
+Choose x64 or ARM64. Extract the ZIP and run `circuit.exe` from the extracted folder. Keep it beside `_internal`.
 
 </TabItem>
 <TabItem value="macos" label="macOS">
 
-Choose Intel or Apple Silicon. Open the PKG in Installer, or extract the portable archive and run `./circuit` from the extracted folder.
+Choose Intel or Apple Silicon. Extract the portable archive and run `./circuit` from the extracted folder.
 
 </TabItem>
 <TabItem value="linux" label="Linux">
 
-Choose a package that matches the distribution and architecture. DEB packages target compatible Debian and Ubuntu systems, and RPM packages target compatible Fedora and RHEL-family systems. A portable archive can run from an extracted folder on a compatible system.
+Choose x64 or ARM64. Extract the portable archive and run `./circuit`. The Linux builds were smoke-tested on Ubuntu 24.04.
 
 </TabItem>
 <TabItem value="chromeos" label="ChromeOS">
 
-Enable the Linux development environment first. Use a DEB verified for the container’s Debian release and architecture, and run `circuit` in the Linux terminal after installation.
+Use the Python installation below from the Linux development environment. A standalone download for ChromeOS is pending verification.
 
 </TabItem>
 </Tabs>
