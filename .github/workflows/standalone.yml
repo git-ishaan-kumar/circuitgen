@@ -38,7 +38,7 @@ jobs:
         if: matrix.system == 'macos'
         run: |
           brew style packaging/homebrew/Casks/circuitgen.rb
-          brew install --cask packaging/homebrew/Casks/circuitgen.rb
+          brew install --cask ./packaging/homebrew/Casks/circuitgen.rb
           cask_bin="$(brew --prefix)/bin/circuit"
           test "$("$cask_bin" --version)" = "CircuitGen 1.4.0"
           brew uninstall --cask circuitgen

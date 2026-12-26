@@ -23,8 +23,16 @@ esac
 
 check_installation() {
     resolved=$(command -v circuit || true)
-    if [ "$resolved" != /usr/bin/circuit ]; then
-        echo "Expected /usr/bin/circuit on PATH, found: ${resolved:-nothing}" >&2
+    if [ -z "$resolved" ]; then
+        echo "The circuit command is not on PATH." >&2
+        exit 1
+    fi
+    case "$format" in
+        deb) owner=$(dpkg-query -S "$resolved" | cut -d: -f1) ;;
+        rpm) owner=$(rpm -qf --qf '%{NAME}' "$resolved") ;;
+    esac
+    if [ "$owner" != circuitgen ]; then
+        echo "Expected the circuit command to belong to circuitgen, found: $resolved ($owner)" >&2
         exit 1
     fi
     if ! reported_version=$(circuit --version); then
@@ -59,4 +67,6 @@ esac
 
 test ! -e /usr/bin/circuit
 test ! -L /usr/bin/circuit
+test ! -e /usr/sbin/circuit
+test ! -L /usr/sbin/circuit
 test "$(cat "$CIRCUITGEN_CONFIG_DIR/sentinel")" = preserve-me
