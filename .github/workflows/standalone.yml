@@ -34,6 +34,12 @@ jobs:
         run: python -m pip check
       - name: Build standalone runtime
         run: python packaging/standalone/build.py standalone-build
+      - name: Install Inno Setup
+        if: matrix.system == 'windows'
+        run: choco install innosetup --yes --no-progress
+      - name: Test Windows installer
+        if: matrix.system == 'windows'
+        run: ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}'
       - name: Package and verify artifacts
         env:
           TARGET_SYSTEM: ${{ matrix.system }}
