@@ -76,12 +76,14 @@ def build_rpm(root: Path, work: Path, output: Path, version: str, arch: str) -> 
         f"""%global debug_package %{{nil}}
 %global _build_id_links none
 %global __strip /bin/true
+%global __requires_exclude_from ^/usr/lib/circuitgen/.*$
 %global __provides_exclude_from ^/usr/lib/circuitgen/.*$
 Name: circuitgen
 Version: {version}
 Release: 1
 Summary: CircuitGen standalone schematic CLI
 License: MIT
+Requires: glibc >= 2.39, libgcc, libstdc++, zlib
 
 %description
 CircuitGen CLI with its private Python runtime.

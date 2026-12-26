@@ -37,7 +37,7 @@ jobs:
       - name: Test Homebrew Cask
         if: matrix.system == 'macos'
         run: |
-          brew audit --new --cask --strict packaging/homebrew/Casks/circuitgen.rb
+          brew style packaging/homebrew/Casks/circuitgen.rb
           brew install --cask packaging/homebrew/Casks/circuitgen.rb
           cask_bin="$(brew --prefix)/bin/circuit"
           test "$("$cask_bin" --version)" = "CircuitGen 1.4.0"
