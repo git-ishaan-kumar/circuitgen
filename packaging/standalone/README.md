@@ -124,8 +124,10 @@ Homebrew tap repository is created. The archive is not signed or notarized.
 ## CI artifacts and release channels
 
 Run **Standalone builds** from GitHub Actions to build on six native runners.
-Each successful job uploads a portable archive, license, manifest, and
-SHA-256 checksums. Linux jobs also build DEB and RPM candidates and use
+Each successful job uploads its distribution files, license, manifest,
+and SHA-256 checksums. Windows jobs include both the unsigned Inno Setup EXE
+and portable ZIP; the installer test runs the exact EXE from the upload bundle.
+Linux jobs also build DEB and RPM candidates and use
 native-architecture Ubuntu 24.04, Debian 13, and Fedora 43 containers to
 check install, launcher resolution, offline rendering, reinstall, and
 removal. These checks do not cover cross-version upgrades or Chromebooks.
@@ -136,8 +138,9 @@ The workflow requires no publishing credentials.
 The runner smoke checks establish that the extracted archive works on the
 build runner. Record clean-machine compatibility separately before publishing.
 Do not advertise Linux distributions or ChromeOS environments based solely on
-the packaging runner's version. The Windows jobs test the EXE installer
-without including it in the public artifact manifest.
+the packaging runner's version. The generated manifest records each artifact's
+filename, size, SHA-256 checksum, and signing status. Artifacts remain temporary
+CI outputs until they are explicitly selected for a release.
 
 Prepare WinGet manifests from a published Windows installer with its verified
 URL and checksum and Scoop entries from the verified portable ZIP. Confirm

@@ -19,6 +19,20 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 
+def find_inno_compiler() -> str:
+    compiler = shutil.which("ISCC.exe")
+    if compiler:
+        return compiler
+    roots = [os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")]
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(str(Path(os.environ["LOCALAPPDATA"]) / "Programs"))
+    compilers = [path for root in roots if root
+                 for path in Path(root).glob("Inno Setup */ISCC.exe")]
+    if compilers:
+        return str(sorted(compilers, reverse=True)[0])
+    raise RuntimeError("Inno Setup is required to produce the Windows installer artifact.")
+
+
 def smoke(bundle: Path, work: Path, system: str) -> None:
     executable = bundle / ("circuit.exe" if system == "windows" else "circuit")
     env = os.environ.copy()
@@ -64,6 +78,8 @@ def main() -> None:
             "--package", "deb", "--package", "rpm",
             "--deb-depends", "libc6 (>= 2.39), libgcc-s1, libstdc++6, zlib1g",
         ]
+    elif system == "windows":
+        options = ["--iscc", find_inno_compiler()]
     subprocess.run([sys.executable, str(HERE / packager), str(bundle), str(output), *options], check=True)
     with tempfile.TemporaryDirectory(prefix="circuitgen-artifact-") as temp:
         work = Path(temp)
@@ -97,9 +113,9 @@ def main() -> None:
         with path.open("rb") as artifact:
             checksum = hashlib.file_digest(artifact, "sha256").hexdigest()
         suffix = "tar.gz" if path.name.endswith(".tar.gz") else path.suffix[1:]
+        signing = "unsigned" if suffix in {"exe", "pkg"} else "no distribution signature"
         files.append({"filename": path.name, "format": suffix, "sha256": checksum,
-                      "size": path.stat().st_size,
-                      "signing": "unsigned" if suffix == "pkg" else "no distribution signature"})
+                      "size": path.stat().st_size, "signing": signing})
     (output / "manifest.json").write_text(json.dumps({
         "version": __version__, "os": system, "architecture": arch,
         "source_commit": os.environ.get("GITHUB_SHA"),

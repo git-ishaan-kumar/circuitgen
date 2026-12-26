@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)]
     [ValidateSet('x64', 'arm64')]
-    [string]$Architecture
+    [string]$Architecture,
+    [string]$InstallerPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,16 +13,6 @@ function Invoke-SetupProcess($Executable, $Arguments) {
     if ($process.ExitCode -ne 0) {
         throw "$Executable exited with code $($process.ExitCode)."
     }
-}
-
-$compiler = foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA\Programs")) {
-    if ($root) {
-        Get-Item -Path "$root\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue
-    }
-}
-$compiler = $compiler | Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending | Select-Object -First 1
-if (!$compiler) {
-    throw 'Inno Setup compiler was not found.'
 }
 
 $version = python -c 'from circuitgen import __version__; print(__version__)'
@@ -35,8 +26,24 @@ $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'CircuitGen.lnk
 $originalPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $originalProcessPath = $env:Path
 
-python packaging/standalone/windows.py "standalone-build/dist/$bundleName" $packages --iscc $compiler.FullName
-$installer = Join-Path $packages "$bundleName-setup.exe"
+if ($InstallerPath) {
+    $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
+    if ([IO.Path]::GetFileName($installer) -ne "$bundleName-setup.exe") {
+        throw "Installer filename does not match $bundleName."
+    }
+} else {
+    $compiler = foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA\Programs")) {
+        if ($root) {
+            Get-Item -Path "$root\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue
+        }
+    }
+    $compiler = $compiler | Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending | Select-Object -First 1
+    if (!$compiler) {
+        throw 'Inno Setup compiler was not found.'
+    }
+    python packaging/standalone/windows.py "standalone-build/dist/$bundleName" $packages --iscc $compiler.FullName
+    $installer = Join-Path $packages "$bundleName-setup.exe"
+}
 $installArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installDir`""
 
 try {

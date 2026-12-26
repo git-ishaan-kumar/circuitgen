@@ -53,9 +53,6 @@ jobs:
       - name: Install Inno Setup
         if: matrix.system == 'windows'
         run: choco install innosetup --yes --no-progress
-      - name: Test Windows installer
-        if: matrix.system == 'windows'
-        run: ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}'
       - name: Install Linux packaging tools
         if: matrix.system == 'linux'
         run: |
@@ -66,6 +63,11 @@ jobs:
           TARGET_SYSTEM: ${{ matrix.system }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: python packaging/standalone/ci_artifacts.py standalone-build/dist standalone-artifacts
+      - name: Test Windows installer
+        if: matrix.system == 'windows'
+        run: |
+          $version = python -c "from circuitgen import __version__; print(__version__)"
+          ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}' -InstallerPath "standalone-artifacts/circuitgen-$version-windows-${{ matrix.arch }}-setup.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: circuitgen-${{ matrix.system }}-${{ matrix.arch }}
