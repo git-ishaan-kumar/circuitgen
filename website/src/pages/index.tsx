@@ -6,6 +6,7 @@ import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import styles from './index.module.css';
+import DownloadIcon from '../components/DownloadIcon';
 
 const installCommand = 'pip install circuitgen';
 const example = `from circuitgen import generate
@@ -66,8 +67,8 @@ export default function Home(): ReactNode {
           </div>
           <p className={styles.tagline}>{siteConfig.tagline}</p>
           <div className={styles.actions}>
-            <Link className="button button--primary button--lg" to="/docs/getting-started">Get Started</Link>
-            <Link className="button button--secondary button--lg" to="/api">API Reference</Link>
+            <Link className={`button button--primary button--lg ${styles.downloadAction}`} to="/download"><DownloadIcon /> Download</Link>
+            <Link className="button button--secondary button--lg" to="/docs/getting-started">Get Started</Link>
             <a className="button button--secondary button--lg" href="https://circuitgen.vercel.app/playground">Try Playground</a>
           </div>
           <div className={styles.install}>

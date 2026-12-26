@@ -186,6 +186,7 @@ const config: Config = {
         {type: 'docsVersionDropdown', position: 'right'},
         {to: '/docs/getting-started', label: 'Docs', position: 'right'},
         {to: '/api', label: 'API', position: 'right'},
+        {to: '/download', label: 'Download', position: 'right'},
         {to: '/blog', label: 'Blog', position: 'right'},
         {href: 'https://circuitgen.vercel.app/playground', label: 'Playground', position: 'right'},
         {to: '/help', label: 'Help', position: 'right'},
