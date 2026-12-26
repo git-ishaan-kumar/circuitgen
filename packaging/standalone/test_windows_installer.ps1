@@ -55,12 +55,18 @@ try {
         $env:Path = "$machinePath;$userPath"
         $env:CIRCUITGEN_TEST_EXE = Join-Path $installDir 'circuit.exe'
         $env:CIRCUITGEN_TEST_VERSION = "CircuitGen $version"
+        if (!(Test-Path -LiteralPath $env:CIRCUITGEN_TEST_EXE -PathType Leaf)) {
+            throw "Setup did not install the executable at $env:CIRCUITGEN_TEST_EXE."
+        }
         & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -Command {
             $ErrorActionPreference = 'Stop'
-            if ((Get-Command circuit -CommandType Application).Source -ne $env:CIRCUITGEN_TEST_EXE) {
-                throw 'The circuit command did not resolve to the installed executable.'
+            $candidates = @(Get-Command circuit.exe -CommandType Application -All)
+            $resolved = $candidates[0].Path
+            if ($resolved -ne $env:CIRCUITGEN_TEST_EXE) {
+                throw "Expected circuit.exe at '$env:CIRCUITGEN_TEST_EXE'. Found: $($candidates.Path -join ', ')"
             }
-            $installedVersion = circuit --version
+            Write-Host "Resolved circuit.exe to $resolved"
+            $installedVersion = & $resolved --version
             if ($LASTEXITCODE -ne 0 -or $installedVersion -ne $env:CIRCUITGEN_TEST_VERSION) {
                 throw "Installed circuit returned an unexpected version: $installedVersion"
             }
