@@ -7,7 +7,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 # Python
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-5 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~4-7 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>
@@ -198,7 +198,11 @@ with open("led-bom.csv", "w", encoding="utf-8", newline="") as output:
     output.write(bom_csv(result))
 ```
 
-Pass optional `PartMetadata` objects in a mapping keyed by component reference to supply manufacturer, part number, footprint, tolerance, rating, or physical status. Parts are grouped only when explicit identity and all supplied specifications match. `bom_table(result)` provides plain terminal output. Preferred-value suggestions are optional, apply to supported passive values, and do not alter the netlist or determine electrical suitability.
+Pass optional `PartMetadata` objects in a mapping keyed by component reference to supply manufacturer, part number, footprint, tolerance, rating, or physical status. Matching nominal values alone do not establish part identity. Parts are grouped only when the explicit manufacturer, part number, value, pins, and supplied specifications match. `bom_table(result)` provides plain terminal output.
+
+Ideal sources and virtual components appear in `excluded`. Ambiguous batteries and custom parts without known physical status appear in `unknown`. The report preserves original values and references in all categories.
+
+Preferred-value suggestions are optional. For supported positive resistor, capacitor, and inductor values, CircuitGen reports the nearest value in E6, E12, E24, or E96 and the signed percentage difference. A tie selects the lower value. Suggestions leave the input unchanged. Check component ratings and the resulting circuit behavior before using a suggested value.
 
 ## Work with `CircuitResult`
 

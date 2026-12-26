@@ -7,7 +7,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 # Command Line
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~5-8 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~9-14 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>
@@ -229,6 +229,8 @@ The same formats and format-specific options as `circuit export` apply. Use `--j
 
 Review the changes and electrical findings before using the circuit. Structural validation does not verify circuit behavior.
 
+Use [Review and edit a netlist](#review-and-edit-a-netlist) in the interactive CLI to accept, discard, or undo a proposal before export. The provider receives the current netlist and instruction, so send only circuit details appropriate for that provider. Use local exports and BOM generation for work that must stay offline.
+
 ### Build a bill of materials
 
 `circuit bom` builds a BOM locally from a structurally valid JSON netlist. It does not call an AI provider or infer supplier part numbers.
@@ -250,6 +252,8 @@ Without `-o`, the command prints a terminal table. A `.csv` or `.json` extension
 | `--force` | Replace an existing file. |
 
 The BOM includes physical items, ambiguous components, and excluded ideal or virtual elements in separate categories. Parts are grouped only when explicit identity and supplied specifications match. Unknown physical status remains visible.
+
+The interactive [review screen](#review-and-edit-a-netlist) and the saved schematic screen both offer **View bill of materials**. In the Playground, render the current netlist and choose **CSV** or **JSON** under **Download → Bill of materials (BOM)** when the backend supports it. If the netlist changes, render it again before downloading.
 
 ### Validate a netlist
 

@@ -4,6 +4,16 @@ All notable changes to CircuitGen are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Standalone CLI build recipes for Windows, macOS, and Linux, with build-only CI for x64 and ARM64.
+- A documentation Download page that lists verified standalone artifacts when available and provides Python installation commands.
+
+### Documentation
+
+- Expanded Getting Started with installation, upgrade, and removal instructions.
+- Clarified provider data handling, interactive editing, and offline bill of materials workflows in the existing CLI and Python guides.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added

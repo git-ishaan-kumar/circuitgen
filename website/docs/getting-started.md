@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 
 # Getting Started
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~2 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~4-6 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>
@@ -27,13 +27,54 @@ Want to try netlist rendering in your browser without installing CircuitGen? The
 
 ## Install
 
-CircuitGen requires Python 3.10 or newer. Install the library and CLI together:
+The [Download page](/download) lists available standalone builds and Python installation options. Choose the Python package if a project needs to import `circuitgen`. Choose a standalone build, when available for the target system, to run the CLI with its bundled Python runtime.
+
+### Install with Python
+
+Install the library and CLI together using Python 3.10 or newer. Use a virtual environment for project dependencies.
 
 ```sh
 python -m pip install circuitgen
 ```
 
-You can also install into a virtual environment. `pipx install circuitgen` is an option if you want an isolated CLI installation.
+For an isolated CLI installation, use one of these commands:
+
+```sh
+pipx install circuitgen
+uv tool install circuitgen
+```
+
+Each tool provides the `circuit` command and keeps its dependencies in a separate environment. Python projects still need CircuitGen installed in their own environment.
+
+### Install the standalone CLI
+
+Standalone downloads are listed only after release files and platform compatibility have been verified. Check the [Download page](/download) for current availability, signing status, and checksums.
+
+| Platform | Package options when available |
+| --- | --- |
+| Windows | Choose x64 or ARM64. Run the setup EXE, or extract the portable ZIP and keep `circuit.exe` next to `_internal`. |
+| macOS | Choose Intel or Apple Silicon. Open the PKG in Installer, or extract the portable archive. |
+| Linux | Choose x64 or ARM64 and a supported package: DEB for Debian and Ubuntu, RPM for Fedora and RHEL-family systems, or a compatible portable archive. |
+| ChromeOS | Enable the Linux development environment. Use a DEB verified for the container's Debian release and architecture. Run `dpkg --print-architecture` in the Linux terminal to check. |
+
+For a compatible DEB, run `sudo apt install ./PACKAGE.deb` from the folder containing the file. For a compatible RPM, use `sudo dnf install ./PACKAGE.rpm`. Replace the example filename with the downloaded file.
+
+### Verify and manage the installation
+
+Open a new terminal and run `circuit --version`, then run `circuit` to open the interactive CLI. For a portable download, run `./circuit` on macOS or Linux, or `.\circuit.exe` in PowerShell, from the extracted folder. Add that folder to PATH to use the command from elsewhere. On Windows, the installer offers an optional PATH task.
+
+If there are multiple installations, run `where.exe circuit` on Windows or `command -v circuit` on macOS or Linux to see which launcher the terminal uses. Run `circuit doctor` from the intended installation to check its runtime and settings.
+
+| Installation method | Upgrade | Uninstall |
+| --- | --- | --- |
+| pip | `python -m pip install --upgrade circuitgen` | `python -m pip uninstall circuitgen` |
+| pipx | `pipx upgrade circuitgen` | `pipx uninstall circuitgen` |
+| uv | `uv tool upgrade circuitgen` | `uv tool uninstall circuitgen` |
+| Windows setup | Run the newer installer. | Use **Installed apps** in Windows Settings. |
+| DEB or RPM | Install the newer package with the same package manager. | Use `sudo apt remove circuitgen` or `sudo dnf remove circuitgen`. |
+| Portable archive | Extract the new version into a separate folder and update PATH if needed. | Remove the extracted folder and its PATH entry, if added. |
+
+For macOS PKG installations, the receipt ID is `io.github.git-ishaan-kumar.circuitgen`. Use `pkgutil --files io.github.git-ishaan-kumar.circuitgen` to inspect installed files. A newer PKG updates the runtime. Manual removal deletes the package's launcher and private runtime before forgetting the receipt.
 
 ## Python library or CLI?
 
@@ -63,7 +104,7 @@ A 9 V battery connected to a red LED through a 360 Ω resistor.
 <div className="docs-schematic"><img className="docs-schematic--dark" src={useBaseUrl('/img/led-dark.svg')} alt="Example battery, resistor, and LED schematic" /><img className="docs-schematic--light" src={useBaseUrl('/img/led-light.svg')} alt="Example battery, resistor, and LED schematic" /></div>
 
 </TabItem>
-<TabItem value="command" label="Command Line">
+<TabItem value="command" label="Direct commands">
 
 Pass the description directly. Replace the provider and model placeholders with values available to your account:
 
@@ -113,7 +154,7 @@ circuit
 Select **Render**, open `led.json`, and save the schematic. Then return home, select **Validate**, and open the same file to see its checks without creating another image.
 
 </TabItem>
-<TabItem value="command" label="Command Line">
+<TabItem value="command" label="Direct commands">
 
 ```sh
 circuit render led.json -o led.svg

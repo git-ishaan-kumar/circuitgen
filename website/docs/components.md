@@ -7,7 +7,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 # Components
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-5 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~2-3 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>

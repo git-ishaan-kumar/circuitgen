@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 
 # Customization
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~8-11 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~4-7 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>

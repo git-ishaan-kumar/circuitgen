@@ -8,7 +8,7 @@ import TabItem from '@theme/TabItem';
 
 # AI Providers
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-5 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-4 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>

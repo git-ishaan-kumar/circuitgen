@@ -8,7 +8,7 @@ import TabItem from '@theme/TabItem';
 
 # Exports
 
-<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-4 min</span></div>
+<div className="docs-reading-time"><strong>Estimated read</strong><span>~3-6 min</span></div>
 
 <div className="docs-tldr">
   <strong>TL;DR</strong>
@@ -40,7 +40,7 @@ CircuitGen reads [JSON netlists](./netlists.md). Keep the source JSON to regener
 Choose an interface below to export an existing netlist. JSON, KiCad, and SPICE exports do not require an AI provider.
 
 <Tabs defaultValue="command" groupId="export-interface">
-<TabItem value="command" label="Command Line">
+<TabItem value="command" label="Direct commands">
 
 Download the [RC low-pass filter](./examples.md#rc-low-pass-filter) and open a terminal in the download folder. The example uses all six formats.
 

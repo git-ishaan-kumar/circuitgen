@@ -6,6 +6,8 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import {useDateTimeFormat} from '@docusaurus/theme-common/internal';
 import Author from '@theme/Blog/Components/Author';
 import TOCCollapsible from '@theme/TOCCollapsible';
+import BlogPin from '@site/src/components/BlogPin';
+import {isPinnedPost} from '@site/src/data/blogPins';
 import styles from './styles.module.css';
 
 export default function Header() {
@@ -32,7 +34,10 @@ export default function Header() {
   return (
     <header className={styles.header}>
       {isBlogPostPage ? <h1>{title}</h1> : (
-        <h2 className={styles.title}><Link to={permalink}>{title}</Link></h2>
+        <h2 className={styles.title}><Link to={permalink}
+          className={isPinnedPost(permalink) ? styles.pinnedTitle : undefined}>
+          <span>{title}</span>{isPinnedPost(permalink) && <BlogPin />}
+        </Link></h2>
       )}
       <div className={styles.date}>
         <time dateTime={date}>{formatDate.format(new Date(date))}</time>

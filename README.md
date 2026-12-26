@@ -11,127 +11,102 @@
   <a href="https://pypi.org/project/circuitgen/"><img alt="PyPI" src="https://img.shields.io/badge/PyPI-3775a9?style=for-the-badge&logo=pypi&logoColor=white"></a>
 </p>
 
-
-
 ## Overview
 
 CircuitGen is a Python library and CLI for generating circuit schematics from text descriptions or netlists.
+
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/git-ishaan-kumar/circuitgen/main/assets/example-dark.svg#gh-dark-mode-only" alt="Battery, resistor, and LED schematic generated with CircuitGen" width="440">
   <img src="https://raw.githubusercontent.com/git-ishaan-kumar/circuitgen/main/assets/example-light.svg#gh-light-mode-only" alt="Battery, resistor, and LED schematic generated with CircuitGen" width="440">
 </p>
 
-
-
 ## Features
 
 - **Natural Language Generation**
-  > Generate schematics from written circuit descriptions using your preferred AI provider.
+  > Generate a circuit from a description or ask an AI provider to propose edits to an existing netlist.
 - **Automatic Layout and Routing**
-  > Place components and route wires automatically from a netlist.
+  > Place component symbols and route wires from a netlist.
 - **Interactive CLI**
-  > Generate, render, and validate circuits; check electrical rules with `circuit erc`; discover built-in symbols with `circuit symbols`.
-- **Offline Rendering**
-  > Render existing netlists without an API key or internet connection.
+  > Generate, render, and validate circuits from a terminal menu.
+- **Offline Netlist Tools**
+  > Render JSON netlists, run electrical rule checks, and build a bill of materials without an API key.
 - **Flexible Export**
-  > Export JSON netlists, editable KiCad schematics, SPICE simulation netlists, and SVG, PNG, or PDF drawings.
+  > Save schematic images, reusable JSON netlists, editable KiCad schematics, or SPICE netlists.
 
+## Installation
 
+### Standalone CLI
 
-## Quickstart
+Check the [Download page](https://git-ishaan-kumar.github.io/circuitgen/download) for installers and portable archives available for your system. Standalone builds include the Python runtime needed to run the CLI.
 
-### Playground
+### Python library and CLI
 
-Render and customize schematics in your browser without installing CircuitGen.
-
-[Open Playground](https://circuitgen.vercel.app/playground)
-
-### Python library
+Python 3.10 or newer is required when installing with pip. This installs both the library and the terminal command:
 
 ```sh
-pip install circuitgen
+python -m pip install circuitgen
 ```
 
-### CLI
+### Isolated CLI
+
+Use either command to install the CLI in its own Python environment:
 
 ```sh
-pip install circuitgen
-circuit
+pipx install circuitgen
+# Or:
+uv tool install circuitgen
 ```
 
-<p><sub>If the CLI fails to start or behaves unexpectedly, run <code>python -m circuitgen doctor</code> to check your setup.</sub></p>
+## Use CircuitGen
 
+### Interactive CLI
 
-
-## Python example
-
-```python
-from circuitgen import generate
-
-generate(
-    "A 9 V battery connected in series with a 360 Ω resistor and a red LED.",
-    provider="YOUR_PROVIDER",  # Replace with your provider.
-    model="YOUR_MODEL_ID",     # Replace with a model available to your key.
-    api_key="YOUR_API_KEY",    # Replace with your provider's API key.
-    output="circuit.svg"
-)
-```
-
-<p><sub>Requires a configured API key.</sub></p>
-<p><sub>AI output can be wrong or invalid. Choose a model suited to your task and review generated circuits.</sub></p>
-
-
-
-## Command-line interface
-
-The CLI also supports JSON validation reports, quiet output, custom schematic colors, and optional layout optimization. For example:
-
-```sh
-circuit validate circuit.json --json
-circuit erc circuit.json --fail-on-warning
-circuit symbols --json
-circuit render circuit.json --color "#3366AA" --optimize -o circuit.svg
-```
-
-See the [command-line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/command-line) for all commands, options, input forms, and exit codes.
+Run `circuit` to open the terminal menu. Choose **Generate** for an AI description, **Render** to open or paste a JSON netlist, or **Validate** to check a netlist without drawing it. Review proposed edits and choose an export format from the review screen.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/git-ishaan-kumar/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive command-line interface" width="680" style="border-radius:8px">
+  <img src="https://raw.githubusercontent.com/git-ishaan-kumar/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive terminal menu" width="680" style="border-radius:8px">
 </p>
 
+### Direct commands
 
-
-## Edit circuits and list parts
-
-Use an AI provider to propose changes to an existing netlist. The interactive CLI lets you review, accept, discard, or undo edits before export.
+Run a single operation from a shell or script. These examples use the LED netlist included in the repository and work offline:
 
 ```sh
-circuit edit examples/led.json "Change R1 to 470 ohms" --provider gemini --model YOUR_MODEL_ID -o edited.json
+circuit validate examples/led.json
+circuit export examples/led.json -o led.svg
 circuit bom examples/led.json
-circuit bom examples/led.json -o led-bom.csv --series E24
 ```
 
-The bill of materials works offline and lists unknown and excluded parts separately. Preferred-value suggestions leave the circuit unchanged. See the [command line guide](https://git-ishaan-kumar.github.io/circuitgen/docs/command-line) for setup and options.
+Run `circuit --help` to see the available commands or `circuit doctor` to check your installation.
 
-## Engineering exports
+### Python
 
-Export an existing JSON netlist in any supported format without configuring an AI provider. For example, export the included RC low-pass filter:
+Use the library when a script needs the schematic or netlist directly:
 
-```bash
-circuit export examples/rc_low_pass.json -o filter.svg
-circuit export examples/rc_low_pass.json -o filter.png
-circuit export examples/rc_low_pass.json -o filter.pdf
-circuit export examples/rc_low_pass.json -o filter.json
-circuit export examples/rc_low_pass.json -o filter.kicad_sch
-circuit export examples/rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0
+```python
+from circuitgen import from_netlist, load_netlist
+
+netlist = load_netlist("examples/led.json")
+result = from_netlist(netlist, output="led.svg")
 ```
 
-The JSON file remains a CircuitGen netlist that can be edited and exported again. Open the KiCad file in KiCad to edit the schematic. The SPICE file contains device and node definitions for an external simulator; add analysis commands before `.end` to run a simulation. See the [export guide](https://git-ishaan-kumar.github.io/circuitgen/docs/exports) for component support and format-specific options.
+This example works offline. To create a schematic from text, use [`generate()`](https://git-ishaan-kumar.github.io/circuitgen/api#generate) with a configured provider and model. Review AI-generated circuits before using them.
+
+## Exports
+
+- **SVG, PNG, and PDF** for schematic drawings.
+- **JSON** to keep or reuse a CircuitGen netlist.
+- **KiCad** to open and edit a schematic in KiCad.
+- **SPICE** to use the circuit in an external simulator. Add analysis commands before running it.
+
+See the [export guide](https://git-ishaan-kumar.github.io/circuitgen/docs/exports) for format options and component support.
 
 ## Documentation
 
 Explore the documentation for installation guides, usage examples, and technical references.
+
+[Open Playground](https://circuitgen.vercel.app/playground)
 
 <a href="https://git-ishaan-kumar.github.io/circuitgen/docs/getting-started"><img alt="Get Started" src="https://img.shields.io/badge/Get_Started-181717?style=for-the-badge"></a>
 <a href="https://git-ishaan-kumar.github.io/circuitgen/api"><img alt="API Reference" src="https://img.shields.io/badge/API_Reference-181717?style=for-the-badge"></a>

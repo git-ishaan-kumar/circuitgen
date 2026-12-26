@@ -7,6 +7,8 @@ import {useLocation} from '@docusaurus/router';
 import {useWindowSize} from '@docusaurus/theme-common';
 import {groupBlogSidebarItemsByYear, useVisibleBlogSidebarItems} from '@docusaurus/plugin-content-blog/client';
 import type {Props} from '@theme/BlogLayout';
+import BlogPin from '@site/src/components/BlogPin';
+import {isPinnedPost} from '@site/src/data/blogPins';
 import styles from './styles.module.css';
 
 function Navigation({sidebar}: {sidebar: NonNullable<Props['sidebar']>}) {
@@ -15,21 +17,25 @@ function Navigation({sidebar}: {sidebar: NonNullable<Props['sidebar']>}) {
   const {pathname} = useLocation();
   const mobile = useWindowSize() === 'mobile';
   const current = pathname.replace(/\/$/, '');
+  const pinned = items.filter(({permalink}) => isPinnedPost(permalink));
+  const renderPost = ({permalink, title}: typeof items[number]) => (
+    <li key={permalink} className="menu__list-item">
+      <Link to={permalink} aria-current={current === permalink ? 'page' : undefined}
+        className={clsx('menu__link', current === permalink && 'menu__link--active',
+          isPinnedPost(permalink) && styles.pinnedLink)}>
+        <span>{title}</span>{isPinnedPost(permalink) && <BlogPin />}
+      </Link>
+    </li>
+  );
   const navigation = (
     <nav className={clsx('menu thin-scrollbar', styles.navigation)} aria-label="Blog">
       <h2 className={styles.heading}><Link to={root}>{sidebar.title}</Link></h2>
-      {groupBlogSidebarItemsByYear(items).map(([year, posts]) => (
+      {pinned.length > 0 && <ul className="menu__list">{pinned.map(renderPost)}</ul>}
+      {groupBlogSidebarItemsByYear(items.filter(({permalink}) => !isPinnedPost(permalink))).map(([year, posts]) => (
         <section key={year}>
           <h3 className={styles.year}>{year}</h3>
           <ul className="menu__list">
-            {posts.map(({permalink, title}) => (
-              <li key={permalink} className="menu__list-item">
-                <Link to={permalink} aria-current={current === permalink ? 'page' : undefined}
-                  className={clsx('menu__link', current === permalink && 'menu__link--active')}>
-                  {title}
-                </Link>
-              </li>
-            ))}
+            {posts.map(renderPost)}
           </ul>
         </section>
       ))}
