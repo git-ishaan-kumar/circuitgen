@@ -2,7 +2,7 @@
 
 The Docusaurus docs plugin keeps the newest docs in `docs/` and older snapshots in `versioned_docs/`. `versions.json` lists archived versions from newest to oldest. Each snapshot also has a matching sidebar in `versioned_sidebars/`.
 
-The current `docs/` content is labeled **1.3.0** and remains at `/docs`. Archived documentation is available under `/docs/<version>/`. The version dropdown is provided by Docusaurus in the navbar.
+The current `docs/` content is labeled **1.4.0** and remains at `/docs`. Archived documentation is available under `/docs/<version>/`. The version dropdown is provided by Docusaurus in the navbar.
 
 ## Archive a release
 
@@ -26,4 +26,5 @@ For later releases, repeat the command with the new version number. Keep `versio
 - `1.1.0`: Git tag `v1.1.0`
 - `1.2.0`: local release-preparation commit `fcafe66` (`chore: prepare v1.2.0 release`)
 - `1.2.1`: release-preparation commit `c8f7f6f`
+- `1.3.0`: release-preparation commit `445512d`
 

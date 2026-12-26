@@ -1,0 +1,13 @@
+{
+  "docs": [
+    "getting-started",
+    "python",
+    "command-line",
+    "exports",
+    "ai-providers",
+    "netlists",
+    "components",
+    "customization",
+    "examples"
+  ]
+}

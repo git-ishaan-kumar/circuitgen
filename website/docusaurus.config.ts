@@ -124,7 +124,7 @@ const config: Config = {
           editUrl: 'https://github.com/git-ishaan-kumar/circuitgen/edit/main/website/',
           lastVersion: 'current',
           versions: {
-            current: {label: '1.3.0'},
+            current: {label: '1.4.0'},
           },
         },
         sitemap: {
