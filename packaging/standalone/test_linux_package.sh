@@ -22,8 +22,19 @@ case "$format" in
 esac
 
 check_installation() {
-    test "$(command -v circuit)" = /usr/bin/circuit
-    test "$(circuit --version)" = "CircuitGen $version"
+    resolved=$(command -v circuit || true)
+    if [ "$resolved" != /usr/bin/circuit ]; then
+        echo "Expected /usr/bin/circuit on PATH, found: ${resolved:-nothing}" >&2
+        exit 1
+    fi
+    if ! reported_version=$(circuit --version); then
+        echo "The installed circuit command failed to report its version." >&2
+        exit 1
+    fi
+    if [ "$reported_version" != "CircuitGen $version" ]; then
+        echo "Expected CircuitGen $version, got: $reported_version" >&2
+        exit 1
+    fi
     circuit validate /examples/led.json
     rm -f /tmp/led.png
     circuit render /examples/led.json -o /tmp/led.png

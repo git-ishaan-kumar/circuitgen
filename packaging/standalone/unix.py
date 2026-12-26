@@ -83,7 +83,7 @@ Version: {version}
 Release: 1
 Summary: CircuitGen standalone schematic CLI
 License: MIT
-Requires: glibc >= 2.39, libgcc, libstdc++, zlib
+Requires: glibc >= 2.39, libgcc, libstdc++, zlib, bzip2-libs, xz-libs, ncurses-libs, readline
 
 %description
 CircuitGen CLI with its private Python runtime.
