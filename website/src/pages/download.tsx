@@ -82,7 +82,7 @@ export default function Download(): ReactNode {
   const name = platforms.find(([key]) => key === target)?.[1];
   const native = target !== 'python' ? target : null;
   const downloads = native && architecture ? matchingDownloads(native, architecture) : [];
-  const availableFormats = native ? choices[native].filter(key => !downloads.length ||
+  const availableFormats = native ? choices[native].filter(key =>
     downloads.some(asset => asset.format === key)) : [];
   const selectedFormat = format && availableFormats.includes(format) ? format : availableFormats[0];
   const asset = downloads.find(item => item.format === selectedFormat);
@@ -122,14 +122,14 @@ export default function Download(): ReactNode {
                 checked={architecture === 'arm64'} onChange={() => setArchitecture('arm64')} />
             </div>
           </fieldset>
-          <fieldset className={styles.fieldset}>
+          {availableFormats.length > 1 && <fieldset className={styles.fieldset}>
             <legend>{native === 'linux' ? 'Package format' : 'Installation type'}</legend>
             <div className={styles.options}>
               {availableFormats.map(key => <Option key={key} name="format" title={formats[key][0]}
                 description={native === 'chromeos' ? 'Install in the Chromebook’s Linux environment' : formats[key][1]}
                 checked={selectedFormat === key} onChange={() => setFormat(key)} />)}
             </div>
-          </fieldset>
+          </fieldset>}
           <div className={styles.actionArea} aria-live="polite">
             {asset ? <>
               <a className={styles.download} href={assetUrl(asset.filename)}>
