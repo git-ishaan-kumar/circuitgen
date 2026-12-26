@@ -109,6 +109,18 @@ select the PATH task and reopen the terminal. macOS installs to
 `/usr/local/bin`, and Linux and ChromeOS use `/usr/bin` inside Linux. Portable
 downloads can be run by path or added to PATH after extraction.
 
+## Homebrew Cask
+
+`packaging/homebrew/Casks/circuitgen.rb` describes the macOS Cask for the
+architecture-specific portable release archives. It links the bundled
+`circuit` executable into Homebrew's bin directory and records the release
+SHA-256 values. Update its version, URLs, and checksums for each release. It
+does not remove CircuitGen user configuration when uninstalled.
+
+The Cask is tested on both native macOS runners with `brew audit`, installation,
+and `circuit --version`. It remains in this repository until a separate public
+Homebrew tap repository is created. The archive is not signed or notarized.
+
 ## CI artifacts and release channels
 
 Run **Standalone builds** from GitHub Actions to build on six native runners.
@@ -128,8 +140,7 @@ the packaging runner's version. The Windows jobs test the EXE installer
 without including it in the public artifact manifest.
 
 Prepare WinGet manifests from a published Windows installer with its verified
-URL and checksum, Scoop entries from the verified portable ZIP, and Homebrew
-formula entries from a verified source release. Confirm
+URL and checksum and Scoop entries from the verified portable ZIP. Confirm
 package identifiers, silent install and upgrade behavior, and registry
 requirements before submission. Build artifacts expire, so use durable
 release asset URLs for accepted package definitions. Signed installers and

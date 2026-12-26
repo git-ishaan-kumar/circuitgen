@@ -34,6 +34,15 @@ jobs:
         run: python -m pip check
       - name: Build standalone runtime
         run: python packaging/standalone/build.py standalone-build
+      - name: Test Homebrew Cask
+        if: matrix.system == 'macos'
+        run: |
+          brew audit --new-cask --strict packaging/homebrew/Casks/circuitgen.rb
+          brew install --cask packaging/homebrew/Casks/circuitgen.rb
+          cask_bin="$(brew --prefix)/bin/circuit"
+          test "$("$cask_bin" --version)" = "CircuitGen 1.4.0"
+          brew uninstall --cask circuitgen
+          test ! -e "$cask_bin"
       - name: Install Inno Setup
         if: matrix.system == 'windows'
         run: choco install innosetup --yes --no-progress
