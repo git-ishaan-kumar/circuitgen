@@ -37,12 +37,18 @@ jobs:
       - name: Test Homebrew Cask
         if: matrix.system == 'macos'
         run: |
-          brew style packaging/homebrew/Casks/circuitgen.rb
-          brew install --cask ./packaging/homebrew/Casks/circuitgen.rb
+          brew tap-new --no-git circuitgen/circuitgen-ci
+          tap_dir="$(brew --repository)/Library/Taps/circuitgen/homebrew-circuitgen-ci"
+          mkdir -p "$tap_dir/Casks"
+          cp packaging/homebrew/Casks/circuitgen.rb "$tap_dir/Casks/circuitgen.rb"
+          brew style "$tap_dir/Casks/circuitgen.rb"
+          brew audit --cask --strict circuitgen/circuitgen-ci/circuitgen
+          brew install --cask circuitgen/circuitgen-ci/circuitgen
           cask_bin="$(brew --prefix)/bin/circuit"
           test "$("$cask_bin" --version)" = "CircuitGen 1.4.0"
-          brew uninstall --cask ./packaging/homebrew/Casks/circuitgen.rb
+          brew uninstall --cask circuitgen/circuitgen-ci/circuitgen
           test ! -e "$cask_bin"
+          brew untap circuitgen/circuitgen-ci
       - name: Install Inno Setup
         if: matrix.system == 'windows'
         run: choco install innosetup --yes --no-progress
