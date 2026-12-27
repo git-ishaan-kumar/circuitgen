@@ -1,66 +1,70 @@
 ---
-title: Installing CircuitGen without Python
-description: Get CircuitGen from the Download page and run the CLI with its bundled Python runtime.
+title: New Ways to Install CircuitGen
+description: Choose a Python installation or a standalone installer for your system.
 slug: installing-circuitgen
 date: 2026-12-26
 authors: [ishaan]
 tags: [python]
 tldr:
-  - label: Python projects
-    text: 'Install CircuitGen in the environment that imports it.'
+  - label: Python library
+    text: 'Install CircuitGen with pip in the Python environment used by your project.'
   - label: Isolated CLI
-    text: 'Use pipx or uv to keep command line tools separate from project dependencies.'
-  - label: Standalone CLI
-    text: 'Choose a verified download for your system and launch the CLI without installing Python separately.'
+    text: 'Use pipx or uv to give the command its own Python environment.'
+  - label: Native installers
+    text: 'Choose a Windows installer, a Linux package, or a portable download from the Download page.'
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-CircuitGen 1.4.0 adds standalone CLI downloads. The bundle includes the Python runtime, so a separate Python installation is unnecessary for running `circuit`. The [Download page](/download) lists the available files by operating system and architecture.
+CircuitGen 1.4.1 adds more ways to install the standalone CLI. Windows has a setup installer and a portable ZIP. Linux has DEB and RPM packages plus a portable archive. macOS has a portable archive, with Homebrew instructions when the public tap is available. Each standalone build includes its Python runtime, so you do not need to install Python separately to run `circuit`.
+
+The [Download page](/download) shows the files available for each operating system and architecture, with setup instructions and checksums. It is the best place to start if you are unsure which file to choose.
 
 <!-- truncate -->
 
-## Choose a download
+## Choose a native download
 
-This release provides portable archives for Windows, macOS, and Linux. Extract the archive and keep the files together. The Download page lists the tested targets and checksums.
+Use a standalone download when you want the CLI without setting up Python. Choose your system below, then follow the current instructions on the [Download page](/download).
 
 <Tabs groupId="circuitgen-install-platform">
 <TabItem value="windows" label="Windows">
 
-Choose x64 or ARM64. Extract the ZIP and run `circuit.exe` from the extracted folder. Keep it beside `_internal`.
+Choose the setup `.exe` to install CircuitGen, or the portable `.zip` to extract and run from a folder. The installer can add CircuitGen to your user PATH. With the portable download, run `circuit.exe` from the extracted folder. Windows may warn about or block a download; if that happens, try the other Windows download or use a Python installation below.
 
 </TabItem>
 <TabItem value="macos" label="macOS">
 
-Choose Intel or Apple Silicon. Extract the portable archive and run `./circuit` from the extracted folder.
+Choose the Homebrew Cask if the public tap is available, or download the portable `.tar.gz` archive. The Cask installs the `circuit` command through Homebrew. For the archive, extract it and run `./circuit` from the extracted folder. macOS may warn about or block the archive; the Download page lists Python installation options too.
 
 </TabItem>
 <TabItem value="linux" label="Linux">
 
-Choose x64 or ARM64. Extract the portable archive and run `./circuit`. The Linux builds were smoke-tested on Ubuntu 24.04.
+Choose the `.deb` package for Debian or Ubuntu, the `.rpm` package for Fedora or RHEL-family distributions, or the portable `.tar.gz` archive. Match the download to your system's x64 or ARM64 architecture. The Download page has the package install commands and the portable setup steps.
 
 </TabItem>
 <TabItem value="chromeos" label="ChromeOS">
 
-Use the Python installation below from the Linux development environment. A standalone download for ChromeOS is pending verification.
+Use the same Linux `.deb` package in the ChromeOS Linux development environment. Choose x64 or ARM64 to match the container, then follow the install command on the Download page.
 
 </TabItem>
 </Tabs>
 
-## Python projects
+## Install with Python
 
-When code uses `import circuitgen`, install the package in the same virtual environment as the project:
+Choose a Python install when your project imports `circuitgen`, or if an operating system blocks a standalone download. Install CircuitGen in the Python environment that will run your project.
+
+### Python project or active environment
+
+Use `pip` to install the library and CLI into your current Python environment:
 
 ```sh
 python -m pip install circuitgen
 ```
 
-This installation also provides the `circuit` command. Activate the environment before running it, or call the command with `python -m circuitgen`.
+### Standalone CLI environment
 
-## An isolated CLI
-
-Use pipx or uv when the CLI needs to be available independently of a project:
+Use `pipx` or `uv` when you want the `circuit` command separate from your project's dependencies. These tools manage a dedicated Python environment for CircuitGen:
 
 ```sh
 pipx install circuitgen
@@ -70,8 +74,6 @@ pipx install circuitgen
 uv tool install circuitgen
 ```
 
-These tools create a separate environment for the command and its dependencies. A project that imports CircuitGen still needs its own installation.
+## Check the installation
 
-## Check which command runs
-
-Open a new terminal and run `circuit --version`. If more than one CircuitGen installation is present, use `where.exe circuit` on Windows or `command -v circuit` on macOS and Linux to find the command chosen by the shell. The [Getting Started guide](/docs/getting-started#install) covers upgrades, removal, and installation verification.
+Open a new terminal and run `circuit --version`. If more than one CircuitGen installation is present, run `where.exe circuit` on Windows or `command -v circuit` on macOS and Linux to see which command your terminal selected. The [Getting Started guide](/docs/getting-started#install) covers upgrades, removal, and installation checks.

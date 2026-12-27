@@ -10,6 +10,7 @@ All notable changes to CircuitGen are documented in this file.
 
 - Added a Windows setup installer and Linux DEB and RPM packages alongside the portable standalone downloads.
 - Added platform-specific setup instructions and clearer Python CLI installation choices to the Download page.
+- Made the Linux DEB available in the ChromeOS Linux environment for a matching architecture.
 
 ## [1.4.0] - 2026-12-25
 

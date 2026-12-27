@@ -48,16 +48,14 @@ Each tool provides the `circuit` command and keeps its dependencies in a separat
 
 ### Install the standalone CLI
 
-Standalone downloads are listed only after release files and platform compatibility have been verified. Check the [Download page](/download) for current availability, signing status, and checksums.
+CircuitGen 1.4.1 provides standalone downloads for several platforms. Every standalone build includes its Python runtime, so a separate Python installation is not needed to run the CLI. Check the [Download page](/download) for current files, architecture choices, setup steps, and SHA-256 checksums.
 
-| Platform | Package options when available |
+| Platform | Available downloads |
 | --- | --- |
-| Windows | Choose x64 or ARM64. The published v1.4.0 release currently provides a portable ZIP. Extract it and keep `circuit.exe` next to `_internal`. The setup EXE is planned for a later release. |
-| macOS | Choose Intel or Apple Silicon and extract the portable TAR.GZ. The Homebrew Cask passes CI checks, but its public tap is not published yet. macOS may warn about or block the archive. |
-| Linux | Choose x64 or ARM64. The published v1.4.0 release currently provides a portable TAR.GZ. DEB and RPM packages are planned for a later release. |
-| ChromeOS | ChromeOS is not listed as supported yet. A DEB will be offered after testing on an actual Chromebook and the supported Linux container. |
-
-When DEB or RPM packages are published, install a DEB with `sudo apt install ./PACKAGE.deb` or an RPM with `sudo dnf install ./PACKAGE.rpm`, from the folder containing the downloaded file.
+| Windows | Setup `.exe` installer or portable `.zip`, for x64 and ARM64. Windows may warn about or block either download. |
+| macOS | Portable `.tar.gz` for Intel or Apple Silicon. macOS may warn about or block the archive. Homebrew instructions will be added when the public tap is ready. |
+| Linux | `.deb` for Debian or Ubuntu, `.rpm` for Fedora or RHEL-family distributions, or portable `.tar.gz`, for x64 and ARM64. |
+| ChromeOS | Install the same Linux `.deb` in the Linux development environment. Choose x64 or ARM64 to match the container. |
 
 ### Verify and manage the installation
 

@@ -1,9 +1,9 @@
 cask "circuitgen" do
   arch arm: "arm64", intel: "x64"
 
-  version "1.4.0"
-  sha256 arm:   "ada170b8787e84532686ac759074ae7165fd87d74d045412b3376ee4e90cec26",
-         intel: "7c02992c5b9748198ecc76649563b34ea4b7ec41c4502fee012f019d9ee438a0"
+  version "1.4.1"
+  sha256 arm:   "9f4a1c2e89681060de3ee9d42472612ce835f4be08eb9b1be3170f018788947f",
+         intel: "37111022472744a8ac7059327643df8de1c5822a6308dd19fdcfd746b4b65aea"
 
   url "https://github.com/git-ishaan-kumar/circuitgen/releases/download/v#{version}/circuitgen-#{version}-macos-#{arch}-portable.tar.gz"
   name "CircuitGen"

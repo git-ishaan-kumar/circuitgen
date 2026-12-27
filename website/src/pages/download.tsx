@@ -121,7 +121,6 @@ function installationMethods(target: Target, selectedMethod: InstallMethod | und
     if (selectedMethod === 'exe') return <>
       <p>Run the installer and follow its steps. Select <strong>Add to PATH</strong> if offered. Open a new terminal, then run:</p>
       <CodeBlock language="powershell">circuit</CodeBlock>
-      <div className={`docs-reading-time ${styles.installWarning}`}><strong>Windows security note</strong><p>Windows may warn about or block the installer. If blocked, try the <code>.zip</code> download or choose a Python install method above.</p></div>
     </>;
     const archive = fileFor('zip');
     if (!archive) return <p>No <code>.zip</code> is published for this selection.</p>;
@@ -147,7 +146,6 @@ function installationMethods(target: Target, selectedMethod: InstallMethod | und
         </TabItem>
       </Tabs>
       <p>You do not re-extract the <code>.zip</code> each time. To start CircuitGen again, open a terminal in the extracted folder and run the last command. The archive does not add CircuitGen to PATH, so the command only works from its folder until PATH is set up.</p>
-      <div className={`docs-reading-time ${styles.installWarning}`}><strong>Windows security note</strong><p>Windows may warn about or block <code>circuit.exe</code>. If blocked, choose a Python install method above.</p></div>
     </>;
   }
 
@@ -165,7 +163,6 @@ function installationMethods(target: Target, selectedMethod: InstallMethod | und
       <p>Start CircuitGen:</p>
       <CodeBlock language="bash">./circuit</CodeBlock>
       <p>Run <code>./circuit</code> again whenever you want to start it from the extracted folder. The archive does not add a global <code>circuit</code> command.</p>
-      <div className={`docs-reading-time ${styles.installWarning}`}><strong>macOS security note</strong><p>macOS may warn about or block this archive. If blocked, choose a Python install method above.</p></div>
     </>;
   }
 
@@ -194,7 +191,7 @@ function installationMethods(target: Target, selectedMethod: InstallMethod | und
   }
 
   const deb = fileFor('deb');
-  return deb ? <><p>In the ChromeOS Linux terminal, install the downloaded package:</p><CodeBlock language="bash">sudo apt install ./{deb.filename}</CodeBlock><p>Then start CircuitGen:</p><CodeBlock language="bash">circuit</CodeBlock></> : <p>This package has not been tested on a Chromebook yet.</p>;
+  return deb ? <><p>Open the ChromeOS Linux terminal. Type <code>cd </code>, drag the folder containing the downloaded <code>.deb</code> from Files into Terminal, then press Enter.</p><p>Install the same Linux <code>.deb</code> package for this architecture:</p><CodeBlock language="bash">sudo apt install ./{deb.filename}</CodeBlock><p>Then start CircuitGen:</p><CodeBlock language="bash">circuit</CodeBlock></> : <p>No <code>.deb</code> is available for this architecture.</p>;
 }
 
 export default function Download(): ReactNode {
@@ -224,7 +221,7 @@ export default function Download(): ReactNode {
     : architecture === 'arm64' ? (target === 'macos' ? 'Apple Silicon' : 'ARM64') : '';
   const unavailableMessage = !architecture ? 'Choose an architecture to check available downloads.'
     : selectedMethod === 'homebrew' ? 'A public Homebrew tap is not available yet.'
-      : target === 'chromeos' ? 'No Chromebook-tested package is published yet.'
+      : target === 'chromeos' ? 'No .deb package is available for this architecture.'
         : 'This format is not included in the published release.';
 
   return <Layout title="Download" description="Installation options for the CircuitGen CLI and Python library.">
@@ -293,8 +290,10 @@ export default function Download(): ReactNode {
         <div className={styles.installHeading}>
           <h2 id="install-title">Set up CircuitGen{selectedMethod ? <> with <code>{setupMethodName(selectedMethod)}</code></> : ''}</h2>
         </div>
+        {target === 'windows' && selectedMethod && ['exe', 'zip'].includes(selectedMethod) && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>Windows security note:</strong> Windows may warn about or block this download. If blocked, try the other Windows download or choose a Python install method.</p></div>}
+        {target === 'macos' && selectedMethod === 'tar.gz' && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>macOS security note:</strong> macOS may warn about or block this archive. If blocked, choose a Python install method.</p></div>}
         {selectedMethod ? installationMethods(target, selectedMethod, downloads)
-          : <p>{target === 'chromeos' ? 'A Chromebook-tested package is not available yet.' : 'No installer is published for this selection yet.'}</p>}
+          : <p>{target === 'chromeos' ? 'No .deb package is available for this architecture.' : 'No installer is published for this selection yet.'}</p>}
       </section>
 
       <section className={styles.section} aria-labelledby="resources-title">
