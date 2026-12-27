@@ -8,6 +8,8 @@
 <p align="center">
   <a href="https://github.com/git-ishaan-kumar/circuitgen"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-24292f?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="https://git-ishaan-kumar.github.io/circuitgen/"><img alt="Documentation" src="https://img.shields.io/badge/Documentation-181717?style=for-the-badge&logo=readthedocs&logoColor=white"></a>
+  <a href="https://git-ishaan-kumar.github.io/circuitgen/download"><img alt="Download" src="https://img.shields.io/badge/Download-238636?style=for-the-badge&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMSAxNXY0YTIgMiAwIDAgMS0yIDJINWEyIDIgMCAwIDEtMi0ydi00Ii8%2BPHBhdGggZD0ibTcgMTAgNSA1IDUtNSIvPjxwYXRoIGQ9Ik0xMiAxNVYzIi8%2BPC9zdmc%2B&amp;logoColor=white"></a>
+  <a href="https://circuitgen.vercel.app"><img alt="Playground" src="https://img.shields.io/badge/Playground-000000?style=for-the-badge&amp;logo=vercel&amp;logoColor=white"></a>
   <a href="https://pypi.org/project/circuitgen/"><img alt="PyPI" src="https://img.shields.io/badge/PyPI-3775a9?style=for-the-badge&logo=pypi&logoColor=white"></a>
 </p>
 
@@ -52,9 +54,15 @@ python -m pip install circuitgen
 
 Use either command to install the CLI in its own Python environment:
 
+#### ``pipx``
+
 ```sh
 pipx install circuitgen
-# Or:
+```
+
+#### ``uv``
+
+```sh
 uv tool install circuitgen
 ```
 

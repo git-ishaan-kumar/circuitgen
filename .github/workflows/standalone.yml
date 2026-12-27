@@ -45,8 +45,10 @@ jobs:
           brew trust --cask circuitgen/circuitgen-ci/circuitgen
           brew audit --cask --strict circuitgen/circuitgen-ci/circuitgen
           brew install --cask circuitgen/circuitgen-ci/circuitgen
+          version="$(sed -n 's/^  version "\([^"]*\)"/\1/p' "$tap_dir/Casks/circuitgen.rb")"
+          test -n "$version"
           cask_bin="$(brew --prefix)/bin/circuit"
-          test "$("$cask_bin" --version)" = "CircuitGen 1.4.0"
+          test "$("$cask_bin" --version)" = "CircuitGen $version"
           brew uninstall --cask circuitgen/circuitgen-ci/circuitgen
           test ! -e "$cask_bin"
           brew untap circuitgen/circuitgen-ci

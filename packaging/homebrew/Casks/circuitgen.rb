@@ -12,5 +12,5 @@ cask "circuitgen" do
 
   binary "circuitgen-#{version}-macos-#{arch}/circuit"
 
-  caveats "The downloaded CLI is not signed or notarized. macOS may block it on first launch."
+  caveats "macOS may warn about or block CircuitGen on first launch. See the CircuitGen download page for other installation options."
 end
