@@ -298,8 +298,8 @@ export default function Download(): ReactNode {
         <div className={styles.installHeading}>
           <h2 id="install-title">Set up CircuitGen{selectedMethod ? <> with <code>{setupMethodName(selectedMethod)}</code></> : ''}</h2>
         </div>
-        {target === 'windows' && selectedMethod && ['exe', 'zip'].includes(selectedMethod) && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>Windows security note:</strong> Windows may warn about or block this download. If blocked, try the other Windows download or choose a Python install method.</p></div>}
-        {target === 'macos' && ['homebrew', 'tar.gz'].includes(selectedMethod ?? '') && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>macOS security note:</strong> macOS may warn about or block CircuitGen on first launch. If blocked, choose a Python install method.</p></div>}
+        {target === 'windows' && selectedMethod && ['exe', 'zip'].includes(selectedMethod) && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>Windows security note:</strong> If SmartScreen warns about this download, choose <strong>More info</strong> → <strong>Run anyway</strong> only if you trust the file. Otherwise, try the other Windows download or choose a Python install method.</p></div>}
+        {target === 'macos' && ['homebrew', 'tar.gz'].includes(selectedMethod ?? '') && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>macOS security note:</strong> macOS may block CircuitGen on first launch. If you trust the download, try opening it, then go to <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. Confirm <strong>Open</strong> when prompted. Or choose a Python install method. See <a href="https://support.apple.com/en-us/102445">Apple’s instructions</a>.</p></div>}
         {selectedMethod ? installationMethods(target, selectedMethod, downloads)
           : <p>{target === 'chromeos' ? 'No .deb package is available for this architecture.' : 'No installer is published for this selection yet.'}</p>}
       </section>
