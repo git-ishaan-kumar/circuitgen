@@ -12,5 +12,5 @@ cask "circuitgen" do
 
   binary "circuitgen-#{version}-macos-#{arch}/circuit"
 
-  caveats "macOS may warn about or block CircuitGen on first launch. See the CircuitGen download page for other installation options."
+  caveats "macOS may warn about or block CircuitGen on first launch. See the Download page for other options."
 end
