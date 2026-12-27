@@ -53,7 +53,7 @@ CircuitGen 1.4.1 provides standalone downloads for several platforms. Every stan
 | Platform | Available downloads |
 | --- | --- |
 | Windows | Setup `.exe` installer or portable `.zip`, for x64 and ARM64. Windows may warn about or block either download. |
-| macOS | Portable `.tar.gz` for Intel or Apple Silicon. macOS may warn about or block the archive. Homebrew instructions will be added when the public tap is ready. |
+| macOS | Homebrew Cask or portable `.tar.gz` for Intel or Apple Silicon. macOS may warn about or block CircuitGen on first launch. |
 | Linux | `.deb` for Debian or Ubuntu, `.rpm` for Fedora or RHEL-family distributions, or portable `.tar.gz`, for x64 and ARM64. |
 | ChromeOS | Install the same Linux `.deb` in the Linux development environment. Choose x64 or ARM64 to match the container. |
 
@@ -68,11 +68,12 @@ If there are multiple installations, run `where.exe circuit` on Windows or `comm
 | pip | `python -m pip install --upgrade circuitgen` | `python -m pip uninstall circuitgen` |
 | pipx | `pipx upgrade circuitgen` | `pipx uninstall circuitgen` |
 | uv | `uv tool upgrade circuitgen` | `uv tool uninstall circuitgen` |
+| Homebrew Cask | `brew upgrade --cask circuitgen` | `brew uninstall --cask circuitgen` |
 | Windows setup | Run the newer installer. | Use **Installed apps** in Windows Settings. |
 | DEB or RPM | Install the newer package with the same package manager. | Use `sudo apt remove circuitgen` or `sudo dnf remove circuitgen`. |
 | Portable archive | Extract the new version into a separate folder and update PATH if needed. | Remove the extracted folder and its PATH entry, if added. |
 
-There is no macOS PKG installer in the current packaging plan. macOS users can run the portable archive now; Homebrew installation will be documented once a public tap is available.
+There is no macOS PKG installer in the current packaging plan. macOS users can install the Cask from the [Homebrew tap](https://github.com/git-ishaan-kumar/homebrew-circuitgen) or use the portable archive.
 
 ## Python library or CLI?
 

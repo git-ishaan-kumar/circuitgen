@@ -47,8 +47,11 @@ function setupMethodName(method: InstallMethod): string {
   return method;
 }
 
-// This stays null until a public tap exists and its install command is usable.
-const homebrewInstallCommand: string | null = null;
+const homebrewInstallCommand = [
+  'brew tap git-ishaan-kumar/circuitgen',
+  'brew trust --cask git-ishaan-kumar/circuitgen/circuitgen',
+  'brew install --cask circuitgen',
+];
 
 export function detectTarget(agent: string): Target {
   if (/CrOS/i.test(agent)) return 'chromeos';
@@ -150,7 +153,13 @@ function installationMethods(target: Target, selectedMethod: InstallMethod | und
   }
 
   if (target === 'macos') {
-    if (selectedMethod === 'homebrew') return <p>Homebrew is not available yet. Its public tap has not been created.</p>;
+    if (selectedMethod === 'homebrew') return <>
+      <p>Install CircuitGen with Homebrew. Run these commands in Terminal:</p>
+      {homebrewInstallCommand.map(command => <CodeBlock key={command} language="bash">{command}</CodeBlock>)}
+      <p>Check that it installed:</p>
+      <CodeBlock language="bash">circuit --version</CodeBlock>
+      <p>To upgrade later, run <code>brew upgrade --cask circuitgen</code>. To remove it, run <code>brew uninstall --cask circuitgen</code>.</p>
+    </>;
     const archive = fileFor('tar.gz');
     if (!archive) return <p>No macOS archive is published for this selection.</p>;
     const folder = archiveFolder(archive);
@@ -220,7 +229,6 @@ export default function Download(): ReactNode {
   const archLabel = architecture === 'x64' ? (target === 'macos' ? 'Intel' : 'x64')
     : architecture === 'arm64' ? (target === 'macos' ? 'Apple Silicon' : 'ARM64') : '';
   const unavailableMessage = !architecture ? 'Choose an architecture to check available downloads.'
-    : selectedMethod === 'homebrew' ? 'A public Homebrew tap is not available yet.'
       : target === 'chromeos' ? 'No .deb package is available for this architecture.'
         : 'This format is not included in the published release.';
 
@@ -291,7 +299,7 @@ export default function Download(): ReactNode {
           <h2 id="install-title">Set up CircuitGen{selectedMethod ? <> with <code>{setupMethodName(selectedMethod)}</code></> : ''}</h2>
         </div>
         {target === 'windows' && selectedMethod && ['exe', 'zip'].includes(selectedMethod) && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>Windows security note:</strong> Windows may warn about or block this download. If blocked, try the other Windows download or choose a Python install method.</p></div>}
-        {target === 'macos' && selectedMethod === 'tar.gz' && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>macOS security note:</strong> macOS may warn about or block this archive. If blocked, choose a Python install method.</p></div>}
+        {target === 'macos' && ['homebrew', 'tar.gz'].includes(selectedMethod ?? '') && <div className={`docs-reading-time ${styles.installWarning}`}><p><strong>macOS security note:</strong> macOS may warn about or block CircuitGen on first launch. If blocked, choose a Python install method.</p></div>}
         {selectedMethod ? installationMethods(target, selectedMethod, downloads)
           : <p>{target === 'chromeos' ? 'No .deb package is available for this architecture.' : 'No installer is published for this selection yet.'}</p>}
       </section>

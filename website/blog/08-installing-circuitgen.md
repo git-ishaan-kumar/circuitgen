@@ -17,7 +17,7 @@ tldr:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-CircuitGen 1.4.1 adds more ways to install the standalone CLI. Windows has a setup installer and a portable ZIP. Linux has DEB and RPM packages plus a portable archive. macOS has a portable archive, with Homebrew instructions when the public tap is available. Each standalone build includes its Python runtime, so you do not need to install Python separately to run `circuit`.
+CircuitGen 1.4.1 adds more ways to install the standalone CLI. Windows has a setup installer and a portable ZIP. Linux has DEB and RPM packages plus a portable archive. macOS has a Homebrew Cask and a portable archive. Each standalone build includes its Python runtime, so you do not need to install Python separately to run `circuit`.
 
 The [Download page](/download) shows the files available for each operating system and architecture, with setup instructions and checksums. It is the best place to start if you are unsure which file to choose.
 
@@ -35,7 +35,7 @@ Choose the setup `.exe` to install CircuitGen, or the portable `.zip` to extract
 </TabItem>
 <TabItem value="macos" label="macOS">
 
-Choose the Homebrew Cask if the public tap is available, or download the portable `.tar.gz` archive. The Cask installs the `circuit` command through Homebrew. For the archive, extract it and run `./circuit` from the extracted folder. macOS may warn about or block the archive; the Download page lists Python installation options too.
+Choose the Homebrew Cask or download the portable `.tar.gz` archive. The Cask installs the `circuit` command through Homebrew. For the archive, extract it and run `./circuit` from the extracted folder. macOS may warn about or block CircuitGen on first launch; the Download page lists Python installation options too.
 
 </TabItem>
 <TabItem value="linux" label="Linux">
