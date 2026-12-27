@@ -1,4 +1,8 @@
-const pinnedSlugs = ['getting-started-with-circuitgen', 'why-i-built-circuitgen'];
+const pinnedSlugs = [
+  'getting-started-with-circuitgen',
+  'why-i-built-circuitgen',
+  'how-circuitgen-draws-a-circuit',
+];
 
 export function pinRank(permalink: string): number {
   const slug = permalink.replace(/\/$/, '').split('/').pop();
