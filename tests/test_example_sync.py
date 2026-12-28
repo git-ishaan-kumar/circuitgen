@@ -7,8 +7,13 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = ROOT / "examples"
 
 # Examples kept in the repository for tests and documentation, but intentionally
-# not published in the website gallery or Playground example picker.
-INTENTIONALLY_EXCLUDED = {
+# not published in the website gallery or Playground example picker. The two
+# lists are separate so an example can be shown in one place but not the other.
+WEBSITE_EXCLUDED = {
+    "erc_issues.json": "ERC demonstration netlist used by CLI docs and tests",
+    "layout_optimization.json": "layout optimization fixture used by tests",
+}
+PLAYGROUND_EXCLUDED = {
     "erc_issues.json": "ERC demonstration netlist used by CLI docs and tests",
     "layout_optimization.json": "layout optimization fixture used by tests",
 }
@@ -41,21 +46,33 @@ def _playground_ui_examples() -> set[str]:
 
 def test_every_repository_example_is_published_or_explicitly_excluded():
     repository = {path.stem for path in EXAMPLES_DIR.glob("*.json")}
-    excluded = {Path(name).stem for name in INTENTIONALLY_EXCLUDED}
-    assert not excluded - repository, "excluded examples no longer exist in examples/"
-    published = repository - excluded
-
-    locations = (
-        ("website/scripts/copy-assets.mjs", _website_examples()),
-        ("playground/scripts/copy-assets.mjs", _playground_asset_examples()),
-        ("playground/src/App.tsx", _playground_ui_examples()),
+    targets = (
+        (
+            "website",
+            WEBSITE_EXCLUDED,
+            (("website/scripts/copy-assets.mjs", _website_examples()),),
+        ),
+        (
+            "playground",
+            PLAYGROUND_EXCLUDED,
+            (
+                ("playground/scripts/copy-assets.mjs", _playground_asset_examples()),
+                ("playground/src/App.tsx", _playground_ui_examples()),
+            ),
+        ),
     )
-    for location, names in locations:
-        missing = sorted(published - names)
-        assert not missing, f"{location} is missing examples: {', '.join(missing)}"
-        stale = sorted(names - repository)
-        assert not stale, f"{location} references missing examples: {', '.join(stale)}"
-        unexpectedly_included = sorted(names & excluded)
-        assert not unexpectedly_included, (
-            f"{location} includes intentionally excluded examples: {', '.join(unexpectedly_included)}"
+    for target, excluded_names, locations in targets:
+        excluded = {Path(name).stem for name in excluded_names}
+        assert not excluded - repository, (
+            f"{target} exclusion list references missing examples: {', '.join(sorted(excluded - repository))}"
         )
+        published = repository - excluded
+        for location, names in locations:
+            missing = sorted(published - names)
+            assert not missing, f"{location} is missing examples: {', '.join(missing)}"
+            stale = sorted(names - repository)
+            assert not stale, f"{location} references missing examples: {', '.join(stale)}"
+            unexpectedly_included = sorted(names & excluded)
+            assert not unexpectedly_included, (
+                f"{location} includes {target}-excluded examples: {', '.join(unexpectedly_included)}"
+            )
