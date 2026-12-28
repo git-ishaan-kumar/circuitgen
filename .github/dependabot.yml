@@ -1,42 +1,79 @@
-
 version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
+      interval: "monthly"
     groups:
-      python-dependencies:
-        patterns:
-          - "*"
+      python-patches:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+      python-minors:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        exclude-patterns:
+          - "resvg-py"
+
+  - package-ecosystem: "pip"
+    directory: "/playground"
+    schedule:
+      interval: "monthly"
+    groups:
+      playground-python-patches:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+      playground-python-minors:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        exclude-patterns:
+          - "fastapi"
+          - "httpx"
+          - "uvicorn"
 
   - package-ecosystem: "npm"
     directory: "/website"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
+      interval: "monthly"
     groups:
-      website-dependencies:
-        patterns:
-          - "*"
+      website-patches:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+      website-minors:
+        applies-to: version-updates
+        update-types:
+          - "minor"
 
   - package-ecosystem: "npm"
     directory: "/playground"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
+      interval: "monthly"
     groups:
-      playground-dependencies:
-        patterns:
-          - "*"
+      playground-patches:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+      playground-minors:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        exclude-patterns:
+          - "monaco-editor"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
+      interval: "monthly"
     groups:
-      github-actions:
-        patterns:
-          - "*"
+      github-actions-patches:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+      github-actions-minors:
+        applies-to: version-updates
+        update-types:
+          - "minor"
