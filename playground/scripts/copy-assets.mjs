@@ -7,6 +7,7 @@ const repository = path.resolve(playground, "..");
 const publicDir = path.join(playground, "public");
 const logoLight = path.join(repository, "assets", "icon-light.svg");
 const logoDark = path.join(repository, "assets", "icon-dark.svg");
+const ogImage = path.join(repository, "assets", "og-image.png");
 const exampleNames = [
   "led",
   "rc_low_pass",
@@ -25,6 +26,7 @@ const requiredSources = [
   ]),
   logoLight,
   logoDark,
+  ogImage,
   path.join(repository, "website", "static", "img", "favicon.ico"),
 ];
 await Promise.all(requiredSources.map((source) => access(source)));
@@ -37,4 +39,5 @@ for (const name of exampleNames) {
 }
 await cp(logoLight, path.join(publicDir, "circuitgen-mark-light.svg"));
 await cp(logoDark, path.join(publicDir, "circuitgen-mark-dark.svg"));
+await cp(ogImage, path.join(publicDir, "og-image.png"));
 await cp(path.join(repository, "website", "static", "img", "favicon.ico"), path.join(publicDir, "favicon.ico"));
