@@ -184,7 +184,8 @@ const config: Config = {
       title: 'CircuitGen',
       logo: {
         alt: 'CircuitGen',
-        src: 'img/icon.svg',
+        src: 'img/icon-light.svg',
+        srcDark: 'img/icon-dark.svg',
       },
       items: [
         {type: 'docsVersionDropdown', position: 'right'},

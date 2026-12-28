@@ -45,7 +45,7 @@ def stage(root: Path, bundle: Path, prefix: str) -> None:
         shutil.copyfile(bundle / "_internal/circuitgen/LICENSE", doc)
         icon = share / "icons/hicolor/scalable/apps/circuitgen.svg"
         icon.parent.mkdir(parents=True)
-        shutil.copyfile(bundle / "_internal/circuitgen/assets/icon.svg", icon)
+        shutil.copyfile(bundle / "_internal/circuitgen/assets/icon-dark.svg", icon)
         desktop = share / "applications/circuitgen.desktop"
         desktop.parent.mkdir(parents=True)
         desktop.write_text(
