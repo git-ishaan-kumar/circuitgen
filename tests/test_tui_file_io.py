@@ -114,6 +114,17 @@ def test_read_json_file_missing_and_invalid_utf8(tmp_path: Path):
     assert "UTF-8" in err
 
 
+def test_read_json_file_directory(tmp_path: Path):
+    """A directory is rejected as a file path, without a JSON error location."""
+    directory = tmp_path / "not_a_file.json"
+    directory.mkdir()
+
+    data, err, loc = FileIOService.read_json_file(directory)
+    assert data is None
+    assert err == f"Path is not a regular file: {directory.resolve()}"
+    assert loc is None
+
+
 def test_sanitize_filename_and_resolve_output_path(tmp_path: Path):
     """Test filename sanitization against traversal and illegal characters."""
     # Directory traversal prevention
