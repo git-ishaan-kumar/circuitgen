@@ -21,10 +21,10 @@ jobs:
           - { runner: ubuntu-24.04, system: linux, arch: x64 }
           - { runner: ubuntu-24.04-arm, system: linux, arch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
           architecture: ${{ matrix.arch }}
@@ -70,7 +70,7 @@ jobs:
         run: |
           $version = python -c "from circuitgen import __version__; print(__version__)"
           ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}' -InstallerPath "standalone-artifacts/circuitgen-$version-windows-${{ matrix.arch }}-setup.exe"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: circuitgen-${{ matrix.system }}-${{ matrix.arch }}
           path: standalone-artifacts/
@@ -81,10 +81,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: Test wheel installation with pip, pipx, and uv
