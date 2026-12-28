@@ -10,17 +10,18 @@ body:
     id: version
     attributes:
       label: CircuitGen version
-      description: Output of `circuitgen --version` or the installed package version.
-      placeholder: "0.1.0"
+      description: Output of `circuit --version` or the installed package version.
+      placeholder: "1.4.1"
     validations:
       required: true
   - type: input
     id: python
     attributes:
       label: Python version
+      description: Required for pip installations; not needed for standalone builds.
       placeholder: "3.12.3"
     validations:
-      required: true
+      required: false
   - type: input
     id: os
     attributes:
@@ -34,7 +35,7 @@ body:
       label: Steps to reproduce
       description: Include the command, text description, or JSON netlist that triggers the problem.
       placeholder: |
-        1. Run `circuitgen ...`
+        1. Run `circuit ...`
         2. ...
     validations:
       required: true
