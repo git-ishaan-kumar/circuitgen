@@ -1,0 +1,62 @@
+name: Bug report
+description: Report a problem with CircuitGen
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include enough detail to reproduce the problem.
+  - type: input
+    id: version
+    attributes:
+      label: CircuitGen version
+      description: Output of `circuitgen --version` or the installed package version.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.3"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Ubuntu 24.04, macOS 15, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command, text description, or JSON netlist that triggers the problem.
+      placeholder: |
+        1. Run `circuitgen ...`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: errors
+    attributes:
+      label: Relevant error messages
+      description: Paste any tracebacks, validation errors, or logs. Remove API keys and other secrets.
+      render: text
+    validations:
+      required: false
