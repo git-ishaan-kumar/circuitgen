@@ -5,4 +5,6 @@ dist/
 /public/examples/
 /public/schematics/
 /public/circuitgen-mark.svg
+/public/circuitgen-mark-light.svg
+/public/circuitgen-mark-dark.svg
 /public/favicon.ico

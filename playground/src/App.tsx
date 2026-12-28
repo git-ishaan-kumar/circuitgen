@@ -603,7 +603,7 @@ export default function App() {
     <main className={`app ${theme}`}>
       <header className="navbar">
         <div className="brand">
-          <img className="brand-mark" src={`${import.meta.env.BASE_URL}circuitgen-mark.svg`} alt="" />
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}circuitgen-mark-${theme}.svg`} alt="" />
           <span>CircuitGen Playground</span>
         </div>
         <nav className="nav-links" aria-label="Main navigation">
