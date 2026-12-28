@@ -299,6 +299,48 @@ python -m circuitgen.erc led.json --json
 cat led.json | python -m circuitgen.erc - --json
 ```
 
+#### Example: interpreting ERC findings
+
+The repository includes `examples/erc_issues.json` to demonstrate how `circuit erc` reports electrical issues on a netlist that is already structurally valid. Run it from the repository root:
+
+```sh
+circuit erc examples/erc_issues.json
+```
+
+It exits with code `1` because of one definite electrical error, and prints:
+
+```text
+ERC: 1 error(s), 7 warning(s), 0 info message(s)
+ERROR CONFLICTING_VOLTAGE_SOURCES [V1, V2]: Parallel sources V1 (9 V) and V2 (5 V) specify different DC voltages.
+  Suggestion: Avoid directly paralleling voltage sources with different voltages.
+WARNING BYPASSED_COMPONENT [POWER, R1]: Both terminals of R1 connect to the same net; the component is bypassed.
+  Suggestion: Check whether the two terminals were assigned to the intended nets.
+WARNING DANGLING_NET [U1.IN+, UNUSED]: Net UNUSED has only one attached pin.
+  Suggestion: Connect another terminal or remove an unused net declaration.
+WARNING OUTPUT_CONFLICT [POWER, U1.OUT, U2.OUT]: More than one potentially driven output is connected to POWER.
+  Suggestion: Check whether the outputs are push-pull, open-drain, or intentionally shared.
+WARNING UNCONNECTED_POWER_PIN [U1.V+]: U1.V+ does not have a connection to another component.
+  Suggestion: Check its power and ground connections against the device datasheet.
+WARNING UNCONNECTED_POWER_PIN [U1.V-]: U1.V- does not have a connection to another component.
+  Suggestion: Check its power and ground connections against the device datasheet.
+WARNING UNCONNECTED_POWER_PIN [U2.V+]: U2.V+ does not have a connection to another component.
+  Suggestion: Check its power and ground connections against the device datasheet.
+WARNING UNCONNECTED_POWER_PIN [U2.V-]: U2.V- does not have a connection to another component.
+  Suggestion: Check its power and ground connections against the device datasheet.
+```
+
+Each finding includes its severity, code, affected components/nets/pins in brackets, a short message, and a suggestion:
+
+- **`CONFLICTING_VOLTAGE_SOURCES` (error):** `V1` (9 V) and `V2` (5 V) share both `POWER` and `RETURN`, directly paralleling different DC voltages.
+- **`BYPASSED_COMPONENT` (warning):** Both `R1.a` and `R1.b` are attached to `POWER`, so `R1` is shorted across the same net.
+- **`DANGLING_NET` (warning):** `UNUSED` connects only to `U1.IN+`.
+- **`OUTPUT_CONFLICT` (warning):** Both `U1.OUT` and `U2.OUT` are connected to the same `POWER` net.
+- **`UNCONNECTED_POWER_PIN` (warning):** Neither op-amp (`U1`, `U2`) has its `V+` or `V-` supply pin connected to another component.
+
+Pass `--json` to get the same findings as a structured object with `ok`, `summary`, and `issues` fields.
+
+**Validation vs. ERC:** Netlist validation checks the JSON schema and basic structure (required fields, valid component types, and pin references), so a file like `examples/erc_issues.json` can be structurally well-formed. Electrical rule checks inspect how those components are wired together to flag issues such as conflicting sources, bypassed parts, dangling nets, output conflicts, and unconnected power pins. `circuit validate` runs both; `circuit erc` reports only the electrical-rule findings.
+
 ### List built-in symbols
 
 Use `symbols` to discover the built-in component symbol names accepted by CircuitGen. It does not require a netlist, provider key, or network connection.
