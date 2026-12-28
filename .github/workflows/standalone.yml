@@ -70,7 +70,7 @@ jobs:
         run: |
           $version = python -c "from circuitgen import __version__; print(__version__)"
           ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}' -InstallerPath "standalone-artifacts/circuitgen-$version-windows-${{ matrix.arch }}-setup.exe"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: circuitgen-${{ matrix.system }}-${{ matrix.arch }}
           path: standalone-artifacts/
