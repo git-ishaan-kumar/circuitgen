@@ -1,5 +1,5 @@
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-light.svg"><img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-light.svg" alt="CircuitGen icon" width="80" align="absmiddle"></picture>&nbsp;&nbsp;<sub><big><big><big>CircuitGen</big></big></big></sub></h1>
+<h1 align="center"><sup><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-light.svg"><img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-light.svg" alt="CircuitGen icon" width="80" align="middle"></picture></sup>&nbsp;&nbsp;<big>CircuitGen</big></h1>
 
 <p align="center">Generate circuit schematics from text descriptions or netlists.</p>
 
