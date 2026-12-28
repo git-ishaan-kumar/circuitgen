@@ -11,6 +11,53 @@
   padding-inline: 1.5rem;
 }
 
+.brand {
+  padding: clamp(2.25rem, 5vw, 4rem) 1rem clamp(1.25rem, 3vw, 2rem);
+  text-align: center;
+  font-family: var(--ifm-font-family-base);
+}
+
+.brandLockup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(.8rem, 2vw, 1.25rem);
+}
+
+.brandLockup img {
+  display: block;
+  width: clamp(3.5rem, 8vw, 5.5rem);
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.darkIcon {
+  display: none !important;
+}
+
+:global(html[data-theme='dark']) .lightIcon {
+  display: none;
+}
+
+:global(html[data-theme='dark']) .darkIcon {
+  display: block !important;
+}
+
+.wordmark {
+  color: var(--ifm-font-color-base);
+  font-size: clamp(2.75rem, 6vw, 4.25rem);
+  font-weight: 750;
+  letter-spacing: -.055em;
+  line-height: 1;
+}
+
+.tagline {
+  margin: .85rem 0 0;
+  color: var(--ifm-font-color-base);
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.5;
+}
+
 .withToc {
   grid-template-columns: clamp(14rem, 20vw, 17rem) minmax(0, 48rem) minmax(11rem, 1fr);
   gap: clamp(1.5rem, 3vw, 3rem);
@@ -61,6 +108,27 @@
 }
 
 @media (max-width: 768px) {
+  .brand {
+    padding-top: 2rem;
+  }
+
+  .brandLockup {
+    gap: .7rem;
+  }
+
+  .brandLockup img {
+    width: clamp(3rem, 13vw, 4rem);
+  }
+
+  .wordmark {
+    font-size: clamp(2.5rem, 10vw, 3.25rem);
+  }
+
+  .tagline {
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+
   .frame main h1 {
     font-size: clamp(2rem, 6vw, 2.5rem);
   }

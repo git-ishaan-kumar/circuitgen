@@ -92,7 +92,7 @@ For portable use, extract the TAR.GZ and run `./circuit` from the extracted
 folder, or add that folder to PATH. Keep the launcher and its private runtime
 together.
 
-The bundle carries the canonical `assets/icon.svg`. Windows builds convert
+The bundle carries `assets/icon-dark.svg`. Windows builds convert
 it to an ICO for the executable and installer. Linux system packages register
 the SVG with a terminal launcher for desktop menus that support it. ChromeOS
 uses the Linux launcher where its app integration supports it. macOS portable

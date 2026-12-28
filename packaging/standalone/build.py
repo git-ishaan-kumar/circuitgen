@@ -46,7 +46,7 @@ def main() -> None:
         "--workpath", str(out / "work"), "--specpath", str(out),
         "--paths", str(root / "src"),
         "--add-data", f"{root / 'src/circuitgen/tui/theme.tcss'}:circuitgen/tui",
-        "--add-data", f"{root / 'assets/icon.svg'}:circuitgen/assets",
+        "--add-data", f"{root / 'assets/icon-dark.svg'}:circuitgen/assets",
         "--add-data", f"{root / 'LICENSE'}:circuitgen",
         "--collect-submodules", "keyring.backends",
     ]
@@ -54,7 +54,7 @@ def main() -> None:
         command.extend(("--copy-metadata", distribution))
     if system == "windows":
         icon = out / "circuit.ico"
-        make_windows_icon(root / "assets/icon.svg", icon)
+        make_windows_icon(root / "assets/icon-dark.svg", icon)
         command.extend(("--icon", str(icon), "--add-data", f"{icon}:circuitgen/assets"))
     subprocess.run([*command, str(folder / "launcher.py")], cwd=out, check=True)
     bundle = out / "dist" / f"circuitgen-{__version__}-{system}-{arch}"

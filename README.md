@@ -1,9 +1,7 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/banner-dark.png#gh-dark-mode-only" alt="CircuitGen" width="460">
-  <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/banner-light.png#gh-light-mode-only" alt="CircuitGen" width="460">
-  <br>
-  Generate circuit schematics from text descriptions or netlists.
-</p>
+
+<h1 align="center"><sup><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-light.svg"><img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/icon-light.svg" alt="CircuitGen icon" width="80" align="middle"></picture></sup>&nbsp;&nbsp;<big>CircuitGen</big></h1>
+
+<p align="center">Generate circuit schematics from text descriptions or netlists.</p>
 
 <p align="center">
   <a href="https://github.com/ishaan-kumar0/circuitgen"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-24292f?style=for-the-badge&logo=github&logoColor=white"></a>

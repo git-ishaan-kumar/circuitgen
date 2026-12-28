@@ -38,7 +38,8 @@ export default function Home(): ReactNode {
   const {siteConfig} = useDocusaurusContext();
   const homeTitle = `${siteConfig.title} | ${siteConfig.tagline}`;
   const [copied, setCopied] = useState(false);
-  const logo = useBaseUrl('/img/icon-dark.svg');
+  const lightLogo = useBaseUrl('/img/icon-light.svg');
+  const darkLogo = useBaseUrl('/img/icon-dark.svg');
   const darkSchematic = useBaseUrl('/img/example-dark.svg');
   const lightSchematic = useBaseUrl('/img/example-light.svg');
 
@@ -62,7 +63,8 @@ export default function Home(): ReactNode {
       <main className={styles.main}>
         <section className={styles.hero}>
           <div className={styles.brand}>
-            <img className={styles.logo} src={logo} alt="" aria-hidden="true" />
+            <img className={`${styles.logo} ${styles.lightLogo}`} src={lightLogo} alt="" aria-hidden="true" />
+            <img className={`${styles.logo} ${styles.darkLogo}`} src={darkLogo} alt="" aria-hidden="true" />
             <h1>CircuitGen</h1>
           </div>
           <p className={styles.tagline}>{siteConfig.tagline}</p>

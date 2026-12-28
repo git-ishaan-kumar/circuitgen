@@ -56,8 +56,18 @@ function Navigation({sidebar}: {sidebar: NonNullable<Props['sidebar']>}) {
 
 export default function BlogLayout({sidebar, toc, children, ...props}: Props) {
   const root = useBaseUrl('/blog');
+  const darkIcon = useBaseUrl('/img/icon-dark.svg');
+  const lightIcon = useBaseUrl('/img/icon-light.svg');
   return (
     <Layout {...props}>
+      <header className={styles.brand}>
+        <div className={styles.brandLockup}>
+          <img className={styles.darkIcon} src={darkIcon} alt="" aria-hidden="true" />
+          <img className={styles.lightIcon} src={lightIcon} alt="" aria-hidden="true" />
+          <span className={styles.wordmark}>CircuitGen</span>
+        </div>
+        <p className={styles.tagline}>Generate circuit schematics from text descriptions or netlists.</p>
+      </header>
       <div className={clsx(styles.frame, toc && styles.withToc)}>
         {sidebar && <Navigation sidebar={sidebar} />}
         <main>

@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.1rem;
+  gap: 1.75rem;
 }
 
 .logo {
@@ -25,8 +25,16 @@
   object-fit: contain;
 }
 
-:global([data-theme='light']) .logo {
-  filter: invert(1);
+.darkLogo {
+  display: none !important;
+}
+
+:global([data-theme='dark']) .lightLogo {
+  display: none !important;
+}
+
+:global([data-theme='dark']) .darkLogo {
+  display: block !important;
 }
 
 .brand h1 {

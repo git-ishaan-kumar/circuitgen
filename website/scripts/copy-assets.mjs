@@ -19,15 +19,12 @@ for (const name of [
 
 for (const name of [
   'icon-dark.svg',
-  'icon.svg',
+  'icon-light.svg',
   'example-dark.svg',
   'example-light.svg',
 ]) {
   await copyFile(resolve(repositoryRoot, 'assets', name), resolve(imageDirectory, name));
 }
-
-await copyFile(resolve(repositoryRoot, 'assets', 'banner-light.png'),
-                resolve(imageDirectory, 'banner-light.png'));
 
 await copyFile(resolve(repositoryRoot, 'assets', 'icon-light.svg'),
                 resolve(imageDirectory, 'favicon.svg'));
