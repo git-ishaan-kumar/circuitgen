@@ -120,6 +120,12 @@ Explore the documentation for installation guides, usage examples, and technical
 
 
 
+## Contributing
+
+Contributions are welcome, whether you're fixing a bug, adding a feature, or improving the documentation. See the [contribution guidelines](CONTRIBUTING.md) for development setup and pull request instructions.
+
+Browse [open issues](https://github.com/ishaan-kumar0/circuitgen/issues?q=is%3Aissue+is%3Aopen) or start with a [good first issue](https://github.com/ishaan-kumar0/circuitgen/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+
 ## License
 
 Released under the [MIT License](https://github.com/ishaan-kumar0/circuitgen/blob/main/LICENSE).
