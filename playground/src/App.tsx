@@ -4,6 +4,7 @@ import { KeyCode, KeyMod } from "monaco-editor";
 import * as monaco from "monaco-editor";
 import BomPanel from "./BomPanel";
 import { canDownload, downloads, downloadPayload, importNetlist, parseNetlist, previewAppearanceFor, downloadFilename, type DownloadFormat } from "./exportPayload";
+import { formatShortcut, isMacPlatform, shortcutFor, shortcutLabel, shortcuts, type ShortcutId } from "./shortcuts";
 
 loader.config({ monaco });
 
@@ -34,7 +35,7 @@ type RenderPayload = {
 };
 type RenderResult = { bom_available?: boolean; netlist_exports?: boolean; svg: string; electrical: { summary?: { errors?: number; warnings?: number; info?: number }; issues?: unknown[] } | null; engine_version: string; duration_ms: number };
 type ApiError = { code: string; message: string; diagnostics?: { message: string; line?: number; column?: number; path?: string }[] };
-type IconName = "github" | "moon" | "sun" | "examples" | "upload" | "sliders" | "format" | "play" | "copy" | "download" | "zoomIn" | "zoomOut" | "hand" | "reset" | "file" | "close" | "chevron";
+type IconName = "github" | "moon" | "sun" | "examples" | "upload" | "sliders" | "format" | "play" | "copy" | "download" | "zoomIn" | "zoomOut" | "hand" | "reset" | "file" | "close" | "chevron" | "keyboard";
 
 const examples: Example[] = [
   { id: "led", name: "LED Indicator" },
@@ -178,6 +179,7 @@ function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
     file: <><path {...common} d="M6 3h8l4 4v14H6zM14 3v5h5"/><path {...common} d="M9 13h6m-6 3h6"/></>,
     close: <path {...common} d="m6 6 12 12M18 6 6 18" />,
     chevron: <path {...common} d="m6 9 6 6 6-6" />,
+    keyboard: <><rect {...common} x="2.5" y="5.5" width="19" height="13" rx="2" /><path {...common} d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M18 12.5h.01M8 16h8" /></>,
   };
   return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -201,6 +203,8 @@ export default function App() {
   const [reference, setReference] = useState("");
   const [phases, setPhases] = useState<Record<string, string>>({});
   const [downloadsOpen, setDownloadsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const mac = isMacPlatform();
   const [mobileTab, setMobileTab] = useState<"editor" | "preview">("editor");
   const [split, setSplit] = useState(savedWorkspace?.split ?? 50);
   const [zoom, setZoom] = useState(100);
@@ -233,6 +237,7 @@ export default function App() {
   const successfulPayloadRef = useRef<RenderPayload | null>(null);
   const successfulSnapshotRef = useRef("");
   const fitNextResultRef = useRef(true);
+  const shortcutActionsRef = useRef<Partial<Record<ShortcutId, () => void>>>({});
   const selected = examples.find((example) => example.id === activeExample) ?? examples[0];
   const dirty = source !== original;
 
@@ -405,9 +410,21 @@ export default function App() {
       if (!target.closest(".download-anchor, .spice-modal")) setDownloadsOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (spiceDialog.current?.open) return;
-      setSettingsOpen(false); setExamplesOpen(false); setDownloadsOpen(false);
+      const target = event.target as Element | null;
+      const inMonaco = Boolean(target?.closest?.(".monaco-editor"));
+      const editable = Boolean(target?.closest?.("input, textarea, select, [contenteditable='true']"));
+      const id = shortcutFor(event, editable);
+      if (!id) return;
+      if (id === "close") {
+        if (document.querySelector("dialog[open]")) return;
+        if (!document.querySelector(".modal-backdrop, .examples-popover, .download-menu, .electrical-details")) return;
+        event.preventDefault();
+        shortcutActionsRef.current.close?.();
+        return;
+      }
+      if (inMonaco && (id === "render" || id === "format" || id === "export" || id === "import")) return;
+      event.preventDefault();
+      shortcutActionsRef.current[id]?.();
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -452,7 +469,7 @@ export default function App() {
   };
 
   const formatJson = () => {
-    try { const formatted = JSON.stringify(parseNetlist(source), null, 2); editorRef.current?.setValue(formatted); setText(formatted); }
+    try { const formatted = JSON.stringify(parseNetlist(sourceRef.current), null, 2); editorRef.current?.setValue(formatted); setText(formatted); }
     catch { notify("Fix JSON syntax before formatting"); }
   };
 
@@ -553,8 +570,10 @@ export default function App() {
 
   const onEditorMount: OnMount = (editor) => {
     editorRef.current = editor;
-    editor.addCommand(KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyF, formatJson);
-    editor.addCommand(KeyMod.CtrlCmd | KeyCode.Enter, () => void renderNetlist());
+    editor.addCommand(KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyF, () => shortcutActionsRef.current.format?.());
+    editor.addCommand(KeyMod.CtrlCmd | KeyCode.Enter, () => shortcutActionsRef.current.render?.());
+    editor.addCommand(KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyS, () => shortcutActionsRef.current.export?.());
+    editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyO, () => shortcutActionsRef.current.import?.());
   };
 
   const updateDraft = <K extends keyof Settings>(key: K, value: Settings[K]) => setSettingsDraft((previous) => ({ ...previous, [key]: value }));
@@ -567,6 +586,20 @@ export default function App() {
   const settingsValid = (!settingsDraft.color || isHex(settingsDraft.color))
     && [settingsDraft.componentColor, settingsDraft.wireColor, settingsDraft.textColor].every((color) => !color || isHex(color))
     && (settingsDraft.background !== "custom" || isHex(settingsDraft.customBackground));
+
+  shortcutActionsRef.current = {
+    render: () => { if (!rendering && !importing && initialized) void renderNetlist(); },
+    export: () => setDownloadsOpen(true),
+    import: () => { if (!importing) fileRef.current?.click(); },
+    format: formatJson,
+    zoomIn: () => zoomAt(zoom + Math.max(5, zoom * .12)),
+    zoomOut: () => zoomAt(zoom - Math.max(5, zoom * .12)),
+    resetView: fitPreview,
+    close: () => {
+      setSettingsOpen(false); setExamplesOpen(false); setDownloadsOpen(false);
+      setShortcutsOpen(false); setElectricalOpen(false); setBomSelection(null);
+    },
+  };
 
   const editorClass = `editor-panel ${mobileTab === "preview" ? "mobile-hidden" : ""}`;
   const previewClass = `preview-panel ${mobileTab === "editor" ? "mobile-hidden" : ""}`;
@@ -609,6 +642,7 @@ export default function App() {
         <nav className="nav-links" aria-label="Main navigation">
           <a href="https://ishaan-kumar0.github.io/circuitgen/">Docs</a>
           <a className="github-link" href="https://github.com/ishaan-kumar0/circuitgen" aria-label="CircuitGen on GitHub" title="GitHub"><Icon name="github" size={23} /></a>
+          <button className="icon-button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts" onClick={() => setShortcutsOpen(true)}><Icon name="keyboard" size={20} /></button>
           <button className="icon-button" title={`Switch to ${theme === "light" ? "dark" : "light"} theme`} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`} onClick={() => { const next = theme === "light" ? "dark" : "light"; themeRef.current = next; setTheme(next); if (sourceRef.current) void renderNetlist(sourceRef.current, settingsRef.current, next); }}>
             <Icon name={theme === "light" ? "moon" : "sun"} size={22} />
           </button>
@@ -630,13 +664,13 @@ export default function App() {
             </div>
           </div>}
         </div>
-          <button className="toolbar-button" disabled={importing} title="Import JSON file" aria-label="Import JSON file" onClick={() => fileRef.current?.click()}><Icon name="upload" /><span>Import</span></button>
+          <button className="toolbar-button" disabled={importing} title={`Import JSON file (${shortcutLabel("import", mac)})`} aria-label="Import JSON file" onClick={() => fileRef.current?.click()}><Icon name="upload" /><span>Import</span></button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importJson(event.target.files?.[0])} />
         </div>
         <div className="toolbar-actions">
           <button className="toolbar-button customization-button" title="Customization" onClick={() => { setSettingsDraft(settings); setSettingsOpen(true); }}><Icon name="sliders" /><span>Customization</span></button>
           <div className="download-anchor">
-            <button className="download-button" aria-haspopup="menu" aria-expanded={downloadsOpen} onClick={() => setDownloadsOpen(!downloadsOpen)}><Icon name="download" size={15} /><span>Download</span><Icon name="chevron" size={12} /></button>
+            <button className="download-button" title={`Export (${shortcutLabel("export", mac)})`} aria-haspopup="menu" aria-expanded={downloadsOpen} onClick={() => setDownloadsOpen(!downloadsOpen)}><Icon name="download" size={15} /><span>Download</span><Icon name="chevron" size={12} /></button>
             {downloadsOpen && <div className="download-menu" role="menu">
               <span className="download-menu-label">Schematic</span>
               {downloadItem("svg")}{downloadItem("png")}{downloadItem("pdf")}
@@ -659,7 +693,7 @@ export default function App() {
                 : exportNotice && !spiceOpen && <p role="alert">{exportNotice}</p>}
             </div>}
           </div>
-          <button className="render-button" title="Render circuit (Ctrl/Cmd + Enter)" onClick={() => void renderNetlist()} disabled={rendering || importing || !initialized}><Icon name="play" size={13} /><span>{rendering ? "Rendering…" : "Render"}</span></button>
+          <button className="render-button" title={`Render circuit (${shortcutLabel("render", mac)})`} onClick={() => void renderNetlist()} disabled={rendering || importing || !initialized}><Icon name="play" size={13} /><span>{rendering ? "Rendering…" : "Render"}</span></button>
         </div>
       </div>
 
@@ -673,7 +707,7 @@ export default function App() {
           <header className="panel-header">
             <div className="panel-title"><span>Netlist</span>{(dirty || outputStale) && <span className="dirty-indicator" title="Unrendered changes" />}</div>
             <div className="editor-header-actions">
-              <button className="panel-action" title="Format JSON (Ctrl/Cmd + Shift + F)" onClick={formatJson}><Icon name="format" /><span>Format</span></button>
+              <button className="panel-action" title={`Format JSON (${shortcutLabel("format", mac)})`} onClick={formatJson}><Icon name="format" /><span>Format</span></button>
               <button className="panel-action" onClick={() => void copyJson()}><Icon name="copy" /><span>Copy</span></button>
             </div>
           </header>
@@ -704,10 +738,10 @@ export default function App() {
             <div className="panel-title"><span>Preview</span>{outputStale && <span className="preview-stale">Unrendered changes</span>}{rendered?.electrical?.summary && (rendered.electrical.summary.errors || rendered.electrical.summary.warnings) ? <button className="erc-indicator" aria-expanded={electricalOpen} onClick={() => setElectricalOpen(!electricalOpen)} title="Show electrical findings">{rendered.electrical.summary.errors ?? 0} errors · {rendered.electrical.summary.warnings ?? 0} warnings</button> : null}</div>
             <div className="preview-controls">
               <button className={`icon-button ${panEnabled ? "selected" : ""}`} title="Toggle pan" aria-label="Toggle pan" aria-pressed={panEnabled} onClick={() => setPanEnabled(!panEnabled)}><Icon name="hand" /></button>
-              <button className="icon-button" title="Zoom out" aria-label="Zoom out" onClick={() => zoomAt(zoom - Math.max(5, zoom * .12))}><Icon name="zoomOut" /></button>
+              <button className="icon-button" title={`Zoom out (${shortcutLabel("zoomOut", mac)})`} aria-label="Zoom out" onClick={() => zoomAt(zoom - Math.max(5, zoom * .12))}><Icon name="zoomOut" /></button>
               <button className="zoom-level" title="Fit schematic to view" onClick={fitPreview}>{Math.round(zoom)}%</button>
-              <button className="icon-button" title="Zoom in" aria-label="Zoom in" onClick={() => zoomAt(zoom + Math.max(5, zoom * .12))}><Icon name="zoomIn" /></button>
-              <button className="icon-button" title="Reset View" aria-label="Reset View" onClick={fitPreview}><Icon name="reset" /></button>
+              <button className="icon-button" title={`Zoom in (${shortcutLabel("zoomIn", mac)})`} aria-label="Zoom in" onClick={() => zoomAt(zoom + Math.max(5, zoom * .12))}><Icon name="zoomIn" /></button>
+              <button className="icon-button" title={`Reset View (${shortcutLabel("resetView", mac)})`} aria-label="Reset View" onClick={fitPreview}><Icon name="reset" /></button>
             </div>
           </header>
           <div ref={canvasRef} className={`preview-canvas ${panEnabled ? "pan-enabled" : ""}`} style={{ background: canvasBackground }} onWheel={onWheel}>
@@ -752,6 +786,17 @@ export default function App() {
           </div>
         </form>
       </dialog>}
+      {shortcutsOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShortcutsOpen(false); }}>
+        <section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+          <div className="modal-header"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button className="icon-button" aria-label="Close keyboard shortcuts" onClick={() => setShortcutsOpen(false)}><Icon name="close" /></button></div>
+          <dl className="shortcut-list">
+            {shortcuts.map((shortcut) => <div className="shortcut-row" key={shortcut.id}>
+              <dt>{shortcut.label}</dt>
+              <dd><kbd>{formatShortcut(shortcut.keys, mac)}</kbd></dd>
+            </div>)}
+          </dl>
+        </section>
+      </div>}
       {settingsOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
         <section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div className="modal-header"><h2 id="settings-title">Customization</h2><button className="icon-button" aria-label="Close customization" onClick={() => setSettingsOpen(false)}><Icon name="close" /></button></div>
