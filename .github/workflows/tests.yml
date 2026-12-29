@@ -50,3 +50,35 @@ jobs:
           python -m pytest -v -rs --durations=10
           -o faulthandler_timeout=300
           -o faulthandler_exit_on_timeout=true tests
+
+  kicad:
+    name: KiCad schematic compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install KiCad 10
+        run: |
+          sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
+          sudo apt-get update
+          sudo apt-get install --yes --install-recommends kicad
+
+      - name: Verify KiCad installation
+        run: |
+          command -v kicad-cli
+          kicad-cli version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install package and test dependencies
+        run: python -m pip install -e . pytest setuptools
+
+      - name: Run KiCad compatibility tests
+        env:
+          CIRCUITGEN_REQUIRE_KICAD: '1'
+        run: |
+          python -m pytest -v -rs tests/test_kicad.py -k "not test_kicad_erc"

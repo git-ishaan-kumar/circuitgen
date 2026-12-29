@@ -184,7 +184,10 @@ def test_custom_symbols_preserve_connections(cli, tmp_path):
 def cli(tmp_path):
     binary = shutil.which("kicad-cli")
     if not binary:
-        pytest.skip("Install KiCad 10 and add kicad-cli to PATH for independent checks")
+        message = "Install KiCad 10 and add kicad-cli to PATH for independent checks"
+        if os.environ.get("CIRCUITGEN_REQUIRE_KICAD") == "1":
+            pytest.fail(message)
+        pytest.skip(message)
     env = os.environ.copy()
     for key in ("KICAD_CONFIG_HOME", "KICAD_DOCUMENTS_HOME", "KICAD_CACHE_HOME"):
         directory = tmp_path / key
