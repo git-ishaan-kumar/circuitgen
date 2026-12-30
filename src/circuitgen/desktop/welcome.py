@@ -159,6 +159,7 @@ class Welcome(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, str(path))
             item.setToolTip(str(path))
             row = _Row(path.name, summary, "file-json")
+            row.setObjectName("recentCircuitRow")
             row.setToolTip(str(path))
             row.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             row.clicked.connect(lambda checked=False, entry=item: self._open_item(entry))

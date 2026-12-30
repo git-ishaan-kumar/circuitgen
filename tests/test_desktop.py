@@ -206,13 +206,25 @@ def test_recents_persist_reorder_and_reopen(qt_app, tmp_path, monkeypatch):
         assert reopened.welcome.list.count() == 2
         item = reopened.welcome.list.item(0)
         from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QPushButton
 
         assert "3 components" in item.data(Qt.ItemDataRole.AccessibleTextRole)
-        reopened.welcome.list.itemWidget(item).layout().itemAt(0).widget().click()
+        row = reopened.welcome.list.itemWidget(item).findChild(QPushButton, "recentCircuitRow")
+        assert row is not None
+        existing_windows = set(qt_app.topLevelWidgets())
+        row.click()
         editor = opened_editor(reopened)
         assert editor.document.path == first
         assert editor.workspace.isVisible()
         assert editor.close()
+
+        def replacement_welcome():
+            return next((candidate for candidate in qt_app.topLevelWidgets()
+                         if isinstance(candidate, MainWindow) and candidate not in existing_windows
+                         and candidate.isVisible() and candidate.welcome.isVisible()), None)
+
+        wait_until(replacement_welcome)
+        reopened = replacement_welcome()
 
         second.unlink()
         reopened.welcome.list.itemActivated.emit(reopened.welcome.list.item(1))
