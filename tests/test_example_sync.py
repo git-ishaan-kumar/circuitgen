@@ -14,7 +14,6 @@ WEBSITE_EXCLUDED = {
     "layout_optimization.json": "layout optimization fixture used by tests",
 }
 PLAYGROUND_EXCLUDED = {
-    "erc_issues.json": "ERC demonstration netlist used by CLI docs and tests",
     "layout_optimization.json": "layout optimization fixture used by tests",
 }
 

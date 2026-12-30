@@ -47,6 +47,7 @@ const examples: Example[] = [
   { id: "noninverting_opamp", name: "Non-Inverting Amplifier" },
   { id: "ne555", name: "NE555 Astable Oscillator" },
   { id: "controller", name: "Arduino Uno Controller" },
+  { id: "erc_issues", name: "Electrical Rule Checks" },
 ];
 
 const initialSettings: Settings = {
@@ -345,7 +346,8 @@ export default function App() {
       const result = body as RenderResult;
       setRendered(result); setRenderedSnapshot(submittedSnapshot); setRenderError(null);
       successfulPayloadRef.current = payload; successfulSnapshotRef.current = submittedSnapshot;
-      notify(result.electrical?.summary?.warnings ? `Rendered with ${result.electrical.summary.warnings} warning(s)` : `Rendered in ${result.duration_ms} ms`);
+      const warnings = result.electrical?.summary?.warnings ?? 0;
+      notify(warnings ? `Rendered with ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : `Rendered in ${result.duration_ms} ms`);
     } catch (error) {
       if (requestId !== requestIdRef.current) return;
       if (controller.signal.aborted) {
@@ -464,6 +466,7 @@ export default function App() {
       const text = JSON.stringify(await response.json(), null, 2);
       if (revision !== requestIdRef.current) return;
       setActiveExample(id); setText(text); setOriginal(text); setRenderError(null); setParseError("");
+      setElectricalOpen(false);
       fitNextResultRef.current = true;
       void renderNetlist(text, settingsRef.current, themeRef.current);
     }).catch(() => notify("Example unavailable")).finally(() => setImporting(false));
@@ -621,6 +624,8 @@ export default function App() {
     }}><Icon name="file" size={14} />{label}<span>{suffix}</span></button>;
   };
   const outputStale = Boolean(rendered && renderedSnapshot !== currentSnapshot);
+  const errors = rendered?.electrical?.summary?.errors ?? 0;
+  const warnings = rendered?.electrical?.summary?.warnings ?? 0;
   const canvasBackground = settings.background === "custom" ? settings.customBackground
     : settings.background === "white" ? "#ffffff"
       : settings.background === "black" ? "#000000"
@@ -740,7 +745,15 @@ export default function App() {
 
         <section className={previewClass} aria-label="Schematic preview panel">
           <header className="panel-header preview-header">
-            <div className="panel-title"><span>Preview</span>{outputStale && <span className="preview-stale">Unrendered changes</span>}{rendered?.electrical?.summary && (rendered.electrical.summary.errors || rendered.electrical.summary.warnings) ? <button className="erc-indicator" aria-expanded={electricalOpen} onClick={() => setElectricalOpen(!electricalOpen)} title="Show electrical findings">{rendered.electrical.summary.errors ?? 0} errors · {rendered.electrical.summary.warnings ?? 0} warnings</button> : null}</div>
+            <div className="panel-title">
+              <span>Preview</span>
+              {outputStale && <span className="preview-stale">Unrendered changes</span>}
+              {(errors > 0 || warnings > 0) && (
+                <button className="erc-indicator" aria-expanded={electricalOpen} onClick={() => setElectricalOpen(!electricalOpen)} title="Show electrical findings">
+                  {errors} {errors === 1 ? "error" : "errors"} · {warnings} {warnings === 1 ? "warning" : "warnings"}
+                </button>
+              )}
+            </div>
             <div className="preview-controls">
               <button className={`icon-button ${panEnabled ? "selected" : ""}`} title="Toggle pan" aria-label="Toggle pan" aria-pressed={panEnabled} onClick={() => setPanEnabled(!panEnabled)}><Icon name="hand" /></button>
               <button className="icon-button" title={`Zoom out (${shortcutLabel("zoomOut", mac)})`} aria-label="Zoom out" onClick={() => zoomAt(zoom - Math.max(5, zoom * .12))}><Icon name="zoomOut" /></button>
