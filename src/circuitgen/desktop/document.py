@@ -47,7 +47,9 @@ def editor_text(source: str) -> str:
 
 def open_document(path: Path, *, draw: bool = False) -> Document:
     # Read once so we can show the original formatting, even for invalid JSON.
-    return check_document(path, editor_text(path.read_text(encoding="utf-8")), draw=draw)
+    # utf-8-sig also accepts a byte-order mark, which other editors may add;
+    # the editor source (and any later save) then simply has no BOM.
+    return check_document(path, editor_text(path.read_text(encoding="utf-8-sig")), draw=draw)
 
 
 def save_document(
@@ -55,7 +57,21 @@ def save_document(
 ) -> Document:
     document = check_document(path, source)
     if document.validation.valid:
-        if original is not None and editor_text(path.read_text(encoding="utf-8")) != original:
-            raise ValueError("The file changed on disk. Use Save as to keep your edits in a separate file.")
+        if original is not None:
+            try:
+                # Match open_document: a BOM alone is not an external edit.
+                current = editor_text(path.read_text(encoding="utf-8-sig"))
+            except FileNotFoundError as exc:
+                raise ValueError(
+                    "The file was deleted or moved. "
+                    "Use Save as to keep your edits in a separate file."
+                ) from exc
+            except UnicodeDecodeError as exc:
+                raise ValueError(
+                    "The file changed on disk and is no longer valid UTF-8. "
+                    "Use Save as to keep your edits in a separate file."
+                ) from exc
+            if current != original:
+                raise ValueError("The file changed on disk. Use Save as to keep your edits in a separate file.")
         write_atomic(path.resolve(), source, overwrite=overwrite)
     return document

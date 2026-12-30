@@ -71,15 +71,24 @@ class SchematicView(QGraphicsView):
             self.fit()
 
     def zoom(self, factor: float) -> None:
-        if self.source is None:
+        if self.source is None or factor == 1.0:
+            # A zero wheel delta must not cancel fit-to-window or emit a zoom.
             return
         current = self.transform().m11()
-        target = max(0.05, min(16.0, current * factor))
+        # Fit can legitimately land outside the manual range. Clamp in the
+        # direction of travel so zooming in never shrinks (or vice versa).
+        if factor > 1.0:
+            target = max(current, min(16.0, current * factor))
+        else:
+            target = min(current, max(0.05, current * factor))
         self._fit = False
         self.scale(target / current, target / current)
         self.zoom_changed.emit(round(target * 100))
 
     def wheelEvent(self, event: QWheelEvent) -> None:
+        if event.angleDelta().y() == 0:
+            event.ignore()
+            return
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.zoom(1.2 ** (event.angleDelta().y() / 120))
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)

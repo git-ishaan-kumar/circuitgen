@@ -94,6 +94,10 @@ def test_unknown_fields_are_never_discarded(tmp_path, location, key):
     '{"components":[{"value":"1","value":"2"}]}',
     '{"components":NaN}', '{"nets":Infinity}', '{"nets":-Infinity}',
     r'{"components":[{"value":"\ud800"}]}',
+    r'{"components":[{"pins":["\ud800"]}]}',
+    r'{"nets":[{"pins":[["\udc00"]]}]}',
+    r'{"components":[],"nets":[],"extra":[["\ud800"]]}',
+    r'{"\ud800":[]}',
     "[" * 2000 + "]" * 2000,
 ])
 def test_invalid_json_rejected_by_file_cli_and_paste(tmp_path, text, capsys):
@@ -117,6 +121,18 @@ def test_bad_encoding_and_syntax_location(tmp_path):
     with pytest.raises(json.JSONDecodeError) as error:
         parse_json('{\n  broken')
     assert (error.value.lineno, error.value.colno) == (2, 3)
+
+
+def test_lone_surrogates_nested_in_lists_are_rejected_not_formatted():
+    # Formatting used to accept these, then silently replace the surrogate.
+    for text in (
+        r'{"components":[{"id":"D1","type":"led","pins":["\ud800"]}],"nets":[]}',
+        r'{"components":[],"nets":[{"name":"A","pins":[["\udfff"]]}]}',
+    ):
+        with pytest.raises(ValueError, match="lone surrogate"):
+            parse_json(text)
+    # A well-formed surrogate pair is a real character and stays valid.
+    assert parse_json(r'{"components":[],"nets":[],"label":"\ud83d\udd0c"}')["label"] == "🔌"
 
 
 def test_json_disallows_image_options():

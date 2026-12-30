@@ -144,6 +144,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.workspace)
         self.workspace.editor.modificationChanged.connect(self._update_title)
         self.workspace.checks_cleared.connect(self._on_edit)
+        self.workspace.checks_restored.connect(self._on_checks_restored)
         bar = self.workspace.toolbar
         self.logo = QLabel()
         bar.addWidget(self.logo)
@@ -270,6 +271,25 @@ class MainWindow(QMainWindow):
         if not self.tasks.busy:
             self.statusBar().showMessage("Run Validate or Render to check your changes.")
 
+    @Slot(object)
+    def _on_checks_restored(self, document: Document) -> None:
+        # Undoing back to the checked source restores its summary too.
+        model = document.validation.model
+        if document.validation.valid and model is not None:
+            self.summary.setText(f"{len(model.components)} components, {len(model.nets)} nets")
+        else:
+            self.summary.clear()
+        if self.tasks.busy:
+            return
+        if not document.validation.valid:
+            self.statusBar().showMessage("Fix the netlist errors before saving or rendering.")
+        elif document.render_error:
+            self.statusBar().showMessage("Render failed. See checks for details.")
+        elif document.svg:
+            self.statusBar().showMessage("Rendered")
+        else:
+            self.statusBar().showMessage("Checks complete")
+
     def _update_title(self) -> None:
         name = self.path.name if self.path else "Untitled.json"
         if self.workspace.editor.document().isModified():
@@ -330,7 +350,10 @@ class MainWindow(QMainWindow):
             return
         if formatted != source:
             editor.replace_source(formatted)
-        editor.setFocus()
+        if editor.isVisible():
+            # Formatting from the menu/shortcut while the editor is hidden
+            # must not move keyboard focus into the hidden pane.
+            editor.setFocus()
 
     def check(self, *, draw: bool) -> None:
         if self.tasks.busy:

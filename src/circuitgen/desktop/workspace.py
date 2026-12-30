@@ -45,13 +45,18 @@ def _pane(title: str, body: QWidget) -> tuple[QWidget, QHBoxLayout]:
 
 class Workspace(QWidget):
     checks_cleared = Signal()
+    checks_restored = Signal(object)
 
     def __init__(self, view_menu: QMenu, format_action: QAction) -> None:
         super().__init__()
         self.editor = JsonEditor()
         self.preview = SchematicView()
         self.diagnostics = Diagnostics()
-        self._checked_source: str | None = None
+        # Keep the last checked document so undoing back to its exact source
+        # can restore its diagnostics instead of leaving them pending.
+        self._checked_document: Document | None = None
+        self._checks_current = False
+        self._checked_expanded = False
         self.editor_pane, editor_row = _pane("Netlist", self.editor)
         editor_row.addStretch()
         editor_row.addWidget(tool(format_action))
@@ -115,7 +120,9 @@ class Workspace(QWidget):
 
     def reset(self, source: str) -> None:
         self.hide_editor.setChecked(False)
-        self._checked_source = None
+        self._checked_document = None
+        self._checks_current = False
+        self._checked_expanded = False
         self.diagnostics.clear()
         self.preview.clear()
         self.editor.setPlainText(source)
@@ -124,10 +131,17 @@ class Workspace(QWidget):
 
     def _source_changed(self) -> None:
         source = self.editor.source()
-        if self._checked_source is not None and source != self._checked_source:
-            self._checked_source = None
+        checked = self._checked_document
+        if checked is not None and source != checked.source and self._checks_current:
+            self._checked_expanded = self.diagnostics.toggle.isChecked()
+            self._checks_current = False
             self.diagnostics.clear()
             self.checks_cleared.emit()
+        elif checked is not None and source == checked.source and not self._checks_current:
+            self._checks_current = True
+            self.diagnostics.show_results(checked, expand=False)
+            self.diagnostics.toggle.setChecked(self._checked_expanded)
+            self.checks_restored.emit(checked)
         available = self.preview.source is not None
         self.stale.setVisible(available and source != self.preview.source)
         self.canvas.setCurrentWidget(self.preview if available else self.message)
@@ -138,9 +152,13 @@ class Workspace(QWidget):
             action.setEnabled(available)
 
     def show_results(self, document: Document, *, expand: bool) -> Document:
-        self._checked_source = document.source
+        self._checked_document = document
+        # Results are shown below; _source_changed only clears them if the
+        # editor no longer holds this document's source.
+        self._checks_current = True
         if document.svg and not self.preview.show_schematic(document.source, document.svg):
             document = replace(document, svg="", render_error="Qt could not display the schematic.")
+            self._checked_document = document
         self._source_changed()
         if document.render_error:
             self.message.setText("Could not render this circuit. See the checks below.")

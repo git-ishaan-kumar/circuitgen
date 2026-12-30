@@ -370,6 +370,52 @@ def test_save_preserves_input_and_allows_erc_findings(tmp_path):
     assert open_document(path).netlist == result.netlist
 
 
+def test_open_and_save_accept_utf8_bom(tmp_path):
+    from circuitgen.desktop.document import save_document
+
+    source = EXAMPLE.read_text(encoding="utf-8")
+    path = tmp_path / "bom.json"
+    path.write_bytes(b"\xef\xbb\xbf" + source.encode("utf-8"))
+    document = open_document(path)
+    assert document.validation.valid
+    assert document.source == source
+    # The BOM on disk is not an external edit; saving writes plain UTF-8.
+    edited = source.replace("360", "470")
+    save_document(path, edited, overwrite=True, original=document.source)
+    assert path.read_bytes() == edited.encode("utf-8")
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["deleted", "moved"])
+def test_save_after_file_deleted_or_moved_is_clear(tmp_path, moved):
+    from circuitgen.desktop.document import save_document
+
+    source = EXAMPLE.read_text(encoding="utf-8")
+    path = tmp_path / "circuit.json"
+    path.write_text(source, encoding="utf-8")
+    document = open_document(path)
+    if moved:
+        path.rename(tmp_path / "elsewhere.json")
+    else:
+        path.unlink()
+    with pytest.raises(ValueError, match="deleted or moved.*Save as"):
+        save_document(path, source.replace("360", "470"), overwrite=True, original=document.source)
+    assert not path.exists()
+
+
+def test_save_after_external_non_utf8_edit_is_clear(tmp_path):
+    from circuitgen.desktop.document import save_document
+
+    source = EXAMPLE.read_text(encoding="utf-8")
+    path = tmp_path / "circuit.json"
+    path.write_text(source, encoding="utf-8")
+    document = open_document(path)
+    external = b'{"components": "\xff"}'
+    path.write_bytes(external)
+    with pytest.raises(ValueError, match="changed on disk.*no longer valid UTF-8.*Save as"):
+        save_document(path, source.replace("360", "470"), overwrite=True, original=document.source)
+    assert path.read_bytes() == external
+
+
 @pytest.fixture
 def window(qt_app):
     from circuitgen.desktop.window import MainWindow
@@ -459,6 +505,107 @@ def test_workspace_preview_format_undo_and_shortcuts(window, monkeypatch):
     assert "470" in window.document.svg
     assert not workspace.stale.isVisible()
     assert editor.document().isModified()
+
+
+def test_undo_back_to_checked_source_restores_diagnostics_and_summary(window):
+    assert window.open_file(EXAMPLE)
+    wait_until(lambda: not window.tasks.busy)
+    workspace = window.workspace
+    editor = workspace.editor
+    original = editor.source()
+    assert workspace.diagnostics.toggle.isEnabled()
+    assert "Structure passed" in workspace.diagnostics.toggle.text()
+    assert "3 components" in window.summary.text()
+
+    editor.replace_source(original.replace("360", "470"))
+    assert not workspace.diagnostics.toggle.isEnabled()
+    assert window.summary.text() == ""
+    assert workspace.stale.isVisible()
+
+    editor.undo()
+    assert editor.source() == original
+    assert workspace.diagnostics.toggle.isEnabled()
+    assert "Structure passed" in workspace.diagnostics.toggle.text()
+    assert "3 components" in window.summary.text()
+    assert not workspace.stale.isVisible()
+
+    editor.redo()
+    assert not workspace.diagnostics.toggle.isEnabled()
+    assert window.summary.text() == ""
+    editor.undo()
+    assert workspace.diagnostics.toggle.isEnabled()
+    assert "3 components" in window.summary.text()
+
+
+def test_format_with_hidden_editor_keeps_focus_out_of_hidden_pane(window, qt_app):
+    assert window.open_file(EXAMPLE)
+    wait_until(lambda: not window.tasks.busy)
+    workspace = window.workspace
+    workspace.hide_editor.trigger()
+    assert not workspace.editor.isVisible()
+    workspace.preview.setFocus()
+    qt_app.processEvents()
+    assert qt_app.focusWidget() is workspace.preview
+
+    window.format_action.trigger()
+    qt_app.processEvents()
+    assert not workspace.editor.isVisible()
+    assert qt_app.focusWidget() is not workspace.editor
+    assert workspace.editor.source() != EXAMPLE.read_text(encoding="utf-8")
+
+
+def test_preview_zoom_ignores_zero_delta_and_clamps_by_direction(window, qt_app):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+
+    preview = window.workspace.preview
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+           '<rect width="10" height="10"/></svg>')
+    assert preview.show_schematic("source", svg)
+    fitted = preview.transform().m11()
+    assert preview._fit
+
+    # Zero vertical delta (e.g. a horizontal wheel) changes nothing.
+    event = QWheelEvent(
+        QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(120, 0),
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase, False,
+    )
+    preview.wheelEvent(event)
+    assert not event.isAccepted()
+    assert preview._fit
+    assert preview.transform().m11() == fitted
+    preview.zoom(1.0)
+    assert preview._fit
+    assert preview.transform().m11() == fitted
+
+    # Fit can land beyond the manual range; zooming must not reverse.
+    preview.resetTransform()
+    preview.scale(20, 20)
+    preview.zoom(1.25)
+    assert preview.transform().m11() == pytest.approx(20)
+    preview.zoom(0.8)
+    assert preview.transform().m11() == pytest.approx(16)
+
+    preview.resetTransform()
+    preview.scale(0.01, 0.01)
+    preview.zoom(0.8)
+    assert preview.transform().m11() == pytest.approx(0.01)
+    preview.zoom(1.25)
+    assert preview.transform().m11() == pytest.approx(0.0125)
+
+
+def test_format_rejects_nested_lone_surrogate_without_rewriting_source(window):
+    window.new_document()
+    editor = window.workspace.editor
+    source = r'{"components":[{"id":"D1","type":"led","pins":["\ud800"]}],"nets":[]}'
+    editor.replace_source(source)
+    window.format_action.trigger()
+    wait_until(lambda: not window.tasks.busy)
+    assert editor.source() == source
+    checks = window.workspace.diagnostics
+    assert "Structure failed" in checks.toggle.text()
+    assert "lone surrogate" in checks.details.toPlainText()
 
 
 def test_workspace_bad_json_is_editable_and_safe_to_display(window, tmp_path):

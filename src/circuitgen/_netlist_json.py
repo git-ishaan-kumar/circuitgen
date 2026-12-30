@@ -14,11 +14,29 @@ def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     for key, value in pairs:
         if key in result:
             raise ValueError(f"Duplicate JSON field: {key!r}.")
-        if isinstance(value, str):
-            # Escaped lone surrogates decode but cannot be saved as UTF-8 labels.
-            value.encode("utf-8")
         result[key] = value
     return result
+
+
+def _reject_lone_surrogates(data: Any) -> None:
+    # Escaped lone surrogates decode but cannot be saved as UTF-8 labels, and
+    # editors/formatters silently replace them. Check every string, including
+    # keys and strings nested inside lists, not just direct object values.
+    pending = [data]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ValueError(
+                    "Netlist JSON contains a lone surrogate, which is not valid Unicode text."
+                ) from exc
+        elif isinstance(value, dict):
+            pending.extend(value)
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
 
 
 def _invalid_constant(token: str) -> NoReturn:
@@ -29,6 +47,7 @@ def parse_json(text: str) -> dict[str, Any]:
     """Decode an object before the caller's structural validation and ERC."""
     try:
         data = json.loads(text, object_pairs_hook=_unique_fields, parse_constant=_invalid_constant)
+        _reject_lone_surrogates(data)
     except RecursionError as exc:
         raise ValueError("Netlist JSON is nested too deeply.") from exc
     if not isinstance(data, dict):
