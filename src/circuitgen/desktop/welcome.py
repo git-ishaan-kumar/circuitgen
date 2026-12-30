@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
     QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from .iconography import IconMark, lucide_icon
+from .iconography import IconMark, set_lucide_icon
 from .theme import SPACE
 
 ACTIONS = (
@@ -70,18 +70,6 @@ class _Row(QPushButton):
         for child in (self.mark, text, self.chevron):
             child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setMinimumHeight(56 if description else 38)
-
-
-class _ClearButton(QPushButton):
-    def event(self, event) -> bool:
-        from PySide6.QtCore import QEvent
-
-        if event.type() in (QEvent.Type.Enter, QEvent.Type.Leave):
-            self.setProperty("hovered", event.type() == QEvent.Type.Enter)
-            self.style().unpolish(self)
-            self.style().polish(self)
-            self.update()
-        return super().event(event)
 
 
 def _column(heading: str) -> tuple[QWidget, QVBoxLayout]:
@@ -147,12 +135,14 @@ class Welcome(QWidget):
         body.addWidget(self.list, 1)
         body.addWidget(_divider())
         footer = QHBoxLayout()
-        self.open = QPushButton(lucide_icon("folder-open"), "Open")
+        self.open = QPushButton("Open")
+        set_lucide_icon(self.open, "folder-open")
         self.open.setProperty("variant", "welcomeRow")
         self.open.clicked.connect(self.open_file)
         footer.addWidget(self.open)
         footer.addStretch()
-        self.clear = _ClearButton(lucide_icon("trash-2"), "Clear list")
+        self.clear = QPushButton("Clear list")
+        set_lucide_icon(self.clear, "trash-2")
         self.clear.setProperty("variant", "welcomeRow")
         self.clear.setObjectName("clearRecents")
         self.clear.clicked.connect(self.clear_recents)
@@ -199,7 +189,8 @@ class Welcome(QWidget):
             return
         self.list.setCurrentItem(item)
         menu = QMenu(self)
-        remove = menu.addAction(lucide_icon("trash-2"), "Remove from recent circuits")
+        remove = menu.addAction("Remove from recent circuits")
+        set_lucide_icon(remove, "trash-2")
         if menu.exec(self.list.viewport().mapToGlobal(position)) == remove:
             self._remove_selected()
 

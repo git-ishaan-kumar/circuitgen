@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from .dialogs import CustomizationDialog, HelpDialog, OperationDialog, SchematicDialog, SettingsDialog
 from .exports import EXPORT_GROUPS, export_source
-from .iconography import IconMark, lucide_icon
+from .iconography import IconMark, refresh_lucide_icons, set_lucide_icon
 from .recents import Recents
 from .document import Document, check_document, editor_text, open_document, save_document
 from .tasks import TaskRunner
@@ -38,6 +38,7 @@ class MainWindow(QMainWindow):
         self.resize(1020, 640)
         self.welcome_window = welcome_window
         self.editors: set[MainWindow] = set()
+        self._closing_editors: dict[int, MainWindow] = {}
         self._opening_window = False
         self._open_origin: MainWindow | None = None
         self.schematic_style = SchematicStyle()
@@ -228,7 +229,7 @@ class MainWindow(QMainWindow):
                 self.export_menu.addAction(action)
         self.export_button = QToolButton()
         self.export_button.setText("Save")
-        self.export_button.setIcon(lucide_icon("download"))
+        set_lucide_icon(self.export_button, "download")
         self.export_button.setProperty("variant", "export")
         self.export_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.export_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -281,6 +282,7 @@ class MainWindow(QMainWindow):
         self.logo.setPixmap(icon.pixmap(24, 24))
         self.workspace.editor.set_dark(dark)
         self.workspace.diagnostics.set_dark(dark)
+        refresh_lucide_icons(self)
 
     def _new_editor_window(self) -> MainWindow:
         root = self.welcome_window or self
@@ -771,13 +773,21 @@ class MainWindow(QMainWindow):
         if self.welcome_window:
             root = self.welcome_window
             root.editors.discard(self)
+            editor_id = id(self)
+            root._closing_editors[editor_id] = self
+            self.destroyed.connect(
+                lambda _object=None, owner=root, key=editor_id: owner._release_closing_editor(key)
+            )
             root.welcome.refresh(root.recents.entries())
             remaining = next((editor for editor in root.editors if editor.isVisible()), None)
             if remaining is not None:
                 remaining.raise_()
                 remaining.activateWindow()
             elif not root.editors:
-                QTimer.singleShot(0, root._reopen_welcome)
+                # Bind the deferred callback to the root QObject context so
+                # Qt drops it if the welcome window is destroyed meanwhile.
+                # A bare Python callable can outlive its wrapped C++ window.
+                QTimer.singleShot(0, root, root._reopen_welcome)
             self.deleteLater()
 
     @Slot()
@@ -786,3 +796,7 @@ class MainWindow(QMainWindow):
             return
         replacement = MainWindow()
         replacement.show()
+
+    @Slot(int)
+    def _release_closing_editor(self, editor_id: int) -> None:
+        self._closing_editors.pop(editor_id, None)

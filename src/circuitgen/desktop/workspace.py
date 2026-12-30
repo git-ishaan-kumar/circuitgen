@@ -14,7 +14,7 @@ from .diagnostics import Diagnostics
 from .document import Document
 from .editor import JsonEditor
 from .preview import SchematicView
-from .iconography import lucide_icon
+from .iconography import lucide_icon, set_lucide_icon
 from .theme import SPACE
 
 
@@ -22,13 +22,16 @@ def tool(action: QAction, label: str = "", *, icon: str = "", icon_only: bool = 
          primary: bool = False) -> QToolButton:
     button = QToolButton()
     button.setDefaultAction(action)
-    local_icon = lucide_icon(icon, primary=primary) if icon else None
+    if icon:
+        button.setProperty("circuitgenLucideName", icon)
+        button.setProperty("circuitgenLucidePrimary", primary)
 
     def sync() -> None:
         if label:
             button.setText(label)
-        if local_icon is not None:
-            button.setIcon(local_icon)
+        icon_name = button.property("circuitgenLucideName")
+        if icon_name:
+            button.setIcon(lucide_icon(icon_name, primary=primary))
         button.setAccessibleName(label or action.text())
 
     action.changed.connect(sync)
@@ -123,7 +126,7 @@ class Workspace(QWidget):
         self.hide_editor.setShortcut("Ctrl+Shift+E")
         self.hide_editor.toggled.connect(self._toggle_editor)
         self.hide_button = tool(self.hide_editor, icon_only=True)
-        self.hide_button.setIcon(lucide_icon("panel-left-close"))
+        set_lucide_icon(self.hide_button, "panel-left-close")
         preview_row.addWidget(self.hide_button)
 
         self.splitter = QSplitter()
@@ -152,7 +155,7 @@ class Workspace(QWidget):
             self.splitter.setSizes(self._editor_sizes)
         self.hide_editor.setText("Restore editor" if hidden else "Hide editor")
         self.hide_button.setAccessibleName(self.hide_editor.text())
-        self.hide_button.setIcon(lucide_icon("panel-left-open" if hidden else "panel-left-close"))
+        set_lucide_icon(self.hide_button, "panel-left-open" if hidden else "panel-left-close")
         if not hidden:
             self.editor.setFocus()
 

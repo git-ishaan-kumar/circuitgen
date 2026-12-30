@@ -17,22 +17,16 @@ class _TaskSignals(QObject):
     finished = Signal()
 
 
-class _Task(QRunnable):
-    def __init__(self, operation: Callable[[], object], signals: _TaskSignals) -> None:
-        super().__init__()
-        self.operation = operation
-        self.signals = signals
-
-    def run(self) -> None:
-        try:
-            self.signals.succeeded.emit(self.operation())
-        except (CircuitError, OSError, ValueError) as exc:
-            self.signals.failed.emit(str(exc))
-        except Exception as exc:
-            logger.error("Unexpected desktop task failure (%s)", type(exc).__name__)
-            self.signals.failed.emit("An unexpected error occurred while running the operation.")
-        finally:
-            self.signals.finished.emit()
+def _run_task(operation: Callable[[], object], signals: _TaskSignals) -> None:
+    try:
+        signals.succeeded.emit(operation())
+    except (CircuitError, OSError, ValueError) as exc:
+        signals.failed.emit(str(exc))
+    except Exception as exc:
+        logger.error("Unexpected desktop task failure (%s)", type(exc).__name__)
+        signals.failed.emit("An unexpected error occurred while running the operation.")
+    finally:
+        signals.finished.emit()
 
 
 class TaskRunner(QObject):
@@ -50,6 +44,7 @@ class TaskRunner(QObject):
         self._signals.succeeded.connect(self._deliver_result, Qt.ConnectionType.QueuedConnection)
         self._signals.failed.connect(self._deliver_error, Qt.ConnectionType.QueuedConnection)
         self._signals.finished.connect(self._finish, Qt.ConnectionType.QueuedConnection)
+        self._task: QRunnable | None = None
         self.busy = False
         self._closed = False
 
@@ -57,7 +52,13 @@ class TaskRunner(QObject):
         if self.busy or self._closed:
             return False
         self.busy = True
-        self._pool.start(_Task(operation, self._signals))
+        # QRunnable.create keeps the C++ runnable native instead of routing
+        # Qt's worker-thread virtual run() callback through a Python subclass.
+        signals = self._signals
+        task = QRunnable.create(lambda: _run_task(operation, signals))
+        task.setAutoDelete(False)
+        self._task = task
+        self._pool.start(task)
         self.busy_changed.emit(True)
         return True
 
@@ -73,6 +74,11 @@ class TaskRunner(QObject):
 
     @Slot()
     def _finish(self) -> None:
+        # finished is emitted as the last worker operation. Wait for the
+        # runnable to return before dropping its Python/C++ wrapper on the GUI
+        # thread; otherwise Qt may still be unwinding its callable trampoline.
+        self._pool.waitForDone()
+        self._task = None
         if not self._closed:
             self.busy = False
             self.busy_changed.emit(False)
@@ -81,4 +87,5 @@ class TaskRunner(QObject):
     def shutdown(self) -> None:
         self._closed = True
         self._pool.waitForDone()
+        self._task = None
         self.busy = False

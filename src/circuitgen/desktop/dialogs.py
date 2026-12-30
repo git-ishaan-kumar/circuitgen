@@ -16,7 +16,7 @@ from circuitgen._netlist_json import format_json
 from circuitgen.tui.services.config import ConfigService
 from circuitgen.tui.services.credentials import CredentialService
 
-from .iconography import lucide_icon
+from .iconography import set_lucide_icon
 from .tasks import TaskRunner
 
 
@@ -85,17 +85,17 @@ class OperationDialog(QDialog):
         buttons = QHBoxLayout()
         self.submit = QPushButton("Propose edit" if source else "Generate")
         self.submit.setProperty("variant", "primary")
-        self.submit.setIcon(lucide_icon("pencil" if source else "sparkles", primary=True))
+        set_lucide_icon(self.submit, "pencil" if source else "sparkles", primary=True)
         self.submit.clicked.connect(self._submit)
         self.save = QPushButton("Save netlist...")
-        self.save.setIcon(lucide_icon("save"))
+        set_lucide_icon(self.save, "save")
         self.save.setEnabled(False)
         self.save.clicked.connect(self._save)
         buttons.addWidget(self.submit)
         buttons.addWidget(self.save)
         if not source:
             self.preview_button = QPushButton("Preview schematic")
-            self.preview_button.setIcon(lucide_icon("eye"))
+            set_lucide_icon(self.preview_button, "eye")
             self.preview_button.setEnabled(False)
             self.preview_button.clicked.connect(self._preview)
             buttons.addWidget(self.preview_button)

@@ -106,7 +106,7 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         }}
         QPushButton[variant="welcomeRow"]:hover,
         QPushButton[variant="welcomeRow"]:focus {{ background: {hover}; }}
-        QPushButton#clearRecents[hovered="true"]:enabled {{ color: {destructive}; background: transparent; }}
+        QPushButton#clearRecents:hover:enabled {{ color: {destructive}; background: transparent; }}
         QListWidget#welcomeRecents QScrollBar:vertical {{
             background: transparent; width: 9px; margin: 0;
         }}

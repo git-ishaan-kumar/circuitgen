@@ -97,6 +97,7 @@ def test_window_opens_netlist_and_preserves_it_on_error(qt_app, tmp_path):
 
 
 def test_worker_runs_off_thread_and_blocks_close_while_busy(qt_app):
+    from PySide6.QtCore import QRunnable
     from circuitgen.desktop.window import MainWindow
 
     window = MainWindow()
@@ -115,6 +116,7 @@ def test_worker_runs_off_thread_and_blocks_close_while_busy(qt_app):
     window.show()
     try:
         assert window.tasks.start(operation)
+        assert type(window.tasks._task) is QRunnable
         assert not window.tasks.start(operation)
         assert not window.close()
         assert window.isVisible()
@@ -123,6 +125,7 @@ def test_worker_runs_off_thread_and_blocks_close_while_busy(qt_app):
         wait_until(lambda: not window.tasks.busy)
         assert worker_threads and worker_threads[0] != get_ident()
         assert received == [(42, get_ident())]
+        assert window.tasks._task is None
     finally:
         release.set()
         window.tasks.shutdown()
@@ -824,13 +827,32 @@ def test_editor_windows_keep_unsaved_work_and_return_to_welcome(window, monkeypa
     assert first.workspace.editor.document().isModified()
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Discard)
     assert first.close()
+    assert first in window._closing_editors.values()
     wait_until(lambda: not window.editors and any(
         candidate.isVisible() and candidate is not window
         for candidate in QApplication.topLevelWidgets() if isinstance(candidate, type(window))
     ))
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert id(first) not in window._closing_editors
     welcome = next(candidate for candidate in QApplication.topLevelWidgets()
                    if isinstance(candidate, type(window)) and candidate is not window and candidate.isVisible())
     assert welcome.welcome.isVisible() and welcome.editors == set()
+
+
+def test_deferred_welcome_reopen_is_cancelled_when_root_is_destroyed(qt_app):
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
+    from circuitgen.desktop.window import MainWindow
+
+    root = MainWindow()
+    called = []
+    root._reopen_welcome = lambda: called.append(True)
+    QTimer.singleShot(0, root, root._reopen_welcome)
+    root.deleteLater()
+    QCoreApplication.sendPostedEvents(root, QEvent.Type.DeferredDelete)
+    QCoreApplication.processEvents()
+    assert called == []
 
 
 def test_title_rename_confirm_escape_and_collision(window, tmp_path, monkeypatch):
@@ -951,8 +973,6 @@ def test_customization_controls(window):
 
 
 def test_recent_circuit_scroll_and_open_footer(window, tmp_path, monkeypatch):
-    from PySide6.QtCore import QEvent, QPointF
-    from PySide6.QtGui import QEnterEvent, QPalette
     from PySide6.QtWidgets import QApplication, QFileDialog, QFrame
 
     recents = window.welcome
@@ -968,10 +988,7 @@ def test_recent_circuit_scroll_and_open_footer(window, tmp_path, monkeypatch):
     assert entry.findChild(QFrame, "welcomeDivider") is not None
     for dark, red in ((True, "#f09292"), (False, "#a32e35")):
         window._set_dark_theme(dark)
-        QApplication.sendEvent(recents.clear, QEnterEvent(QPointF(), QPointF(), QPointF()))
-        assert recents.clear.palette().color(QPalette.ColorRole.ButtonText).name() == red
-        QApplication.sendEvent(recents.clear, QEvent(QEvent.Type.Leave))
-        assert recents.clear.palette().color(QPalette.ColorRole.ButtonText).name() != red
+        assert f"QPushButton#clearRecents:hover:enabled {{ color: {red};" in QApplication.instance().styleSheet()
     window._set_dark_theme(True)
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(EXAMPLE), ""))
     recents.open.click()

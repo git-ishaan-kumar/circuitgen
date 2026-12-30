@@ -2,10 +2,10 @@
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QIcon, QIconEngine, QPainter, QPalette, QPixmap
+from PySide6.QtCore import QByteArray, QObject, QRectF, Qt
+from PySide6.QtGui import QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 _ICON_DIR = Path(__file__).with_name("icons")
 
@@ -25,56 +25,68 @@ def _paint(painter: QPainter, rect: QRectF, name: str, color: str) -> None:
         painter.restore()
 
 
-class IconMark(QWidget):
+class IconMark(QLabel):
     def __init__(self, name: str, size: int, box_size: int) -> None:
         super().__init__()
         self.name = name
         self.size = size
         self.setFixedSize(box_size, box_size)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setProperty("circuitgenLucideMark", True)
+        self._update_mark()
 
-    def paintEvent(self, event) -> None:
-        edge = (self.width() - self.size) / 2
-        painter = QPainter(self)
-        try:
-            color = self.palette().color(QPalette.ColorRole.ButtonText).name()
-            _paint(painter, QRectF(edge, edge, self.size, self.size), self.name, color)
-        finally:
-            painter.end()
+    def _update_mark(self) -> None:
+        color = self.palette().color(QPalette.ColorRole.ButtonText).name()
+        pixmap = _icon_pixmap(self.name, color, self.size, self.devicePixelRatioF())
+        self.setPixmap(pixmap)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 
-class _LucideEngine(QIconEngine):
-    def __init__(self, name: str, primary: bool) -> None:
-        super().__init__()
-        self.name = name
-        self.primary = primary
-
-    def clone(self) -> QIconEngine:
-        return _LucideEngine(self.name, self.primary)
-
-    def paint(self, painter, rect, mode, state) -> None:
-        palette = QApplication.palette()
-        if mode == QIcon.Mode.Disabled:
-            color = palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText)
-        else:
-            role = QPalette.ColorRole.HighlightedText if self.primary or mode == QIcon.Mode.Selected else QPalette.ColorRole.ButtonText
-            color = palette.color(role)
-        _paint(painter, QRectF(rect), self.name, color.name())
-
-    def pixmap(self, size, mode, state) -> QPixmap:
-        return self.scaledPixmap(size, mode, state, 1.0)
-
-    def scaledPixmap(self, size, mode, state, scale) -> QPixmap:
-        pixmap = QPixmap(size * scale)
-        pixmap.setDevicePixelRatio(scale)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        try:
-            self.paint(painter, QRect(0, 0, size.width(), size.height()), mode, state)
-        finally:
-            painter.end()
-        return pixmap
+@lru_cache(maxsize=384)
+def _icon_pixmap(name: str, color: str, logical_size: int, ratio: float) -> QPixmap:
+    physical = round(logical_size * ratio)
+    pixmap = QPixmap(physical, physical)
+    pixmap.setDevicePixelRatio(ratio)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    try:
+        _paint(painter, QRectF(0, 0, logical_size, logical_size), name, color)
+    finally:
+        painter.end()
+    return pixmap
 
 
 def lucide_icon(name: str, *, primary: bool = False) -> QIcon:
-    return QIcon(_LucideEngine(name, primary))
+    """Build a palette-colored icon from bundled SVG at high-DPI resolutions.
+
+    Keeping the SVG rasterization on the Qt side avoids Python QIconEngine
+    virtual callbacks, which are fragile across supported PySide6/Python builds.
+    """
+    palette = QApplication.palette()
+    normal_role = QPalette.ColorRole.HighlightedText if primary else QPalette.ColorRole.ButtonText
+    normal = palette.color(normal_role).name()
+    disabled = palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText).name()
+    icon = QIcon()
+    for logical_size in (16, 18, 20, 24, 32, 48):
+        for ratio in (1.0, 1.5, 2.0, 3.0):
+            icon.addPixmap(_icon_pixmap(name, normal, logical_size, ratio), QIcon.Mode.Normal)
+            icon.addPixmap(_icon_pixmap(name, disabled, logical_size, ratio), QIcon.Mode.Disabled)
+    return icon
+
+
+def set_lucide_icon(control, name: str, *, primary: bool = False) -> None:
+    control.setProperty("circuitgenLucideName", name)
+    control.setProperty("circuitgenLucidePrimary", primary)
+    control.setIcon(lucide_icon(name, primary=primary))
+
+
+def refresh_lucide_icons(root: QWidget) -> None:
+    for control in root.findChildren(QObject):
+        if control.property("circuitgenLucideMark"):
+            control._update_mark()
+            continue
+        name = control.property("circuitgenLucideName")
+        if name:
+            set_lucide_icon(
+                control, name, primary=bool(control.property("circuitgenLucidePrimary"))
+            )
