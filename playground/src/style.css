@@ -27,6 +27,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[r
 .nav-links { height:100%; display:flex; align-items:center; gap:14px; }
 .nav-links a { display:inline-flex; align-items:center; justify-content:center; min-width:28px; min-height:32px; padding:0 6px; color:var(--muted); text-decoration:none; font-size:13px; }
 .nav-links a:hover { color:var(--text); }
+.nav-links .download-app-link { gap:6px; padding-inline:9px; border:1px solid var(--border); border-radius:4px; color:var(--text); white-space:nowrap; }
+.nav-links .download-app-link:hover { background:var(--hover); }
 .nav-links .icon-button { width:36px; height:36px; flex-basis:36px; }
 .github-link { line-height:1; }
 .toolbar { position:relative; z-index:4; height:46px; min-height:46px; padding:0 14px; display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid var(--border-soft); background:var(--surface); }
@@ -161,9 +163,14 @@ body.panning { cursor:grabbing; user-select:none; }
   .mobile-tabs button[aria-selected="true"] { border-bottom-color:var(--text); color:var(--text); font-weight:550; }
   .examples-popover { max-height:calc(100dvh - 115px); overflow:auto; }
 }
+@media(max-width:560px) {
+  .navbar { height:auto; flex-wrap:wrap; gap:6px 12px; padding-block:8px; }
+  .nav-links { height:auto; max-width:100%; margin-inline-start:auto; flex-wrap:wrap; justify-content:flex-end; }
+}
 @media(max-width:430px) {
-  .navbar { height:52px; min-height:52px; padding-inline:9px; }
+  .navbar { min-height:52px; padding-inline:9px; }
   .nav-links { gap:6px; }
+  .nav-links .download-app-link { padding-inline:7px; font-size:12px; }
   .nav-links .icon-button { width:32px; height:32px; flex-basis:32px; }
   .toolbar { padding-inline:5px; }
   .toolbar-button { padding-inline:5px; gap:4px; font-size:11px; }

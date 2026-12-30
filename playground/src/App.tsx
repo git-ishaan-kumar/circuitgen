@@ -641,6 +641,10 @@ export default function App() {
           <span>CircuitGen Playground</span>
         </div>
         <nav className="nav-links" aria-label="Main navigation">
+          <a className="download-app-link" href="https://ishaan-kumar0.github.io/circuitgen/download">
+            <Icon name="download" size={15} />
+            <span>Download CircuitGen</span>
+          </a>
           <a href="https://ishaan-kumar0.github.io/circuitgen/">Docs</a>
           <a className="github-link" href="https://github.com/ishaan-kumar0/circuitgen" aria-label="CircuitGen on GitHub" title="GitHub"><Icon name="github" size={23} /></a>
           <button className="icon-button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts" onClick={() => setShortcutsOpen(true)}><Icon name="keyboard" size={20} /></button>

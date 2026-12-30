@@ -5,7 +5,7 @@ import CodeBlock from '@theme/CodeBlock';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import DownloadIcon from '../components/DownloadIcon';
-import {assetUrl, matchingDownloads, releasesUrl, verifiedRelease,
+import {assetUrl, matchingDownloads, releasesUrl, repositoryUrl, verifiedRelease,
   type Architecture, type DownloadFormat, type NativeTarget, type VerifiedDownload} from '../data/downloads';
 import styles from './download.module.css';
 
@@ -310,6 +310,7 @@ export default function Download(): ReactNode {
           <div><Link to={guide}>Installation guide</Link><small>Set up the standalone CLI or Python library.</small></div>
           <div><Link to={guide + '#troubleshooting'}>Installation help</Link><small>Check PATH, dependencies, and Python environments.</small></div>
           <div><a href={verifiedRelease ? `${releasesUrl}/tag/v${verifiedRelease.version}` : `${releasesUrl}/latest`}>Release notes</a><small>See what changed in the latest release.</small></div>
+          <div><a href={repositoryUrl}>Source code on GitHub</a><small>Browse the CircuitGen repository.</small></div>
           <div><a href={releasesUrl}>Previous releases</a><small>Browse versions and their published files.</small></div>
           {asset && <details className={styles.checksum}>
             <summary>SHA-256 checksum</summary>

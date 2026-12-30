@@ -121,8 +121,8 @@ export const verifiedRelease: VerifiedRelease | null = {
   ],
 };
 
-const repository = 'https://github.com/ishaan-kumar0/circuitgen';
-export const releasesUrl = `${repository}/releases`;
+export const repositoryUrl = 'https://github.com/ishaan-kumar0/circuitgen';
+export const releasesUrl = `${repositoryUrl}/releases`;
 
 export function matchingDownloads(target: NativeTarget, architecture: Architecture, release = verifiedRelease) {
   if (!release) return [];
