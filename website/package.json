@@ -7,6 +7,8 @@
     "copy-assets": "node scripts/copy-assets.mjs",
     "start": "npm run copy-assets && docusaurus start",
     "build": "npm run copy-assets && docusaurus build && node scripts/generate-llms.mjs",
+    "postbuild": "npm run test:i18n",
+    "test:i18n": "node --test tests/i18n.test.mjs",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",

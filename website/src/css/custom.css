@@ -66,6 +66,30 @@
   font-weight: 400;
 }
 
+/* Fit translated labels and search until Docusaurus switches to its mobile menu. */
+@media (min-width: 997px) and (max-width: 1279px) {
+  .navbar {
+    --ifm-navbar-item-padding-horizontal: 0.3125rem;
+  }
+
+  .navbar__brand,
+  .navbar__search {
+    margin-inline: 0 0.5rem;
+  }
+
+  .navbar__item {
+    font-size: 0.9375rem;
+  }
+
+  .navbar__search input {
+    width: 6rem;
+  }
+
+  .navbar__search kbd {
+    display: none;
+  }
+}
+
 .button {
   font-weight: 500;
 }

@@ -98,7 +98,11 @@ const config: Config = {
   onBrokenLinks: 'throw',
   i18n: {
     defaultLocale: 'en',
-    locales: ['en'],
+    locales: ['en', 'es', 'zh-CN', 'fr', 'pt-BR'],
+    localeConfigs: {
+      'zh-CN': {label: '简体中文'},
+      'pt-BR': {label: 'Português (Brasil)'},
+    },
   },
   plugins: [
     function analytics(context) {
@@ -122,6 +126,7 @@ const config: Config = {
           routeBasePath: 'docs',
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/ishaan-kumar0/circuitgen/edit/main/website/',
+          editLocalizedFiles: true,
           lastVersion: 'current',
           versions: {
             current: {label: '1.4.1'},
@@ -195,6 +200,7 @@ const config: Config = {
         {to: '/blog', label: 'Blog', position: 'right'},
         {href: 'https://circuitgen.vercel.app/playground', label: 'Playground', position: 'right'},
         {to: '/help', label: 'Help', position: 'right'},
+        {type: 'localeDropdown', position: 'right'},
         {
           type: 'html',
           position: 'right',
