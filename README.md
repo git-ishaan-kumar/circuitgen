@@ -74,6 +74,35 @@ Run `circuit` to open the terminal menu. Choose **Generate** for an AI descripti
   <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive terminal menu" width="680" style="border-radius:8px">
 </p>
 
+### Desktop workspace (in development)
+
+To try the desktop app from a source checkout, run these commands in a virtual environment from the repository root.
+
+```sh
+python -m pip install -e ".[desktop]"
+circuitgen-desktop
+```
+
+Choose **Render** and open `examples/led.json` to see the netlist and schematic side by side. Edit the resistor value and press **Render** again to update the drawing. Drag the divider to resize the panes, use the mouse wheel to zoom, drag to pan, and choose **Fit** to reset the view.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/desktop-preview.png" alt="CircuitGen desktop workspace showing the Wheatstone bridge netlist beside its schematic" width="850">
+</p>
+
+Choose **Validate** to check a netlist without drawing it. Try `examples/erc_issues.json` to see how a structurally valid netlist can still have electrical rule check (ERC) findings. Expand the checks below the editor for details. Passing these checks does not guarantee electrical correctness or safety.
+
+The workspace runs offline. **Save** writes the current JSON after structural validation, even if ERC reports issues or the schematic cannot be drawn. **Save as** writes a separate copy. An asterisk marks unsaved changes. **Out of date** means the preview shows an earlier edit, even if the current text has been saved.
+
+| Action | Shortcut |
+| --- | --- |
+| New, open, save, save as | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S |
+| Format JSON | Ctrl+Shift+F |
+| Render, validate | Ctrl+Enter, Ctrl+Shift+Enter |
+| Zoom in, zoom out, fit | Ctrl++, Ctrl+-, Ctrl+0 |
+| Hide or show the editor | Ctrl+Shift+E |
+
+Use Command in place of Ctrl on macOS.
+
 ### Direct commands
 
 Run a single operation from a shell or script. These examples use the LED netlist included in the repository and work offline:

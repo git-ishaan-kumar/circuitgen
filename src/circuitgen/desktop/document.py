@@ -1,20 +1,61 @@
-﻿"""Desktop document state and its offline loading operation."""
+"""Offline operations on snapshots of the desktop editor, independent of Qt."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from circuitgen import ValidationResult, load_netlist, validate
+from circuitgen import NetlistRenderError, ValidationResult, render, validate
+from circuitgen._netlist_json import parse_json
+from circuitgen._output import write_atomic
 
 
 @dataclass(frozen=True)
 class Document:
-    path: Path
-    netlist: dict[str, Any]
+    path: Path | None
+    source: str
+    netlist: dict[str, Any] | None
     validation: ValidationResult
+    svg: str = ""
+    render_error: str = ""
+    error_line: int | None = None
 
 
-def open_document(path: Path) -> Document:
-    netlist = load_netlist(path)
-    return Document(path, netlist, validate(netlist))
+def check_document(path: Path | None, source: str, *, draw: bool = False) -> Document:
+    """Keep malformed drafts editable and never let layout failures mask ERC."""
+    try:
+        netlist = parse_json(source)
+    except ValueError as exc:
+        line = exc.lineno if isinstance(exc, json.JSONDecodeError) else None
+        return Document(path, source, None, ValidationResult(False, [str(exc)]), error_line=line)
+
+    document = Document(path, source, netlist, validate(netlist))
+    if not draw or not document.validation.valid:
+        return document
+    try:
+        return replace(document, svg=render(netlist))
+    except NetlistRenderError as exc:
+        return replace(document, render_error=str(exc))
+
+
+def editor_text(source: str) -> str:
+    # Qt uses paragraph separators for newlines. Escape literal separators
+    # inside JSON strings so a label can make the round trip through the editor.
+    return source.replace("\u2029", "\\u2029")
+
+
+def open_document(path: Path, *, draw: bool = False) -> Document:
+    # Read once so we can show the original formatting, even for invalid JSON.
+    return check_document(path, editor_text(path.read_text(encoding="utf-8")), draw=draw)
+
+
+def save_document(
+    path: Path, source: str, *, overwrite: bool, original: str | None = None,
+) -> Document:
+    document = check_document(path, source)
+    if document.validation.valid:
+        if original is not None and editor_text(path.read_text(encoding="utf-8")) != original:
+            raise ValueError("The file changed on disk. Use Save as to keep your edits in a separate file.")
+        write_atomic(path.resolve(), source, overwrite=overwrite)
+    return document
