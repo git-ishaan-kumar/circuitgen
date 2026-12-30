@@ -22,6 +22,7 @@ def tool(action: QAction, label: str = "") -> QToolButton:
     if label:
         action.setIconText(label)
         button.setAccessibleName(action.text())
+    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     button.setDefaultAction(action)
     return button
 

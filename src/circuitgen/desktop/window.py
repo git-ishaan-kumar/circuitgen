@@ -1,22 +1,28 @@
 """The desktop shell owns its current document and background operations."""
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from circuitgen import __version__
+from circuitgen._netlist_json import format_json, parse_json
+
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow,
-    QMessageBox, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow,
+    QMessageBox, QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from circuitgen._netlist_json import format_json, parse_json
-
+from .dialogs import HelpDialog, OperationDialog, SchematicDialog, SettingsDialog
+from .iconography import lucide_icon
+from .recents import Recents
 from .document import Document, check_document, editor_text, open_document, save_document
 from .tasks import TaskRunner
 from .theme import SPACE, apply_theme, workspace_icon
+from .welcome import Welcome
 from .workspace import Workspace, tool
 
 
@@ -25,9 +31,12 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("CircuitGen")
         self.setWindowIcon(QApplication.windowIcon())
-        self.setMinimumSize(440, 360)
-        self.resize(880, 560)
+        self.setMinimumSize(740, 550)
+        self.resize(1020, 640)
         self.document: Document | None = None
+        self.recents = Recents()
+        self.dialogs: dict[str, QDialog] = {}
+        self._file_action = "Open"
         self.tasks = TaskRunner(self)
         self.tasks.succeeded.connect(self._show_document)
         self.tasks.failed.connect(self._show_error)
@@ -38,11 +47,16 @@ class MainWindow(QMainWindow):
         self._after_save: Callable[[], None] | None = None
         self.pages = QStackedWidget()
         self.setCentralWidget(self.pages)
-        self.pages.addWidget(self._welcome_page())
+        self.welcome_page = self._welcome_page()
+        self.pages.addWidget(self.welcome_page)
         self._build_workspace()
+        self._set_dark_theme(True)
+        version = QLabel(f"v{__version__}")
+        version.setContentsMargins(0, 0, SPACE, 0)
+        self.statusBar().addPermanentWidget(version)
         self.statusBar().showMessage("Ready")
 
-    def _welcome_page(self) -> QWidget:
+    def _welcome_page(self) -> QScrollArea:
         panel = QWidget(self)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(3 * SPACE, 3 * SPACE, 3 * SPACE, 3 * SPACE)
@@ -50,7 +64,7 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
 
         workspace = QWidget()
-        workspace.setMaximumWidth(620)
+        workspace.setMaximumWidth(1000)
         content = QVBoxLayout(workspace)
         content.setContentsMargins(0, 0, 0, 0)
         content.setSpacing(3 * SPACE)
@@ -58,101 +72,88 @@ class MainWindow(QMainWindow):
         brand.setSpacing(2 * SPACE)
         self.brand_mark = QLabel()
         self.brand_mark.setPixmap(workspace_icon(dark=True).pixmap(48, 48))
-        brand.addWidget(self.brand_mark)
+        brand.addWidget(self.brand_mark, alignment=Qt.AlignmentFlag.AlignVCenter)
         heading = QLabel("CircuitGen")
         font = heading.font()
         font.setPointSizeF(22)
         font.setBold(True)
         heading.setFont(font)
-        brand.addWidget(heading, 1)
         branding = QVBoxLayout()
-        branding.setSpacing(SPACE)
-        branding.addLayout(brand)
-        tagline = QLabel("Edit, render and check circuit netlists offline.")
+        branding.setSpacing(2)
+        branding.addWidget(heading)
+        tagline = QLabel("Generate circuit schematics from text descriptions or netlists.")
         tagline.setProperty("muted", True)
         tagline.setWordWrap(True)
-        tagline.setContentsMargins(48 + 2 * SPACE, 0, 0, 0)
         branding.addWidget(tagline)
-        content.addLayout(branding)
+        brand.addLayout(branding, 1)
+        content.addLayout(brand)
 
-        card = QFrame()
-        card.setObjectName("documentCard")
-        card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(3 * SPACE, 3 * SPACE, 3 * SPACE, 3 * SPACE)
-        card_layout.setSpacing(SPACE)
-        heading = QLabel("<b>Open a JSON netlist</b>")
-        card_layout.addWidget(heading)
-        description = QLabel("Render a schematic or check the circuit without running layout.")
-        description.setProperty("muted", True)
-        description.setWordWrap(True)
-        card_layout.addWidget(description)
-        card_layout.addSpacing(SPACE)
-        buttons = QHBoxLayout()
-        self.open_button = QPushButton("Render…")
-        self.open_button.setProperty("variant", "primary")
-        self.open_button.clicked.connect(self.choose_file)
-        self.validate_button = QPushButton("Validate…")
-        self.validate_button.setProperty("variant", "secondary")
-        self.validate_button.clicked.connect(lambda: self.choose_file(draw=False))
-        self.new_button = QPushButton("New netlist")
-        self.new_button.setProperty("variant", "secondary")
-        self.new_button.clicked.connect(self.new_document)
-        buttons.addWidget(self.open_button)
-        buttons.addWidget(self.validate_button)
-        buttons.addStretch()
-        buttons.addWidget(self.new_button)
-        card_layout.addLayout(buttons)
-        content.addWidget(card)
+        self.welcome = Welcome()
+        self.welcome.action.connect(self._welcome_action)
+        self.welcome.open_recent.connect(partial(self.open_file, action="Recent"))
+        self.welcome.remove_recent.connect(self._remove_recent)
+        self.welcome.clear_recents.connect(self._clear_recents)
+        self.welcome.refresh(self.recents.entries())
+        content.addWidget(self.welcome)
         row = QHBoxLayout()
         row.addStretch(1)
-        row.addWidget(workspace, 6)
+        row.addWidget(workspace, 40)
         row.addStretch(1)
         layout.addLayout(row)
         layout.addStretch(2)
-        return panel
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(panel)
+        return scroll
 
     def _build_workspace(self) -> None:
-        file_menu = self.menuBar().addMenu("&File")
-        self.new_action = file_menu.addAction("New netlist", self.new_document)
+        self.file_menu = self.menuBar().addMenu("&File")
+        self.new_action = self.file_menu.addAction("New netlist", self.new_document)
         self.new_action.setShortcut(QKeySequence.StandardKey.New)
-        self.open_action = file_menu.addAction("Open…", self.choose_file)
+        self.open_action = self.file_menu.addAction("Open…", self.choose_file)
+        self.open_action.setIcon(lucide_icon("folder-open"))
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
-        self.save_action = file_menu.addAction("Save", self.save)
+        self.save_action = self.file_menu.addAction("Save", self.save)
+        self.save_action.setIcon(lucide_icon("save"))
         self.save_action.setShortcut(QKeySequence.StandardKey.Save)
-        self.save_as_action = file_menu.addAction("Save as…", lambda: self.save(as_new=True))
+        self.save_as_action = self.file_menu.addAction("Save as…", lambda: self.save(as_new=True))
         self.save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
-        file_menu.addSeparator()
-        quit_action = file_menu.addAction("&Quit", self.close)
-        quit_action.setShortcut(QKeySequence.StandardKey.Quit)
-
-        circuit_menu = self.menuBar().addMenu("&Circuit")
-        self.format_action = circuit_menu.addAction("Format JSON", self.format_source)
+        self.welcome_action = self.file_menu.addAction("Welcome", self._show_welcome)
+        self.file_menu.addSeparator()
+        quit_action = self.file_menu.addAction("&Quit")
+        quit_action.setShortcut(
+            QKeySequence("Alt+F4") if sys.platform == "win32" else QKeySequence.StandardKey.Quit
+        )
+        quit_action.triggered.connect(self.close)
+        self.view_menu = self.menuBar().addMenu("&View")
+        self.theme_action = self.view_menu.addAction("Switch to light theme")
+        self.theme_action.triggered.connect(self._toggle_theme)
+        self.view_menu.addSeparator()
+        self.circuit_menu = self.menuBar().addMenu("&Circuit")
+        self.format_action = self.circuit_menu.addAction("Format JSON", self.format_source)
         self.format_action.setShortcut("Ctrl+Shift+F")
-        self.validate_action = circuit_menu.addAction("Validate", lambda: self.check(draw=False))
+        self.validate_action = self.circuit_menu.addAction("Validate", lambda: self.check(draw=False))
+        self.validate_action.setIcon(lucide_icon("shield-check"))
         self.validate_action.setShortcut("Ctrl+Shift+Return")
-        self.render_action = circuit_menu.addAction("Render", lambda: self.check(draw=True))
+        self.render_action = self.circuit_menu.addAction("Render", lambda: self.check(draw=True))
+        self.render_action.setIcon(lucide_icon("eye", primary=True))
         self.render_action.setShortcuts(["Ctrl+Return", "Ctrl+Enter"])
 
-        view_menu = self.menuBar().addMenu("&View")
-        self.workspace = Workspace(view_menu, self.format_action)
+        self.workspace = Workspace(self.view_menu, self.format_action)
         self.pages.addWidget(self.workspace)
         self.workspace.editor.modificationChanged.connect(self._update_title)
         self.workspace.checks_cleared.connect(self._on_edit)
-        view_menu.addSeparator()
-        dark_theme = view_menu.addAction("&Dark theme")
-        dark_theme.setCheckable(True)
-        dark_theme.setChecked(True)
-        dark_theme.toggled.connect(self._set_dark_theme)
-
         bar = self.workspace.toolbar
         self.logo = QLabel()
-        self.logo.setPixmap(workspace_icon(dark=True).pixmap(24, 24))
         bar.addWidget(self.logo)
         self.document_title = QLabel("No netlist open")
         self.document_title.setTextFormat(Qt.TextFormat.PlainText)
         self.document_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         bar.addWidget(self.document_title, 1)
-        bar.addWidget(tool(self.open_action))
+        bar.addWidget(tool(self.welcome_action))
+        self.open_button = tool(self.open_action)
+        bar.addWidget(self.open_button)
         bar.addWidget(tool(self.save_action))
         bar.addSpacing(SPACE)
         bar.addWidget(tool(self.validate_action))
@@ -168,14 +169,101 @@ class MainWindow(QMainWindow):
     def path(self) -> Path | None:
         return self.document.path if self.document else None
 
-    @Slot(bool)
+    @Slot()
+    def _toggle_theme(self) -> None:
+        self._set_dark_theme(not self.dark_theme)
+
     def _set_dark_theme(self, dark: bool) -> None:
+        self.dark_theme = dark
         apply_theme(QApplication.instance(), dark=dark)
+        self.theme_action.setText("Switch to light theme" if dark else "Switch to dark theme")
+        self.theme_action.setIcon(lucide_icon("sun" if dark else "moon"))
         icon = workspace_icon(dark=dark)
         self.brand_mark.setPixmap(icon.pixmap(48, 48))
         self.logo.setPixmap(icon.pixmap(24, 24))
         self.workspace.editor.highlighter.set_dark(dark)
         self.workspace.preview.set_dark(dark)
+
+    def _show_dialog(self, key: str, factory) -> None:
+        dialog = self.dialogs.get(key)
+        if dialog is None:
+            dialog = factory()
+            self.dialogs[key] = dialog
+            dialog.finished.connect(partial(self._dialog_finished, key, dialog))
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _dialog_finished(self, key: str, dialog: QDialog, result: int) -> None:
+        self.dialogs.pop(key, None)
+        dialog.deleteLater()
+
+    @Slot(str)
+    def _welcome_action(self, action: str) -> None:
+        if action == "Generate":
+            self._show_dialog(action, lambda: OperationDialog(self))
+        elif action == "Settings":
+            self._show_dialog(action, lambda: SettingsDialog(self))
+        elif action == "Help":
+            self._show_dialog(action, lambda: HelpDialog(self))
+        elif action == "Edit" and action in self.dialogs:
+            self._show_dialog(action, lambda: self.dialogs[action])
+        else:
+            self._choose_file(action)
+
+    @Slot()
+    def choose_file(self) -> None:
+        self._choose_file("Open")
+
+    def _choose_file(self, action: str) -> None:
+        if self.tasks.busy:
+            return
+        directory = str(self.path.parent) if self.path else ""
+        title = "Open netlist" if action == "Open" else f"{action} netlist"
+        path, _ = QFileDialog.getOpenFileName(self, title, directory, "JSON files (*.json)")
+        if path:
+            self.open_file(Path(path), action=action)
+
+    def open_file(self, path: Path, *, action: str = "Open") -> bool:
+        if self.tasks.busy or not self._can_discard(partial(self.open_file, path, action=action)):
+            return False
+        self._file_action = action
+        self._job = "open"
+        return self.tasks.start(partial(open_document, path, draw=action != "Validate"))
+
+    @Slot()
+    def _show_welcome(self) -> None:
+        if self.tasks.busy or not self._can_discard(self._show_welcome):
+            return
+        self.workspace.reset("")
+        self.summary.clear()
+        self.setWindowTitle("CircuitGen")
+        self.welcome.refresh(self.recents.entries())
+        self.pages.setCurrentWidget(self.welcome_page)
+        self._set_busy(False)
+        self.statusBar().showMessage("Ready")
+
+    @Slot(object)
+    def _remove_recent(self, path: Path) -> None:
+        try:
+            self.recents.remove(path)
+        except (OSError, RuntimeError) as exc:
+            self._show_error(str(exc))
+        self.welcome.refresh(self.recents.entries())
+
+    @Slot()
+    def _clear_recents(self) -> None:
+        try:
+            self.recents.clear()
+        except OSError as exc:
+            self._show_error(str(exc))
+        self.welcome.refresh(self.recents.entries())
+
+    def show_schematic(self, svg: str) -> None:
+        dialog = self.dialogs.get("Schematic")
+        if dialog is not None:
+            dialog.set_svg(svg)
+        self._show_dialog("Schematic", lambda: SchematicDialog(self, svg))
 
     def _on_edit(self) -> None:
         self.summary.clear()
@@ -206,19 +294,6 @@ class MainWindow(QMainWindow):
             self._activate(None)
             self._set_busy(False)
             self.statusBar().showMessage("New netlist")
-
-    @Slot()
-    def choose_file(self, *, draw: bool = True) -> None:
-        directory = str(self.path.parent) if self.path else ""
-        path, _ = QFileDialog.getOpenFileName(self, "Open netlist", directory, "JSON files (*.json)")
-        if path:
-            self.open_file(Path(path), draw=draw)
-
-    def open_file(self, path: Path, *, draw: bool = True) -> bool:
-        if self.tasks.busy or not self._can_discard(partial(self.open_file, path, draw=draw)):
-            return False
-        self._job = "open" if draw else "inspect"
-        return self.tasks.start(partial(open_document, path, draw=draw))
 
     @Slot()
     def save(self, *, as_new: bool = False, then: Callable[[], None] | None = None) -> None:
@@ -266,13 +341,18 @@ class MainWindow(QMainWindow):
     @Slot(object)
     def _show_document(self, document: Document) -> None:
         job = self._job
-        if job in ("open", "inspect"):
+        opening = job == "open"
+        if opening:
+            if self._file_action == "Recent" and not document.validation.valid:
+                self._show_error("\n".join(document.validation.errors))
+                return
             self._activate(document)
         elif self.workspace.editor.source() != document.source:
             self._show_error("Netlist changed during the check. Run it again.")
             return
 
-        document = self.workspace.show_results(document, expand=job in ("inspect", "validate"))
+        expand = job == "validate" or (opening and self._file_action == "Validate")
+        document = self.workspace.show_results(document, expand=expand)
         if not document.validation.valid:
             self._show_error("Fix the netlist errors before saving or rendering.")
             return
@@ -292,6 +372,18 @@ class MainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Checks complete")
 
+        if opening or job == "save":
+            report = document.validation.electrical_report
+            assert report is not None and document.path is not None
+            summary = (f"{self.summary.text()}\n"
+                       f"{len(report.errors)} electrical errors, {len(report.warnings)} warnings")
+            try:
+                self.recents.remember(document, summary)
+            except (OSError, RuntimeError) as exc:
+                self.statusBar().showMessage(str(exc))
+        if opening and self._file_action == "Edit":
+            self._show_dialog("Edit", lambda: OperationDialog(self, source=document.path))
+
     @Slot(str)
     def _show_error(self, message: str) -> None:
         self._after_save = None
@@ -300,16 +392,16 @@ class MainWindow(QMainWindow):
     @Slot(bool)
     def _set_busy(self, busy: bool) -> None:
         active = self.pages.currentWidget() == self.workspace
-        for control in (self.open_button, self.validate_button, self.new_button,
-                        self.new_action, self.open_action):
-            control.setDisabled(busy)
+        self.welcome.setDisabled(busy)
+        self.new_action.setDisabled(busy)
+        self.open_action.setDisabled(busy)
         for action in (self.save_action, self.save_as_action, self.validate_action,
-                       self.render_action, self.format_action):
+                       self.render_action, self.format_action, self.welcome_action):
             action.setEnabled(active and not busy)
         self.workspace.hide_editor.setEnabled(active)
-        self.workspace.editor.setReadOnly(busy and self._job in ("open", "inspect", "save"))
+        self.workspace.editor.setReadOnly(busy and self._job in ("open", "save"))
         if busy:
-            messages = {"open": "Opening and rendering…", "inspect": "Opening and checking…",
+            messages = {"open": "Opening netlist…",
                         "save": "Saving…", "render": "Rendering…"}
             self.statusBar().showMessage(messages.get(self._job, "Checking netlist…"))
         elif self._after_save is not None:
@@ -330,12 +422,15 @@ class MainWindow(QMainWindow):
         return choice == buttons.Discard
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        if self.tasks.busy:
+        if self.tasks.busy or any(isinstance(dialog, OperationDialog) and dialog.tasks.busy
+                                  for dialog in self.dialogs.values()):
             self.statusBar().showMessage("Wait for the current operation to finish before closing.")
             event.ignore()
             return
         if not self._can_discard(self.close):
             event.ignore()
             return
+        for dialog in list(self.dialogs.values()):
+            dialog.close()
         self.tasks.shutdown()
         super().closeEvent(event)

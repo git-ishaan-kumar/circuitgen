@@ -61,6 +61,7 @@ Install the Qt Widgets dependencies with `python -m pip install -e ".[desktop]" 
 
 - `circuitgen.desktop.app` initializes Qt and owns the application event loop. Use `circuitgen.desktop.theme` for the dark palette, spacing, primary buttons, and the packaged ICO derived from `assets/icon-dark.svg`.
 - `MainWindow` owns the current `Document` and is the parent for future windows and dialogs. Keep widget updates and changes to the active document on the GUI thread.
+- The welcome widget emits action requests to `MainWindow`. Operation dialogs use the shared engine and provider configuration. The recent circuit list is stored in `desktop.ini` alongside the existing config.
 - Submit a bound callable to `TaskRunner` for blocking operations. Connect Qt slots to its result, error, and busy signals. Running work finishes before shutdown, so provider calls should use a bounded timeout.
 - Use the existing `circuitgen.generate`, `edit`, `load_netlist`, `validate`, `render`, and `export_netlist` APIs directly. Capture the input before scheduling work and keep proposal acceptance in the GUI. `validate()` already returns the ERC report.
 

@@ -1,4 +1,4 @@
-﻿"""Headless checks for the optional Qt desktop shell."""
+"""Headless checks for the optional Qt desktop shell."""
 import os
 from pathlib import Path
 import subprocess
@@ -31,18 +31,25 @@ def test_document_load_uses_engine():
     assert len(document.netlist["components"]) == 3
 
 
-@pytest.fixture
-def qt_app(monkeypatch):
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+@pytest.fixture(scope="module")
+def application():
     if os.environ.get("CIRCUITGEN_REQUIRE_QT"):
         import PySide6.QtWidgets
     else:
         pytest.importorskip("PySide6.QtWidgets")
     from circuitgen.desktop.app import create_application
 
-    app = create_application([])
-    assert create_application([]) is app
-    return app
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("QT_QPA_PLATFORM", "offscreen")
+        app = create_application([])
+        assert create_application([]) is app
+        yield app
+
+
+@pytest.fixture
+def qt_app(application, monkeypatch, tmp_path):
+    monkeypatch.setenv("CIRCUITGEN_CONFIG_DIR", str(tmp_path / "config"))
+    return application
 
 
 def wait_until(predicate):
@@ -121,6 +128,211 @@ def test_worker_runs_off_thread_and_blocks_close_while_busy(qt_app):
         window.tasks.shutdown()
         window.close()
 
+def test_welcome_actions(qt_app, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    from circuitgen.desktop.dialogs import HelpDialog, OperationDialog, SettingsDialog
+    from circuitgen.desktop.window import MainWindow
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(EXAMPLE), ""))
+    window = MainWindow()
+    window.show()
+    try:
+        assert window.welcome.isVisible()
+        assert window.welcome.empty.isVisible()
+        for action, dialog_type in (
+            ("Generate", OperationDialog), ("Settings", SettingsDialog), ("Help", HelpDialog),
+        ):
+            window.welcome.action.emit(action)
+            dialog = window.dialogs[action]
+            assert isinstance(dialog, dialog_type)
+            window.welcome.action.emit(action)
+            assert window.dialogs[action] is dialog
+            dialog.close()
+            assert action not in window.dialogs
+
+        window.welcome.action.emit("Edit")
+        wait_until(lambda: "Edit" in window.dialogs and not window.tasks.busy)
+        assert window.dialogs["Edit"].source == EXAMPLE
+        window.dialogs["Edit"].close()
+
+        window._show_welcome()
+        window.welcome.action.emit("Validate")
+        wait_until(lambda: not window.tasks.busy)
+        assert window.workspace.diagnostics.details.isVisible()
+        assert "Structure passed" in window.workspace.diagnostics.toggle.text()
+
+        window._show_welcome()
+        window.welcome.action.emit("Render")
+        wait_until(lambda: not window.tasks.busy)
+        assert window.workspace.preview.isVisible()
+    finally:
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_recents_persist_reorder_and_reopen(qt_app, tmp_path, monkeypatch):
+    from circuitgen.desktop.window import MainWindow
+
+    first, second = (tmp_path / name for name in ("first.json", "second.json"))
+    for path in (first, second):
+        path.write_bytes(EXAMPLE.read_bytes())
+    window = MainWindow()
+    try:
+        for path in (first, second, first):
+            assert window.open_file(path)
+            wait_until(lambda: not window.tasks.busy)
+        assert [p for p, _ in window.recents.entries()] == [first, second]
+    finally:
+        window.close()
+
+    reopened = MainWindow()
+    reopened.show()
+    try:
+        assert reopened.welcome.list.count() == 2
+        item = reopened.welcome.list.item(0)
+        from PySide6.QtCore import Qt
+
+        assert "3 components" in item.data(Qt.ItemDataRole.AccessibleTextRole)
+        reopened.welcome.list.itemWidget(item).click()
+        wait_until(lambda: not reopened.tasks.busy)
+        assert reopened.document.path == first
+        assert reopened.workspace.isVisible()
+
+        reopened._show_welcome()
+        second.unlink()
+        reopened.welcome.list.itemActivated.emit(reopened.welcome.list.item(1))
+        wait_until(lambda: not reopened.tasks.busy)
+        assert reopened.welcome.isVisible()
+        assert "second.json" in reopened.statusBar().currentMessage()
+        second.write_text("{broken", encoding="utf-8")
+        reopened.welcome.list.itemActivated.emit(reopened.welcome.list.item(1))
+        wait_until(lambda: not reopened.tasks.busy)
+        assert reopened.document.path == first
+        assert reopened.welcome.isVisible()
+
+        def inaccessible(path, **kwargs):
+            raise PermissionError(f"Access denied: {path.name}")
+
+        with monkeypatch.context() as patch:
+            patch.setattr("circuitgen.desktop.window.open_document", inaccessible)
+            reopened.welcome.list.itemActivated.emit(reopened.welcome.list.item(1))
+            wait_until(lambda: not reopened.tasks.busy)
+        assert "Access denied" in reopened.statusBar().currentMessage()
+        assert reopened.welcome.isVisible()
+
+        reopened.welcome.list.setCurrentRow(1)
+        reopened.welcome.remove_shortcut.activated.emit()
+        assert [p for p, _ in reopened.recents.entries()] == [first]
+        assert second.exists()
+        reopened.welcome.clear.click()
+        assert reopened.welcome.empty.isVisible()
+        assert not reopened.recents.entries()
+        assert first.exists()
+    finally:
+        reopened.close()
+
+
+def test_welcome_theme_and_small_window(qt_app):
+    from PySide6.QtGui import QPalette
+    from circuitgen.desktop.window import MainWindow
+
+    window = MainWindow()
+    window.show()
+    try:
+        dark_icon = window.brand_mark.pixmap().toImage()
+        os_icon = window.windowIcon().cacheKey()
+        assert qt_app.palette().color(QPalette.ColorRole.Window).name() == "#111111"
+        assert window.view_menu.menuAction() in window.menuBar().actions()
+        assert window.theme_action in window.view_menu.actions()
+        window.theme_action.trigger()
+        assert qt_app.palette().color(QPalette.ColorRole.Window).name() == "#ffffff"
+        assert window.brand_mark.pixmap().toImage() != dark_icon
+        assert window.windowIcon().cacheKey() == os_icon
+        window.resize(window.minimumSize())
+        qt_app.processEvents()
+        assert not window.welcome_page.horizontalScrollBar().isVisible()
+        assert window.welcome.action_rows[0].isVisible()
+        assert not window.save_action.isEnabled()
+        assert window.new_action.isEnabled() and window.open_action.isEnabled()
+        assert window.file_menu.menuAction() in window.menuBar().actions()
+        assert window.file_menu.actions()[-1].text() == "&Quit"
+        assert window.theme_action.text() == "Switch to dark theme"
+        assert not window.theme_action.isCheckable()
+        assert not window.welcome.clear.isEnabled()
+        from circuitgen import __version__
+        from PySide6.QtWidgets import QLabel
+
+        assert f"v{__version__}" in [label.text() for label in window.statusBar().findChildren(QLabel)]
+    finally:
+        window._set_dark_theme(True)
+        window.close()
+
+def test_generate_and_edit_dialog_use_engine_and_save(qt_app, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QFileDialog
+    from circuitgen import render
+    from circuitgen.desktop.window import MainWindow
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+
+    document = open_document(EXAMPLE)
+    data = document.netlist
+    proposal = SimpleNamespace(netlist=data, changes=(), svg=render(data),
+                               electrical_report=document.validation.electrical_report)
+    generate = Mock(return_value=proposal)
+    edit = Mock(return_value=proposal)
+    monkeypatch.setattr(AppConfig, "generate", generate)
+    monkeypatch.setattr("circuitgen.desktop.dialogs.edit", edit)
+    monkeypatch.setattr("circuitgen.desktop.dialogs.CredentialService.resolve_key",
+                        lambda provider: ("test-key", "test"))
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig(
+        default_provider="gemini", explicit_model="test-model"
+    ))
+    source = tmp_path / "original.json"
+    source.write_bytes(EXAMPLE.read_bytes())
+    output = tmp_path / "edited.json"
+    window = MainWindow()
+    window.show()
+    try:
+        window.welcome.action.emit("Generate")
+        dialog = window.dialogs["Generate"]
+        dialog.prompt.setPlainText("A battery and LED circuit")
+        dialog.submit.click()
+        wait_until(lambda: not dialog.tasks.busy)
+        generate.assert_called_once()
+        assert dialog.preview_button.isEnabled()
+        dialog.preview_button.click()
+        assert not window.dialogs["Schematic"].preview.pixmap().isNull()
+        window.dialogs["Schematic"].close()
+        dialog.close()
+
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(source), ""))
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(source), ""))
+        window.welcome.action.emit("Edit")
+        wait_until(lambda: not window.tasks.busy)
+        dialog = window.dialogs["Edit"]
+        dialog.prompt.setPlainText("Change the resistor value")
+        dialog.submit.click()
+        wait_until(lambda: not dialog.tasks.busy)
+        edit.assert_called_once()
+        assert dialog.save.isEnabled()
+        dialog.save.click()
+        assert "preserve the original" in dialog.status.text()
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(output), ""))
+        dialog.save.click()
+        wait_until(lambda: not window.tasks.busy)
+        assert window.document.path == output
+        assert source.read_bytes() == EXAMPLE.read_bytes()
+    finally:
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
 
 def test_document_validation_precedes_render_and_save(monkeypatch, tmp_path):
     from circuitgen.desktop import document
@@ -181,7 +393,7 @@ def test_welcome_validate_opens_diagnostics_without_layout(window, monkeypatch):
     example = EXAMPLE.with_name("erc_issues.json")
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(example), ""))
     monkeypatch.setattr(document, "render", lambda *_: pytest.fail("Unexpected layout"))
-    window.validate_button.click()
+    window.welcome.action.emit("Validate")
     wait_until(lambda: not window.tasks.busy)
     workspace = window.workspace
     checks = workspace.diagnostics
@@ -207,7 +419,7 @@ def test_workspace_preview_format_undo_and_shortcuts(window, monkeypatch):
     from PySide6.QtWidgets import QFileDialog
 
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(EXAMPLE), ""))
-    window.open_button.click()
+    window.welcome.action.emit("Render")
     wait_until(lambda: not window.tasks.busy)
     workspace = window.workspace
     editor = workspace.editor
@@ -295,7 +507,7 @@ def test_edit_during_render_discards_late_result(window, monkeypatch):
         return render(data)
 
     monkeypatch.setattr("circuitgen.desktop.document.render", slow_render)
-    window.new_button.click()
+    window.new_action.trigger()
     workspace = window.workspace
     source = EXAMPLE.read_text(encoding="utf-8")
     workspace.editor.replace_source(source)
@@ -394,7 +606,7 @@ def test_save_on_close_preserves_unicode_and_formatting(window, tmp_path, monkey
     path = tmp_path / "led.json"
     source = EXAMPLE.read_text(encoding="utf-8").replace("red", "red\u2029LED")
     path.write_text(source, encoding="utf-8")
-    assert window.open_file(path, draw=False)
+    assert window.open_file(path, action="Validate")
     wait_until(lambda: not window.tasks.busy)
     editor = window.workspace.editor
     window.format_action.trigger()
@@ -405,3 +617,28 @@ def test_save_on_close_preserves_unicode_and_formatting(window, tmp_path, monkey
     wait_until(lambda: not window.isVisible())
     assert path.read_text(encoding="utf-8") == expected
     assert open_document(path).netlist["components"][2]["value"] == "red\u2029LED"
+
+
+def test_return_to_welcome_protects_edits_and_reopens_saved_circuit(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    path = tmp_path / "resistor.json"
+    path.write_bytes(EXAMPLE.read_bytes())
+    assert window.open_file(path)
+    wait_until(lambda: not window.tasks.busy)
+    editor = window.workspace.editor
+    editor.replace_source(editor.source().replace("360", "470"))
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Cancel)
+    window.welcome_action.trigger()
+    assert window.workspace.isVisible() and editor.document().isModified()
+    assert path.read_bytes() == EXAMPLE.read_bytes()
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Save)
+    window.welcome_action.trigger()
+    wait_until(lambda: not window.tasks.busy)
+    assert window.welcome.isVisible() and not window.save_action.isEnabled()
+    assert window.welcome.list.count() == 1
+    window.welcome.list.itemActivated.emit(window.welcome.list.item(0))
+    wait_until(lambda: not window.tasks.busy)
+    assert window.workspace.isVisible()
+    assert "470" in editor.source()
+    assert window.workspace.preview.source == editor.source()
