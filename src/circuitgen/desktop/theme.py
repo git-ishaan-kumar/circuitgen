@@ -54,6 +54,24 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
             background: {hover}; color: {text};
         }}
         QStatusBar {{ border-top: 1px solid {border}; padding-left: 8px; }}
+        QFrame#welcomeDivider {{ background: {border}; }}
+        QLabel#welcomeIcon {{ background: {hover}; border-radius: 6px; }}
+        QListWidget#welcomeRecents {{ background: transparent; border: none; }}
+        QListWidget#welcomeRecents::item:selected {{ background: {hover}; }}
+        QPushButton[variant="welcomeRow"] {{
+            background: transparent; color: {text}; border: none;
+            border-radius: 5px; padding: 5px 8px;
+        }}
+        QPushButton[variant="welcomeRow"]:hover,
+        QPushButton[variant="welcomeRow"]:focus {{ background: {hover}; }}
+        QPushButton[variant="welcomeRow"]:disabled {{ color: {muted}; }}
+        QPushButton[variant="secondary"] {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            padding: 6px 9px; border-radius: 4px;
+        }}
+        QPushButton[variant="secondary"]:hover,
+        QPushButton[variant="secondary"]:focus {{ background: {hover}; }}
+        QPushButton[variant="secondary"]:disabled {{ color: {muted}; }}
         QPushButton[variant="primary"] {{
             background: {primary}; color: {on_primary};
             padding: 11px 18px; border: none;
