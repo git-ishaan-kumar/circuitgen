@@ -33,7 +33,7 @@ CircuitGen supports six export formats. JSON, KiCad, and SPICE exports use exist
 | KiCad | `.kicad_sch` | Editable single-sheet schematic with embedded symbols |
 | SPICE | `.cir` | Device statements and numbered nodes for external analysis |
 
-CircuitGen reads [JSON netlists](./netlists.md). Keep the source JSON to regenerate a circuit. Changes made in KiCad or a SPICE editor cannot be imported back into CircuitGen.
+CircuitGen reads [JSON netlists](/netlists.md). Keep the source JSON to regenerate a circuit. Changes made in KiCad or a SPICE editor cannot be imported back into CircuitGen.
 
 ## Export a circuit
 
@@ -56,14 +56,14 @@ circuit export rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase 
 
 The extension selects the format. For an extensionless path, specify `--format`, for example `circuit export rc_low_pass.json --format svg -o figure`. CircuitGen writes `figure` exactly as supplied. If both the format and extension are present, they must agree. Existing files require `--force`.
 
-See the [CLI reference](./command-line.md#export-a-netlist) for provider input and additional options.
+See the [CLI reference](/command-line.md#export-a-netlist) for provider input and additional options.
 
 </TabItem>
 <TabItem value="interactive" label="Interactive CLI">
 
 Choose **Generate** or **Render** and select **Export format**. The first choice is the default from **Settings → Output**. Changing the selection for one file leaves the saved default unchanged. For JSON, KiCad, or SPICE, check the destination and select **Save export**.
 
-See the [CLI reference](./command-line.md#interactive-export) for the complete workflow.
+See the [CLI reference](/command-line.md#interactive-export) for the complete workflow.
 
 </TabItem>
 <TabItem value="python" label="Python">
@@ -88,7 +88,7 @@ for finding in deck.diagnostics:
 
 `export_netlist()` saves a file and returns an `ExportResult`. Set `overwrite=True` to replace it. `encode_netlist()` returns the same encoded content in memory. PNG and PDF produce bytes. The other formats produce text.
 
-For AI input, review the dictionary returned by `generate_netlist()` before exporting. A single dictionary can supply multiple exports without repeating the provider request. See the [Python API](/api#export-netlist) and [CLI options](./command-line.md#export-a-netlist).
+For AI input, review the dictionary returned by `generate_netlist()` before exporting. A single dictionary can supply multiple exports without repeating the provider request. See the [Python API](/api#export-netlist) and [CLI options](/command-line.md#export-a-netlist).
 
 </TabItem>
 <TabItem value="playground" label="Playground">
@@ -102,7 +102,7 @@ Image [appearance settings](./customization.md) affect SVG, PNG, and PDF. Engine
 
 ## Component support
 
-JSON preserves structurally valid netlists, including custom components with explicit pins. Images use the [symbol catalog](./components.md) and require a layout that CircuitGen can draw. KiCad and SPICE support specific component types.
+JSON preserves structurally valid netlists, including custom components with explicit pins. Images use the [symbol catalog](/components.md) and require a layout that CircuitGen can draw. KiCad and SPICE support specific component types.
 
 | CircuitGen type | KiCad | SPICE |
 | --- | --- | --- |
@@ -173,4 +173,4 @@ CircuitGen writes `.include` references to the deck. Make the libraries availabl
 
 In Python, catch `ExportError` and inspect `exc.diagnostic`. For machine-readable CLI output, add `--json`. The file format still comes from the output path or `--format`.
 
-A successful SPICE export can include `floating_net` or `dangling_net` warnings. Inspect those connections before simulation. Structural validation and [electrical checks](./command-line.md#check-electrical-rules) do not establish that a physical circuit will work.
+A successful SPICE export can include `floating_net` or `dangling_net` warnings. Inspect those connections before simulation. Structural validation and [electrical checks](/command-line.md#check-electrical-rules) do not establish that a physical circuit will work.
