@@ -55,3 +55,13 @@ Short, lowercase conventional commit messages are preferred. For example:
 ## License
 
 All contributions to CircuitGen are licensed under the [MIT License](https://github.com/ishaan-kumar0/circuitgen/blob/main/LICENSE).
+## Desktop development
+
+Install the Qt Widgets dependencies with `python -m pip install -e ".[desktop]" pytest` from the repository root, then run `circuitgen-desktop`.
+
+- `circuitgen.desktop.app` initializes Qt and owns the application event loop. Use `circuitgen.desktop.theme` for the dark palette, spacing, primary buttons, and the packaged ICO derived from `assets/icon-dark.svg`.
+- `MainWindow` owns the current `Document` and is the parent for future windows and dialogs. Keep widget updates and changes to the active document on the GUI thread.
+- Submit a bound callable to `TaskRunner` for blocking operations. Connect Qt slots to its result, error, and busy signals. Running work finishes before shutdown, so provider calls should use a bounded timeout.
+- Use the existing `circuitgen.generate`, `edit`, `load_netlist`, `validate`, `render`, and `export_netlist` APIs directly. Capture the input before scheduling work and keep proposal acceptance in the GUI. `validate()` already returns the ERC report.
+
+Run `python -m pytest -q tests/test_desktop.py` for headless desktop checks.

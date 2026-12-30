@@ -46,6 +46,19 @@ uv tool install circuitgen
 
 Each tool provides the `circuit` command and keeps its dependencies in a separate environment. Python projects still need CircuitGen installed in their own environment.
 
+### Launch the desktop application
+
+Install the optional PySide6 dependencies in your virtual environment:
+
+```sh
+python -m pip install "circuitgen[desktop]"
+circuitgen-desktop
+```
+
+From a source checkout, use `python -m pip install -e ".[desktop]"` instead. You can also launch it with `python -m circuitgen.desktop`.
+
+The initial desktop window opens JSON files and shows component and net counts plus electrical rule findings. It works offline. Use `circuit` for the terminal interface or `import circuitgen` in Python. Both continue to work with the standard install.
+
 ### Install the standalone CLI
 
 CircuitGen 1.4.1 provides standalone downloads for several platforms. Every standalone build includes its Python runtime, so a separate Python installation is not needed to run the CLI. Check the [Download page](/download) for current files, architecture choices, setup steps, and SHA-256 checksums.

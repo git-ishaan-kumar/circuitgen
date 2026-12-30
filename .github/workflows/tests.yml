@@ -82,3 +82,20 @@ jobs:
           CIRCUITGEN_REQUIRE_KICAD: '1'
         run: |
           python -m pytest -v -rs tests/test_kicad.py -k "not test_kicad_erc"
+
+  desktop:
+    name: Desktop smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CIRCUITGEN_REQUIRE_QT: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install desktop and test dependencies
+        run: python -m pip install -e ".[desktop]" pytest
+      - name: Run headless desktop tests
+        run: python -m pytest -q tests/test_desktop.py
