@@ -162,7 +162,11 @@ async def _render_and_save(screen, data, dest, sidecar, approved, source_label, 
 
 
 class RenderModeScreen(Screen[None]):
-    """R0 — Choose between file input and pasted JSON."""
+    """Choose a netlist source for rendering or editing."""
+
+    def __init__(self, *, edit_mode: bool = False) -> None:
+        super().__init__()
+        self.edit_mode = edit_mode
 
     BINDINGS = [
         Binding("escape", "back_home", "Home", show=False),
@@ -174,7 +178,7 @@ class RenderModeScreen(Screen[None]):
         with Container(id="home-container"):
             with Vertical(id="home-card"):
                 with Horizontal(classes="breadcrumb-row"):
-                    yield Static("CircuitGen / Render", classes="breadcrumb-left")
+                    yield Static("CircuitGen / Edit" if self.edit_mode else "CircuitGen / Render", classes="breadcrumb-left")
                     yield Static("Choose source", classes="breadcrumb-right")
 
                 yield Static("─" * 62, classes="rule")
@@ -202,9 +206,9 @@ class RenderModeScreen(Screen[None]):
     def on_selectable_menu_selected(self, message: SelectableMenu.Selected) -> None:
         key = message.item.key
         if key == "file":
-            self.app.push_screen(RenderFileScreen())
+            self.app.push_screen(RenderFileScreen(edit_mode=self.edit_mode))
         elif key == "paste":
-            self.app.push_screen(RenderPasteScreen())
+            self.app.push_screen(RenderPasteScreen(edit_mode=self.edit_mode))
         elif key == "home":
             self.action_back_home()
 
@@ -220,7 +224,12 @@ class RenderModeScreen(Screen[None]):
 # ---------------------------------------------------------------------------
 
 class RenderFileScreen(Screen[None]):
-    """R1a — Render netlist from a local JSON file."""
+    """Load a netlist from a local JSON file."""
+
+    def __init__(self, *, edit_mode: bool = False, initial_path: Path | None = None) -> None:
+        super().__init__()
+        self.edit_mode = edit_mode
+        self.initial_path = initial_path
 
     BINDINGS = [
         Binding("escape", "back", "Back", show=False),
@@ -236,7 +245,7 @@ class RenderFileScreen(Screen[None]):
         with Container(id="home-container"):
             with Vertical(id="home-card"):
                 with Horizontal(classes="breadcrumb-row"):
-                    yield Static("CircuitGen / Render / Open file", classes="breadcrumb-left")
+                    yield Static("CircuitGen / Edit / Open file" if self.edit_mode else "CircuitGen / Render / Open file", classes="breadcrumb-left")
                     yield Static("Offline", classes="breadcrumb-right")
 
                 yield Static("─" * 62, classes="rule")
@@ -267,8 +276,10 @@ class RenderFileScreen(Screen[None]):
 
                 yield SelectableMenu(
                     [
-                        MenuItem("render", "Render schematic", "Use the selected JSON file"),
-                        MenuItem("edit", "Review and edit netlist", "Open the JSON file without exporting"),
+                        MenuItem("edit", "Continue to Edit", "Validate and open the selected netlist")
+                        if self.edit_mode else MenuItem("render", "Render schematic", "Use the selected JSON file"),
+                        *([MenuItem("edit", "Review and edit netlist", "Open the JSON file without exporting")]
+                          if not self.edit_mode else []),
                         MenuItem("browse_file", "Browse for input file", "Open file picker to select a .json netlist"),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
@@ -283,8 +294,6 @@ class RenderFileScreen(Screen[None]):
                     classes="keys-reminder",
                 )
 
-    def on_mount(self) -> None:
-        self.query_one("#render-input-file", EnhancedInput).focus()
 
     def set_status(self, msg: str) -> None:
         try:
@@ -346,6 +355,12 @@ class RenderFileScreen(Screen[None]):
 
         self.app.push_screen(PathPickerModal(initial_path=start_path, mode="directory"), _on_picked)
 
+    def on_mount(self) -> None:
+        self.query_one("#render-input-file", EnhancedInput).focus()
+        if self.initial_path is not None:
+            self.query_one("#render-input-file", EnhancedInput).value = str(self.initial_path)
+            self.call_after_refresh(self._handle_render)
+
     def _handle_render(self, *, review: bool = False) -> None:
         input_path_str = self.query_one("#render-input-file", EnhancedInput).value.strip()
         output_dir_str = self.query_one("#render-output-dir", EnhancedInput).value.strip()
@@ -356,6 +371,9 @@ class RenderFileScreen(Screen[None]):
             self.query_one("#render-input-file", EnhancedInput).focus()
             return
 
+        review = review or self.edit_mode
+        if review and not filename_str:
+            filename_str = "edited"
         if not filename_str:
             self.set_status("! Please specify an output filename.")
             self.query_one("#render-filename", EnhancedInput).focus()
@@ -388,7 +406,8 @@ class RenderFileScreen(Screen[None]):
             return
         if review:
             self.app.push_screen(EditScreen(data, directory, filename, selected=target.name,
-                                            source=Path(input_path), image_preferences=True))
+                                            source=Path(input_path), image_preferences=True,
+                                            prioritize_edit=self.edit_mode))
             return
         save_render(self, data, directory, filename, input_path,
                     target=target, input_path=Path(input_path))
@@ -413,9 +432,10 @@ class RenderPasteScreen(Screen[None]):
         Binding("tab", "toggle_focus", "Toggle Focus", show=False),
     ]
 
-    def __init__(self, initial_json: str = "") -> None:
+    def __init__(self, initial_json: str = "", *, edit_mode: bool = False) -> None:
         super().__init__()
         self.initial_json = initial_json
+        self.edit_mode = edit_mode
 
     def compose(self) -> ComposeResult:
         config = ConfigService.load()
@@ -425,7 +445,7 @@ class RenderPasteScreen(Screen[None]):
         with Container(id="home-container"):
             with Vertical(id="home-card"):
                 with Horizontal(classes="breadcrumb-row"):
-                    yield Static("CircuitGen / Render / Paste JSON", classes="breadcrumb-left")
+                    yield Static("CircuitGen / Edit / Paste JSON" if self.edit_mode else "CircuitGen / Render / Paste JSON", classes="breadcrumb-left")
                     yield Static("Offline", classes="breadcrumb-right")
 
                 yield Static("─" * 62, classes="rule")
@@ -455,8 +475,10 @@ class RenderPasteScreen(Screen[None]):
 
                 yield SelectableMenu(
                     [
-                        MenuItem("render", "Render schematic", "Use the pasted JSON"),
-                        MenuItem("edit", "Review and edit netlist", "Open the pasted JSON without exporting"),
+                        MenuItem("edit", "Continue to Edit", "Validate and open the pasted netlist")
+                        if self.edit_mode else MenuItem("render", "Render schematic", "Use the pasted JSON"),
+                        *([MenuItem("edit", "Review and edit netlist", "Open the pasted JSON without exporting")]
+                          if not self.edit_mode else []),
                         MenuItem("browse_dir", "Browse for output folder", "Open folder picker to select output directory"),
                         MenuItem("clear", "Clear editor", "Clear the JSON editor text"),
                         MenuItem("back", "Back", "Return to netlist source selection"),
@@ -533,6 +555,9 @@ class RenderPasteScreen(Screen[None]):
             editor.focus()
             return
 
+        review = review or self.edit_mode
+        if review and not filename_str:
+            filename_str = "edited"
         if not filename_str:
             self.set_status("! Please specify an output filename.")
             self.query_one("#render-paste-filename", EnhancedInput).focus()
@@ -565,7 +590,8 @@ class RenderPasteScreen(Screen[None]):
             return
         if review:
             self.app.push_screen(EditScreen(data, directory, filename, selected=target.name,
-                                            image_preferences=True))
+                                            image_preferences=True,
+                                            prioritize_edit=self.edit_mode))
             return
         save_render(self, data, directory, filename, "Pasted JSON", target=target)
 

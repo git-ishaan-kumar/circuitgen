@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .ai import generate_netlist, list_providers
+from ._netlist_json import load_netlist, parse_json
 from ._edit import EditResult, propose_edit
 from ._bom import BomResult, PartMetadata, build_bom
 from .erc import ERCReport, check_model
@@ -91,7 +92,7 @@ def validate(data: dict[str, Any]) -> ValidationResult:
 
 
 def edit(
-    netlist: dict[str, Any],
+    netlist: dict[str, Any] | str | Path,
     instruction: str,
     *,
     provider: str,
@@ -101,9 +102,14 @@ def edit(
 ) -> EditResult:
     """Send an existing netlist and instruction to a provider and validate its proposal.
 
+    Supply a dictionary, a JSON object string, or a JSON file path.
     The result contains a separate candidate, a change list, and an electrical
     report. Export the candidate separately after reviewing it.
     """
+    if isinstance(netlist, str) and netlist.lstrip().startswith(("{", "[")):
+        netlist = parse_json(netlist)
+    elif isinstance(netlist, (str, Path)):
+        netlist = load_netlist(netlist)
     return propose_edit(netlist, instruction, provider=provider, model=model,
                         api_key=api_key, timeout=timeout)
 

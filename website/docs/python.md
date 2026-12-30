@@ -169,7 +169,7 @@ Review generated values and connections before using a design.
 
 ## Edit a netlist with `edit()`
 
-`edit()` sends a netlist and an instruction to the selected AI provider. It returns an `EditResult` with a structurally valid candidate, a list of changes, and an electrical rule report.
+`edit()` accepts a netlist dictionary, a JSON file path (a string or `Path`), or a raw JSON object string. It sends the netlist and an instruction to the selected AI provider. It returns an `EditResult` with a structurally valid candidate, a list of changes, and an electrical rule report.
 
 ```python
 from circuitgen import edit, export_netlist, load_netlist

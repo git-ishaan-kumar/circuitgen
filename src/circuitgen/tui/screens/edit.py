@@ -33,7 +33,8 @@ class EditScreen(Screen[None]):
 
     def __init__(self, data: dict[str, Any], directory: str, filename: str, *,
                  selected: str, config: AppConfig | None = None, source: Path | None = None,
-                 image_preferences: bool = False, assumptions: tuple[str, ...] = ()) -> None:
+                 image_preferences: bool = False, assumptions: tuple[str, ...] = (),
+                 prioritize_edit: bool = False) -> None:
         super().__init__()
         self.data = data
         self.history: list[dict[str, Any]] = []
@@ -44,6 +45,7 @@ class EditScreen(Screen[None]):
         self.selected, self.source = selected, source
         self.image_preferences = image_preferences
         self.assumptions = assumptions
+        self.prioritize_edit = prioritize_edit
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
@@ -78,12 +80,13 @@ class EditScreen(Screen[None]):
             return [MenuItem("cancel", "Cancel request", "Keep the current netlist")]
         if self.pending is not None:
             return [MenuItem("accept", "Accept edit", ""), MenuItem("discard", "Discard edit", "")]
+        propose = MenuItem("edit", "Propose edit", "")
         actions = [
             MenuItem("export", "Export schematic or netlist", ""),
             MenuItem("bom", "View bill of materials", ""),
-            MenuItem("edit", "Propose edit", ""),
             MenuItem("provider", "Change provider / model", ""),
         ]
+        actions.insert(0 if self.prioritize_edit else 2, propose)
         if self.history:
             actions.append(MenuItem("undo", "Undo last edit", ""))
         return [*actions, MenuItem("back", "Back", "")]
@@ -101,7 +104,6 @@ class EditScreen(Screen[None]):
         label = self.query_one("#edit-preview-label", Static)
         preview = self.query_one("#edit-preview", JsonEditor)
         diff_scroll = self.query_one("#edit-diff-scroll", VerticalScroll)
-        preview.display = self.pending is None
         diff_scroll.display = self.pending is not None
         if self.pending is None:
             label.update("Netlist preview")
@@ -118,7 +120,8 @@ class EditScreen(Screen[None]):
                     for line in format_json(record).splitlines():
                         diff.append(f"{marker} {line}\n", style=color)
         diff.append("\n" + self.pending.electrical_report.format_text())
-        label.update("Proposed changes and electrical checks")
+        label.update("Proposed netlist")
+        preview.text = format_json(self.pending.netlist)
         self.query_one("#edit-diff", Static).update(diff)
         diff_scroll.scroll_home(animate=False)
 

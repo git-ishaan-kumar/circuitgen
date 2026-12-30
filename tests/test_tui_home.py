@@ -47,9 +47,10 @@ def test_home_screen_renders_menu_and_offline_status():
 
                 menu = app.screen.query_one(SelectableMenu)
                 assert menu is not None
-                assert len(menu.items) == 5
+                assert len(menu.items) == 6
                 assert [item.key for item in menu.items] == [
                     "generate",
+                    "edit",
                     "render",
                     "validate",
                     "settings",
@@ -103,15 +104,17 @@ def test_menu_arrow_navigation_and_wrapping():
 
             # Down arrow moves to next item
             await pilot.press("down")
-            assert menu.cursor_index == 1  # "render"
+            assert menu.cursor_index == 1  # "edit"
+            await pilot.press("down")
+            assert menu.cursor_index == 2  # "render"
 
             # Move to last item
             await pilot.press("down")
-            assert menu.cursor_index == 2  # "validate"
+            assert menu.cursor_index == 3  # "validate"
             await pilot.press("down")
-            assert menu.cursor_index == 3  # "settings"
+            assert menu.cursor_index == 4  # "settings"
             await pilot.press("down")
-            assert menu.cursor_index == 4  # "help"
+            assert menu.cursor_index == 5  # "help"
 
             # Down arrow from last item wraps to top
             await pilot.press("down")
@@ -119,11 +122,11 @@ def test_menu_arrow_navigation_and_wrapping():
 
             # Up arrow from top wraps to bottom
             await pilot.press("up")
-            assert menu.cursor_index == 4  # "help"
+            assert menu.cursor_index == 5  # "help"
 
             # Up arrow moves up
             await pilot.press("up")
-            assert menu.cursor_index == 3  # "settings"
+            assert menu.cursor_index == 4  # "settings"
 
     asyncio.run(_run())
 
@@ -246,3 +249,25 @@ def test_responsive_layout_down_to_80x24():
             assert menu.cursor_index == 1
 
     asyncio.run(_run())
+
+def test_home_edit_opens_pasted_netlist():
+    from pathlib import Path
+
+    from circuitgen.tui.screens.edit import EditScreen
+    from circuitgen.tui.screens.render import RenderPasteScreen
+    from circuitgen.tui.widgets import JsonEditor
+
+    async def run():
+        app = CircuitGenApp()
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.press("down", "enter", "down", "enter")
+            assert isinstance(app.screen, RenderPasteScreen)
+            editor = app.screen.query_one(JsonEditor)
+            editor.text = Path("examples/led.json").read_text(encoding="utf-8")
+            app.screen.query_one(SelectableMenu).focus()
+            await pilot.press("enter")
+            await app.workers.wait_for_complete()
+            assert isinstance(app.screen, EditScreen)
+            assert app.screen.data["components"]
+
+    asyncio.run(run())

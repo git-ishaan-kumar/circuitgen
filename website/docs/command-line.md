@@ -75,7 +75,9 @@ The review screen after generation and the saved schematic screen also provide *
 
 ## Review and edit a netlist
 
-The review screen opens after generation. To open it for existing JSON, select **Review and edit netlist** on either Render input screen. Opening the review and exporting an unchanged netlist work offline.
+From Home, choose **Edit**, then **Open JSON file** or **Paste JSON**. Browse to a file or enter its path, or paste the full netlist into the multiline editor. Choose **Continue to Edit** to validate it and open the review screen. Enter an instruction such as "Change R1 to 2.2 kOhm" and select **Propose edit**. Review the updated JSON, change summary, and electrical findings before accepting or discarding the proposal. After accepting, use **Export schematic or netlist** to save JSON or render an image. Choose a separate filename to keep the source intact.
+
+The review screen also opens after generation. To open it for existing JSON, select **Review and edit netlist** on either Render input screen. Opening the review and exporting an unchanged netlist work offline.
 
 1. Enter an instruction such as “Change R1 to 220 ohms” and select **Propose edit**. CircuitGen sends the current netlist and instruction to the configured provider.
 2. Review the changed components and nets and the separate electrical rule findings. Select **Accept edit** or **Discard edit**. Press **Esc** during a request to cancel waiting for the proposal.
@@ -215,6 +217,8 @@ Exit code `0` means the file was saved. Export or input failures return `1`. Arg
 See the [supported components and format limits](/docs/exports#component-support). Run `circuit erc` separately for electrical checks.
 
 ### Edit a netlist
+
+Run `circuit edit circuit.json` in an interactive terminal to open and validate the file in the same editor. For scripts, supply an instruction and an output as shown below.
 
 Use `circuit edit` to propose changes to an existing JSON netlist. The configured provider receives the netlist and the instruction. The command validates the candidate and saves it to a separate destination.
 

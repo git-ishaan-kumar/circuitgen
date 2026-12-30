@@ -40,6 +40,8 @@ COMMANDS = {
     "generate": ("circuit generate \"A 9V battery connected to an LED through a 330Ω resistor.\" -o led.svg",
                  "Use a description and an AI provider. Set a provider and key in Settings first.\n"
                  "Options: --stdin, --provider, --model, -o/--output, --force, --color HEX, --quiet/-q, --no-color."),
+    "edit": ("circuit edit circuit.json",
+             "Open an existing netlist in the editor. Review and accept or discard AI proposals before export."),
     "render": ("circuit render circuit.json -o circuit.svg",
                "Turn a JSON netlist into SVG, PNG, or PDF. No AI key needed.\n"
                "Options: --stdin, -o/--output, --force, --color HEX, --quiet/-q, --optimize, --no-color."),

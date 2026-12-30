@@ -68,7 +68,7 @@ uv tool install circuitgen
 
 ### Interactive CLI
 
-Run `circuit` to open the terminal menu. Choose **Generate** for an AI description, **Render** to open or paste a JSON netlist, or **Validate** to check a netlist without drawing it. Review proposed edits and choose an export format from the review screen.
+Run `circuit` to open the terminal menu. Choose **Generate** for an AI description, **Edit** to propose changes to an existing netlist, **Render** to draw a JSON netlist, or **Validate** to check a netlist without drawing it. Review proposed edits and choose an export format from the review screen.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive terminal menu" width="680" style="border-radius:8px">

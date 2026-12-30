@@ -98,3 +98,21 @@ def test_cli_failure_leaves_destination_untouched(request_edit, tmp_path, capsys
                  "-o", str(output), "--force", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["error"]["code"] == code
     assert output.read_text(encoding="utf-8") == "keep me"
+
+@pytest.mark.parametrize("source", [EXAMPLE, str(EXAMPLE), EXAMPLE.read_text(encoding="utf-8")])
+def test_edit_accepts_file_and_json_inputs(request_edit, source):
+    result = edit(source, "Set R1 to 3.3 kOhm", provider="gemini", model="test-model")
+    assert result.changes
+    request_edit.assert_called_once()
+
+
+def test_direct_edit_opens_editor(monkeypatch):
+    launch = Mock(return_value=0)
+    monkeypatch.setattr("circuitgen.cli.launch_tui", launch)
+    assert main(["edit", str(EXAMPLE)]) == 0
+    assert launch.call_args.kwargs["edit_path"] == EXAMPLE
+
+def test_edit_rejects_malformed_json_before_provider(request_edit):
+    with pytest.raises(ValueError):
+        edit('{"components":', "Change R1", provider="gemini", model="test-model")
+    request_edit.assert_not_called()

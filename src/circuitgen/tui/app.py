@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 from rich.traceback import Traceback
@@ -48,9 +49,11 @@ class CircuitGenApp(App[None]):
         Binding("question_mark", "help", "Help", show=False),
     ]
 
-    def __init__(self, start_screen: str = "home", force_no_color: bool = False, **kwargs) -> None:
+    def __init__(self, start_screen: str = "home", force_no_color: bool = False,
+                 edit_path: Path | None = None, **kwargs) -> None:
         super().__init__(**kwargs)
         self.start_screen = start_screen
+        self.edit_path = edit_path
         self.force_no_color = force_no_color
         self._reduced_motion_default = self.animation_level
         self._plain_colors = False
@@ -119,6 +122,12 @@ class CircuitGenApp(App[None]):
     def on_mount(self) -> None:
         config = ConfigService.load()
         self.apply_preferences(config)
+        if self.edit_path is not None:
+            from .screens.render import RenderFileScreen
+
+            self.push_screen(HomeScreen())
+            self.push_screen(RenderFileScreen(edit_mode=True, initial_path=self.edit_path))
+            return
         if self.start_screen == "settings":
             from .screens.settings import SettingsScreen
             self.push_screen(HomeScreen())

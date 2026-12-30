@@ -141,13 +141,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     edit_parser = subparsers.add_parser(
         "edit", help="Propose changes to an existing netlist using an AI provider.")
-    edit_inputs = edit_parser.add_mutually_exclusive_group(required=True)
+    edit_inputs = edit_parser
     edit_inputs.add_argument("input", nargs="?", help="UTF-8 JSON netlist file.")
     edit_inputs.add_argument("--stdin", action="store_true", help="Read the netlist from stdin.")
-    edit_parser.add_argument("instruction", help="Describe the changes to make.")
+    edit_parser.add_argument("instruction", nargs="?", help="Describe the changes. Omit to open the editor.")
     edit_parser.add_argument("--provider", help="AI provider ID; required unless saved in Settings.")
     edit_parser.add_argument("--model", help="Exact model ID; required unless saved in Settings.")
-    edit_parser.add_argument("-o", "--output", required=True,
+    edit_parser.add_argument("-o", "--output",
                              help="Destination filename, or - for JSON on stdout.")
     edit_parser.add_argument("--format", help="svg, png, pdf, json, kicad, or spice.")
     edit_parser.add_argument("--force", action="store_true", help="Replace an existing destination file.")
@@ -210,7 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def launch_tui(debug_mode: bool = False, start_screen: str = "home",
-               no_color: bool = False) -> int:
+               no_color: bool = False, edit_path: Path | None = None) -> int:
     """Validate terminal capabilities and launch the Textual interactive TUI."""
     # Terminal capability check for interactive use
     is_interactive = sys.stdin.isatty() and sys.stdout.isatty()
@@ -238,6 +238,8 @@ def launch_tui(debug_mode: bool = False, start_screen: str = "home",
             options["start_screen"] = start_screen
         if no_color:
             options["force_no_color"] = True
+        if edit_path is not None:
+            options["edit_path"] = edit_path
         app = CircuitGenApp(**options)
         app.run()
         return 0
@@ -288,6 +290,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_direct(args, parser)
 
     if args.command == "edit":
+        if args.stdin:
+            if args.input is None or args.instruction is not None:
+                parser.error("Use circuit edit --stdin INSTRUCTION -o OUTPUT.")
+            args.instruction, args.input = args.input, None
+        elif args.input is None:
+            parser.error("Provide an input netlist file or --stdin.")
+        if args.instruction is None:
+            if any((args.output, args.provider, args.model, args.json, args.quiet,
+                    args.format, args.force, args.reference_net, args.ac_phase,
+                    args.spice_models, args.color, args.optimize)):
+                parser.error("Edit options require an instruction and an output; use circuit edit FILE to open the editor.")
+            return launch_tui(debug_mode=debug_mode, no_color=args.no_color, edit_path=Path(args.input))
+        if args.output is None:
+            parser.error("An edit instruction requires -o OUTPUT.")
         return _run_edit(args)
 
     if args.command == "symbols":

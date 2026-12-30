@@ -15,6 +15,7 @@ from .validate import ValidateModeScreen
 
 MENU_ITEMS = [
     MenuItem("generate", "Generate", "Create a schematic from a description"),
+    MenuItem("edit", "Edit", "Modify an existing circuit using natural language"),
     MenuItem("render", "Render", "Render a JSON netlist as a schematic"),
     MenuItem("validate", "Validate", "Check a JSON netlist for errors"),
     MenuItem("settings", "Settings", "Configure providers and preferences"),
@@ -65,7 +66,6 @@ class HomeScreen(Screen[None]):
                 # Prompt
                 yield Static("What would you like to do?", classes="prompt-text")
 
-                # 5-item Selectable Menu
                 yield SelectableMenu(MENU_ITEMS, initial_index=0, id="main-menu")
 
                 # Rule separator
@@ -101,8 +101,8 @@ class HomeScreen(Screen[None]):
             from .generate import GenerateScreen
             self.app.push_screen(GenerateScreen())
             return
-        if key == "render":
-            self.app.push_screen(RenderModeScreen())
+        if key in ("render", "edit"):
+            self.app.push_screen(RenderModeScreen(edit_mode=key == "edit"))
             return
         if key == "validate":
             self.app.push_screen(ValidateModeScreen())

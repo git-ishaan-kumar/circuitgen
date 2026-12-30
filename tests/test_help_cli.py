@@ -509,7 +509,7 @@ class TestHelpNavigation(unittest.TestCase):
                 async with app.run_test(size=(80, 24)) as pilot:
                     self.assertIsInstance(app.screen, HomeScreen)
                     menu = app.screen.query_one(SelectableMenu)
-                    menu.selected_index = 4
+                    menu.selected_index = [item.key for item in menu.items].index("help")
                     menu.focus()
                     await pilot.press("enter")
                     await pilot.pause()
