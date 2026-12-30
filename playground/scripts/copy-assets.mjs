@@ -18,6 +18,7 @@ const exampleNames = [
   "noninverting_opamp",
   "ne555",
   "controller",
+  "erc_issues",
 ];
 
 const requiredSources = [

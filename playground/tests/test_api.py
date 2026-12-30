@@ -118,6 +118,19 @@ def test_erc_errors_are_reported_without_blocking_structurally_valid_render():
     assert response.json()["svg"].startswith("<svg")
 
 
+def test_erc_example_renders_with_its_electrical_findings():
+    response = CLIENT.post("/api/render", json=body(example("erc_issues.json")))
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["svg"].startswith("<svg")
+    assert result["electrical"]["summary"] == {"errors": 1, "warnings": 7, "info": 0}
+    assert any(
+        issue["code"] == "CONFLICTING_VOLTAGE_SOURCES"
+        for issue in result["electrical"]["issues"]
+    )
+
+
 @pytest.mark.parametrize(
     ("data", "status", "code"),
     [
