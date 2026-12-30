@@ -164,8 +164,8 @@ monaco.editor.defineTheme("github-dark", {
 function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const paths: Record<IconName, ReactNode> = {
-    panelClose: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18m7-12-3 3 3 3" /></>,
-    panelOpen: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18m4-12 3 3-3 3" /></>,
+    panelClose: <><rect {...common} x="3" y="3" width="18" height="18" rx="2" /><path {...common} d="M9 3v18m7-12-3 3 3 3" /></>,
+    panelOpen: <><rect {...common} x="3" y="3" width="18" height="18" rx="2" /><path {...common} d="M9 3v18m4-12 3 3-3 3" /></>,
     github: <path fill="currentColor" stroke="none" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.14.68-3.8-1.33-3.8-1.33-.5-1.3-1.22-1.65-1.22-1.65-1.03-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1.01 1.72 2.65 1.23 3.3.94.1-.73.4-1.23.72-1.51-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.61 0c2.14-1.45 3.08-1.15 3.08-1.15.62 1.55.23 2.69.12 2.98.72.79 1.15 1.79 1.15 3.02 0 4.33-2.64 5.28-5.16 5.56.4.34.76 1.02.76 2.06v3.05c0 .3.2.65.78.54A11.2 11.2 0 0 0 12 .8Z" />,
     moon: <path {...common} d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5 8.9 8.9 0 1 0 20.5 14.2Z" />,
     sun: <><circle {...common} cx="12" cy="12" r="4" /><path {...common} d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m13.3 13.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m13.3-13.3 1.42-1.42" /></>,
