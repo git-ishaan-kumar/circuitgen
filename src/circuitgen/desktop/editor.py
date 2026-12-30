@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRect, QRegularExpression, Qt
 from PySide6.QtGui import (
-    QColor, QFont, QFontDatabase, QPainter, QPaintEvent, QResizeEvent, QSyntaxHighlighter, QTextCursor,
+    QColor, QFont, QFontDatabase, QPainter, QPaintEvent, QPalette, QResizeEvent, QSyntaxHighlighter, QTextCursor,
 )
 from PySide6.QtWidgets import QFrame, QPlainTextEdit, QWidget
 
@@ -55,6 +55,10 @@ class JsonEditor(QPlainTextEdit):
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setTabChangesFocus(True)
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        for family in ("JetBrains Mono", "Consolas"):
+            if family in QFontDatabase.families():
+                font.setFamily(family)
+                break
         font.setStyleHint(QFont.StyleHint.Monospace)
         font.setPointSizeF(10.5)
         self.setFont(font)
@@ -64,6 +68,13 @@ class JsonEditor(QPlainTextEdit):
         self.blockCountChanged.connect(self._resize_gutter)
         self.updateRequest.connect(lambda rect, dy: self.gutter.update())
         self._resize_gutter()
+
+    def set_dark(self, dark: bool) -> None:
+        palette = self.palette()
+        palette.setColor(QPalette.ColorRole.Base, QColor("#0d1117" if dark else "#ffffff"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("#e6edf3" if dark else "#24292f"))
+        self.setPalette(palette)
+        self.highlighter.set_dark(dark)
 
     def _resize_gutter(self) -> None:
         digits = max(2, len(str(self.blockCount())))

@@ -192,3 +192,10 @@ body.panning { cursor:grabbing; user-select:none; }
   .download-button { padding-inline:4px; gap:3px; font-size:10px; }
   .render-button { min-width:60px; padding-inline:5px; font-size:10px; }
 }
+
+/* Keep Monaco mounted while the preview occupies both columns. */
+.workspace.editor-hidden { grid-template-columns: minmax(0,1fr); }
+.workspace.editor-hidden .editor-panel,
+.workspace.editor-hidden .splitter,
+.mobile-tabs[hidden] { display:none; }
+.workspace.editor-hidden .preview-panel { grid-column:1; display:flex; }

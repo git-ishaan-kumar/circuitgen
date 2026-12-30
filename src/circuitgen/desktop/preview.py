@@ -2,11 +2,9 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QByteArray, QRectF, Qt, Signal
-from PySide6.QtGui import QPainter, QResizeEvent, QWheelEvent
+from PySide6.QtGui import QBrush, QPainter, QResizeEvent, QWheelEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QFrame, QGraphicsScene, QGraphicsView
-
-from circuitgen.colors import apply_ink_color
 
 
 class SchematicView(QGraphicsView):
@@ -24,18 +22,12 @@ class SchematicView(QGraphicsView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._renderer = QSvgRenderer(self)
         self._svg = ""
-        self._dark = True
+        self.setBackgroundBrush(QBrush(Qt.GlobalColor.white))
         self._fit = True
         self.source: str | None = None
 
-    def set_dark(self, dark: bool) -> None:
-        self._dark = dark
-        if self._svg:
-            self._load_svg()
-
     def _load_svg(self) -> bool:
-        svg = apply_ink_color(self._svg, "#eeeeee") if self._dark else self._svg
-        loaded = self._renderer.load(QByteArray(svg.encode("utf-8")))
+        loaded = self._renderer.load(QByteArray(self._svg.encode("utf-8")))
         self.viewport().update()
         return loaded
 

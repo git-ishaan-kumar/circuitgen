@@ -6,9 +6,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from circuitgen import NetlistRenderError, ValidationResult, render, validate
+from circuitgen import NetlistRenderError, SchematicStyle, ValidationResult, render, validate
 from circuitgen._netlist_json import parse_json
 from circuitgen._output import write_atomic
+
+from .exports import ink_for_style
 
 
 @dataclass(frozen=True)
@@ -22,7 +24,9 @@ class Document:
     error_line: int | None = None
 
 
-def check_document(path: Path | None, source: str, *, draw: bool = False) -> Document:
+def check_document(path: Path | None, source: str, *, draw: bool = False,
+                   style: SchematicStyle | None = None, foreground: str | None = None,
+                   optimize: bool = False) -> Document:
     """Keep malformed drafts editable and never let layout failures mask ERC."""
     try:
         netlist = parse_json(source)
@@ -34,7 +38,12 @@ def check_document(path: Path | None, source: str, *, draw: bool = False) -> Doc
     if not draw or not document.validation.valid:
         return document
     try:
-        return replace(document, svg=render(netlist))
+        if style is None and foreground is None and not optimize:
+            svg = render(netlist)
+        else:
+            svg = render(netlist, style=style, color=foreground or ink_for_style(style or SchematicStyle()),
+                         optimize=optimize)
+        return replace(document, svg=svg)
     except NetlistRenderError as exc:
         return replace(document, render_error=str(exc))
 
@@ -45,11 +54,20 @@ def editor_text(source: str) -> str:
     return source.replace("\u2029", "\\u2029")
 
 
-def open_document(path: Path, *, draw: bool = False) -> Document:
+def open_document(path: Path, *, draw: bool = False,
+                  style: SchematicStyle | None = None, foreground: str | None = None,
+                   optimize: bool = False) -> Document:
     # Read once so we can show the original formatting, even for invalid JSON.
-    # utf-8-sig also accepts a byte-order mark, which other editors may add;
-    # the editor source (and any later save) then simply has no BOM.
-    return check_document(path, editor_text(path.read_text(encoding="utf-8-sig")), draw=draw)
+    # utf-8-sig accepts a byte-order mark from other editors. The decoded editor
+    # source and any later save simply omit the BOM.
+    return check_document(
+        path,
+        editor_text(path.read_text(encoding="utf-8-sig")),
+        draw=draw,
+        style=style,
+        foreground=foreground,
+        optimize=optimize,
+    )
 
 
 def save_document(
