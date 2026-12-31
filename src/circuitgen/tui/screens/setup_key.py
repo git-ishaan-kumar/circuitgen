@@ -33,6 +33,7 @@ class SetupKeyScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         provider_name = PROVIDER_DISPLAY_NAMES.get(self.provider_id, self.provider_id.title())
         _, source = CredentialService.resolve_key(self.provider_id)
+        secure_storage = CredentialService.is_secure_backend_available()
 
         yield Header(show_clock=False)
         with Container(id="home-container"):
@@ -62,7 +63,9 @@ class SetupKeyScreen(Screen[None]):
                 yield SelectableMenu(
                     [
                         MenuItem("verify", "Verify and save key", "Test connection with provider and save to secure storage"),
-                        MenuItem("save_unverified", "Save without verification", "Save key directly to secure storage without testing"),
+                        (MenuItem("save_unverified", "Save without verification", "Save key directly to secure storage without testing")
+                         if secure_storage else
+                         MenuItem("session_only", "Use for this session", "Keep the key in memory until CircuitGen closes")),
                         MenuItem("how_to_get", "How do I get an API key?", f"View official key portal for {provider_name}"),
                         MenuItem("skip", "Cancel" if self.settings else "Skip for now", ""),
                         *([MenuItem("keep", "Use existing key", "Continue to model selection")]
@@ -117,7 +120,7 @@ class SetupKeyScreen(Screen[None]):
         action_key = event.item.key
         key_input = self.query_one("#key-input", Input)
         entered_key = key_input.value.strip()
-        if action_key in ("verify", "save_unverified"):
+        if action_key in ("verify", "save_unverified", "session_only"):
             _, source = CredentialService.resolve_key(self.provider_id)
             if source == "environment":
                 name = CredentialService.get_provider_env_var(self.provider_id)
@@ -134,7 +137,7 @@ class SetupKeyScreen(Screen[None]):
                 env_var = CredentialService.get_provider_env_var(self.provider_id)
                 self.set_status(
                     f"! Secure credential store is unavailable.\n"
-                    f"  Set {env_var} environment variable or choose Save without verification."
+                    f"  Set {env_var} environment variable or choose Use for this session."
                 )
                 return
 
@@ -165,6 +168,18 @@ class SetupKeyScreen(Screen[None]):
                 self.set_status("! Could not save the API key.")
                 return
 
+            self._key_saved()
+
+        elif action_key == "session_only":
+            if not entered_key:
+                self.set_status("! Please enter an API key first.")
+                key_input.focus()
+                return
+            try:
+                CredentialService.save_session_key(self.provider_id, entered_key)
+            except ValueError:
+                self.set_status("! Could not keep the API key for this session.")
+                return
             self._key_saved()
 
         elif action_key == "how_to_get":

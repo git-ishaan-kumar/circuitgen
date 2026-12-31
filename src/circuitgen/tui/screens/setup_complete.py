@@ -39,6 +39,8 @@ class SetupCompleteScreen(Screen[None]):
             key_status = f"Configured (environment: {env_var})"
         elif source == "keyring":
             key_status = "Configured (secure storage)"
+        elif source == "session":
+            key_status = "Configured (this session only)"
         else:
             key_status = "Not configured (offline mode only)"
 

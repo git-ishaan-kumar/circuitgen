@@ -7,14 +7,16 @@ from PySide6.QtCore import QByteArray, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout,
 )
 
 from circuitgen import CircuitError, SchematicStyle, edit, export_netlist, list_providers, load_netlist
+from circuitgen.ai import PROVIDER_DISPLAY_NAMES
 from circuitgen._netlist_json import format_json
 from circuitgen.tui.services.config import ConfigService
-from circuitgen.tui.services.credentials import CredentialService
+from circuitgen.tui.services.credentials import CredentialService, InsecureBackendError
+from circuitgen.tui.services.models import ModelService, ProviderError
 
 from .iconography import set_lucide_icon
 from .tasks import TaskRunner
@@ -82,6 +84,10 @@ class OperationDialog(QDialog):
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
+        self.configure = QPushButton("Open provider settings")
+        self.configure.setVisible(False)
+        self.configure.clicked.connect(self._open_settings)
+        layout.addWidget(self.configure)
         buttons = QHBoxLayout()
         self.submit = QPushButton("Propose edit" if source else "Generate")
         self.submit.setProperty("variant", "primary")
@@ -111,12 +117,32 @@ class OperationDialog(QDialog):
         if not instruction:
             self.status.setText("Enter a description first.")
             return
+        config = ConfigService.load()
+        if not config.default_provider or not config.explicit_model:
+            self._show_configuration_prompt("Choose a provider and model in Settings before using AI.")
+            return
+        key, _ = CredentialService.resolve_key(config.default_provider)
+        if not key:
+            self._show_configuration_prompt(
+                f"Add an API key for {config.default_provider} in Settings, or set its environment variable."
+            )
+            return
+        self.configure.hide()
         operation = (partial(edit_file, self.source, instruction) if self.source else
                      partial(ConfigService.load().generate, instruction, output=None, output_format="svg"))
         self.result = None
         self.output.clear()
         self.status.setText("Waiting for the provider...")
         self.tasks.start(operation)
+
+    def _show_configuration_prompt(self, message: str) -> None:
+        self.status.setText(message)
+        self.configure.show()
+
+    def _open_settings(self) -> None:
+        parent = self.parentWidget()
+        if parent is not None and hasattr(parent, "_show_dialog"):
+            parent._show_dialog("Settings", lambda: SettingsDialog(parent))
 
     def _show_result(self, result) -> None:
         self.result = result
@@ -171,29 +197,267 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Settings")
         self.config = ConfigService.load()
-        layout = QFormLayout(self)
+        self.resize(620, 500)
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        layout.addLayout(form)
         self.provider = QComboBox()
-        self.provider.addItems(["", *list_providers()])
-        self.provider.setCurrentText(self.config.default_provider)
-        self.model = QLineEdit(self.config.explicit_model or "")
-        layout.addRow("Provider", self.provider)
-        layout.addRow("Model", self.model)
-        hint = QLabel("Uses saved CLI credentials or the provider's API key environment variable.")
-        hint.setWordWrap(True)
-        layout.addRow(hint)
-        save = QPushButton("Save settings")
-        save.clicked.connect(self._save)
-        layout.addRow(save)
+        self.provider.addItem("Choose a provider", "")
+        for provider_id in list_providers():
+            self.provider.addItem(PROVIDER_DISPLAY_NAMES[provider_id], provider_id)
+        selected = self.provider.findData(self.config.default_provider)
+        self.provider.setCurrentIndex(max(0, selected))
+        self.provider.currentIndexChanged.connect(self._provider_changed)
+        form.addRow("Provider", self.provider)
+
+        model_row = QHBoxLayout()
+        self.model = QComboBox()
+        self.model.setEditable(True)
+        self.model.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.model.setCurrentText(self.config.explicit_model or "")
+        self.model.setPlaceholderText("Choose or enter a model ID")
+        model_row.addWidget(self.model, 1)
+        self.load_models = QPushButton("Load models")
+        self.load_models.clicked.connect(self._load_models)
+        model_row.addWidget(self.load_models)
+        form.addRow("Model", model_row)
+
+        self.credential_status = QLabel()
+        self.credential_status.setWordWrap(True)
+        form.addRow("API key status", self.credential_status)
+        key_row = QHBoxLayout()
+        self.api_key = QLineEdit()
+        self.api_key.setPlaceholderText("Paste API key")
+        self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.api_key.setClearButtonEnabled(True)
+        key_row.addWidget(self.api_key, 1)
+        self.paste_key = QPushButton("Paste")
+        self.paste_key.clicked.connect(self._paste_key)
+        key_row.addWidget(self.paste_key)
+        self.show_key = QPushButton("Show")
+        self.show_key.setCheckable(True)
+        self.show_key.toggled.connect(self._toggle_key_visibility)
+        key_row.addWidget(self.show_key)
+        form.addRow("API key", key_row)
+
+        credential_actions = QHBoxLayout()
+        self.save_key = QPushButton("Save securely")
+        self.save_key.clicked.connect(self._save_key)
+        credential_actions.addWidget(self.save_key)
+        self.session_key = QPushButton("Use for this session")
+        self.session_key.clicked.connect(self._use_session_key)
+        credential_actions.addWidget(self.session_key)
+        self.remove_key = QPushButton("Remove saved key")
+        self.remove_key.clicked.connect(self._remove_key)
+        credential_actions.addWidget(self.remove_key)
+        self.get_key = QPushButton("Get API key")
+        self.get_key.clicked.connect(self._open_key_page)
+        credential_actions.addWidget(self.get_key)
+        layout.addLayout(credential_actions)
+
+        self.test_connection = QPushButton("Test connection")
+        self.test_connection.clicked.connect(self._test_connection)
+        layout.addWidget(self.test_connection)
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        layout.addStretch(1)
+
+        self.save_settings = QPushButton("Save settings")
+        self.save_settings.clicked.connect(self._save)
+        layout.addWidget(self.save_settings)
+
+        self.tasks = TaskRunner(self)
+        self.tasks.succeeded.connect(self._task_succeeded)
+        self.tasks.failed.connect(self.status.setText)
+        self.tasks.busy_changed.connect(self._busy_changed)
+        self._refresh_credential_status()
+
+    def _provider_id(self) -> str:
+        return str(self.provider.currentData() or "")
+
+    def _provider_changed(self) -> None:
+        provider = self._provider_id()
+        self.model.setCurrentText(
+            self.config.explicit_model if provider == self.config.default_provider else ""
+        )
+        self.status.clear()
+        self._refresh_credential_status()
+
+    def _refresh_credential_status(self) -> None:
+        provider = self._provider_id()
+        if not provider:
+            self.credential_status.setText("Choose a provider to configure credentials.")
+            self.save_key.setEnabled(False)
+            self.session_key.setEnabled(False)
+            self.remove_key.setEnabled(False)
+            self.get_key.setEnabled(False)
+            self.test_connection.setEnabled(False)
+            self.load_models.setEnabled(False)
+            return
+
+        source = CredentialService.resolve_key(provider)[1]
+        env_name = CredentialService.get_provider_env_var(provider)
+        secure = CredentialService.is_secure_backend_available()
+        descriptions = {
+            "environment": f"Using {env_name} from the environment. It takes precedence over saved keys.",
+            "keyring": "API key is stored in the operating system credential store.",
+            "session": "API key is stored in memory for this application session only.",
+            "none": ("No API key configured. Enter one to save securely or use for this session."
+                     if secure else f"Secure credential storage is unavailable ({CredentialService.get_backend_name()}). "
+                     f"Use a session-only key or set {env_name} in your environment."),
+        }
+        self.credential_status.setText(descriptions[source])
+        self.save_key.setEnabled(secure)
+        self.session_key.setEnabled(True)
+        # Keep removal available when an environment key takes precedence so a
+        # previously saved CircuitGen key can still be removed from the store.
+        self.remove_key.setEnabled(source in ("keyring", "session") or (source == "environment" and secure))
+        self.get_key.setEnabled(True)
+        self.test_connection.setEnabled(True)
+        self.load_models.setEnabled(True)
+        self.save_key.setToolTip("Save only to the operating system credential store.")
+
+    def _paste_key(self) -> None:
+        text = QApplication.clipboard().text()
+        if text:
+            self.api_key.setText(text.strip())
+            self.status.setText("API key pasted. Choose secure storage or session-only use.")
+        else:
+            self.status.setText("The clipboard does not contain text to paste.")
+
+    def _toggle_key_visibility(self, visible: bool) -> None:
+        self.api_key.setEchoMode(
+            QLineEdit.EchoMode.Normal if visible else QLineEdit.EchoMode.Password
+        )
+        self.show_key.setText("Hide" if visible else "Show")
+
+    def _save_key(self) -> None:
+        provider, key = self._provider_id(), self.api_key.text().strip()
+        if not provider or not key:
+            self.status.setText("Choose a provider and enter an API key first.")
+            return
+        try:
+            CredentialService.save_key(provider, key)
+        except (InsecureBackendError, ValueError, RuntimeError) as exc:
+            # CredentialService returns sanitized storage errors; never include the key.
+            self.status.setText(str(exc))
+            return
+        self.api_key.clear()
+        self.status.setText("API key saved in the operating system credential store.")
+        self._refresh_credential_status()
+
+    def _use_session_key(self) -> None:
+        provider, key = self._provider_id(), self.api_key.text().strip()
+        if not provider or not key:
+            self.status.setText("Choose a provider and enter an API key first.")
+            return
+        try:
+            CredentialService.save_session_key(provider, key)
+        except ValueError as exc:
+            self.status.setText(str(exc))
+            return
+        self.api_key.clear()
+        self.status.setText("API key will remain available until CircuitGen closes.")
+        self._refresh_credential_status()
+
+    def _remove_key(self) -> None:
+        provider = self._provider_id()
+        if not provider:
+            return
+        if CredentialService.delete_key(provider):
+            self.status.setText("CircuitGen's saved credential was removed.")
+        else:
+            self.status.setText("No saved CircuitGen credential could be removed.")
+        self._refresh_credential_status()
+
+    def _open_key_page(self) -> None:
+        provider = self._provider_id()
+        if provider:
+            QDesktopServices.openUrl(QUrl(CredentialService.get_provider_url(provider)))
+
+    def _request_key(self) -> tuple[str, str] | None:
+        provider = self._provider_id()
+        if not provider:
+            self.status.setText("Choose a provider first.")
+            return None
+        entered = self.api_key.text().strip()
+        key = entered or CredentialService.resolve_key(provider)[0]
+        if not key:
+            self.status.setText("Add an API key or set the provider's environment variable first.")
+            return None
+        return provider, key
+
+    def _test_connection(self) -> None:
+        request = self._request_key()
+        if request:
+            provider, key = request
+            self.status.setText("Testing provider authentication…")
+            self.tasks.start(partial(CredentialService.verify_key, provider, key))
+
+    def _load_models(self) -> None:
+        request = self._request_key()
+        if request:
+            provider, key = request
+            self.status.setText("Loading models available to this key…")
+            self.tasks.start(partial(_discover_provider_models, provider, key))
+
+    def _task_succeeded(self, result) -> None:
+        if isinstance(result, tuple) and len(result) == 2:
+            models, error = result
+            if error:
+                self.status.setText(error)
+            elif models:
+                current = self.model.currentText().strip()
+                self.model.clear()
+                self.model.addItems(models)
+                self.model.setCurrentText(current if current in models else "")
+                self.status.setText(f"Loaded {len(models)} models. Confirm your account can access the chosen model.")
+            else:
+                self.status.setText("The provider returned no models.")
+            return
+        self.status.setText(result.message)
+
+    def _busy_changed(self, busy: bool) -> None:
+        for control in (self.provider, self.model, self.load_models, self.api_key, self.paste_key,
+                        self.show_key, self.save_key, self.session_key, self.remove_key,
+                        self.get_key, self.test_connection, self.save_settings):
+            control.setEnabled(not busy)
+        if not busy:
+            self._refresh_credential_status()
+
+    def done(self, result: int) -> None:
+        if self.tasks.busy:
+            self.status.setText("Wait for the provider check to finish before closing Settings.")
+            return
+        self.tasks.shutdown()
+        super().done(result)
 
     def _save(self) -> None:
-        updated = replace(self.config, default_provider=self.provider.currentText(),
-                          explicit_model=self.model.text().strip() or None)
+        provider = self._provider_id()
+        model = self.model.currentText().strip()
+        if provider and model:
+            valid, message = ModelService.validate_model_id(model.removeprefix("models/") if provider == "gemini" else model)
+            if not valid:
+                self.status.setText(message)
+                return
+            if provider == "gemini":
+                model = model.removeprefix("models/")
+        updated = replace(self.config, default_provider=provider, explicit_model=model or None,
+                          model_mode="manual")
         try:
             ConfigService.save(updated)
         except OSError as exc:
             QMessageBox.warning(self, "Could not save settings", str(exc))
             return
         self.accept()
+
+
+def _discover_provider_models(provider: str, key: str) -> tuple[list[str], str]:
+    try:
+        return ModelService.discover_models(provider, key), ""
+    except ProviderError as exc:
+        return [], str(exc)
 
 
 class HelpDialog(QDialog):

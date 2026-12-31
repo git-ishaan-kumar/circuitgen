@@ -45,6 +45,8 @@ class VerificationResult:
 class CredentialService:
     """Encapsulates secure OS credential storage and provider key resolution."""
 
+    _session_keys: dict[str, str] = {}
+
     @classmethod
     def get_backend_name(cls) -> str:
         """Return the class name of the active keyring backend."""
@@ -63,7 +65,7 @@ class CredentialService:
             backend = keyring.get_keyring()
             name = backend.__class__.__name__.lower()
             priority = getattr(backend, "priority", 0)
-            if any(word in name for word in ("fail", "null", "chainer", "file", "plaintext")) and priority <= 0:
+            if any(word in name for word in ("fail", "null", "file", "plaintext")):
                 return False
             return priority > 0
         except Exception:
@@ -84,14 +86,18 @@ class CredentialService:
     def resolve_key(cls, provider_id: str) -> tuple[str | None, str]:
         """Resolve API key following strict precedence:
         1. Environment variable (per provider as defined in ai.py)
-        2. Secure OS keyring
-        3. None (Not configured)
+        2. Explicit process-only session key
+        3. Secure OS keyring
+        4. None (Not configured)
 
         Returns: (key_value, source_description)
         """
         key, source = resolve_api_key(cls.get_provider_env_var(provider_id))
         if key:
             return key, source
+        session_key = cls._session_keys.get(provider_id)
+        if session_key:
+            return session_key, "session"
         if cls.is_secure_backend_available():
             try:
                 stored_key = keyring.get_password(SERVICE_NAME, provider_id)
@@ -104,15 +110,19 @@ class CredentialService:
     @classmethod
     def save_key(cls, provider_id: str, key: str, allow_insecure: bool = False) -> None:
         """Store API key into the OS keyring.
-        
+
+        ``allow_insecure`` remains for call compatibility but never enables
+        plaintext storage; callers should use ``save_session_key`` instead.
         Never logs or exposes the secret key in error messages.
         """
-        if not cls.is_secure_backend_available() and not allow_insecure:
+        if provider_id not in PROVIDERS:
+            raise ValueError("Choose a supported provider before saving an API key.")
+        if not cls.is_secure_backend_available():
             backend = cls.get_backend_name()
             env_var = cls.get_provider_env_var(provider_id)
             raise InsecureBackendError(
                 f"Secure credential store is unavailable ({backend}). "
-                f"Set {env_var} environment variable instead."
+                f"Use a session-only key or set {env_var} instead."
             )
 
         clean_key = key.strip()
@@ -121,8 +131,28 @@ class CredentialService:
 
         try:
             keyring.set_password(SERVICE_NAME, provider_id, clean_key)
+            cls._session_keys.pop(provider_id, None)
         except Exception:
             raise RuntimeError("Could not save the API key to secure storage.") from None
+
+    @classmethod
+    def save_session_key(cls, provider_id: str, key: str) -> None:
+        """Keep a credential in process memory only; never write it to disk."""
+        if provider_id not in PROVIDERS:
+            raise ValueError("Choose a supported provider before saving an API key.")
+        clean_key = key.strip()
+        if not clean_key:
+            raise ValueError("API key cannot be empty.")
+        cls._session_keys[provider_id] = clean_key
+
+    @classmethod
+    def has_session_key(cls, provider_id: str) -> bool:
+        return provider_id in cls._session_keys
+
+    @classmethod
+    def delete_session_key(cls, provider_id: str) -> bool:
+        """Forget the process-only credential for a provider."""
+        return cls._session_keys.pop(provider_id, None) is not None
 
     @classmethod
     def delete_key(cls, provider_id: str) -> bool:
@@ -130,17 +160,18 @@ class CredentialService:
         
         Returns True if deleted, False if no stored credential existed.
         """
+        had_session_key = cls.delete_session_key(provider_id)
         if not cls.is_secure_backend_available():
-            return False
+            return had_session_key
 
         try:
             existing = keyring.get_password(SERVICE_NAME, provider_id)
             if not existing:
-                return False
+                return had_session_key
             keyring.delete_password(SERVICE_NAME, provider_id)
             return True
         except Exception:
-            return False
+            return had_session_key
 
     @classmethod
     def mask_key(cls, key: str) -> str:

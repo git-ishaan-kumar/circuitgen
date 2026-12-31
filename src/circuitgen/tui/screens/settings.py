@@ -334,6 +334,7 @@ class ProviderSettings(SettingsPage):
         key = {
             "keyring": "Stored securely",
             "environment": f"From {CredentialService.get_provider_env_var(self.provider)}",
+            "session": "Available for this session only",
         }.get(source, "Not configured")
         self.query_one("#key-source", Static).update(f"API key: {key}")
 
@@ -465,8 +466,9 @@ class KeySettings(SettingsPage):
         if source == "environment":
             yield Static(f"Managed by {CredentialService.get_provider_env_var(self.provider)} outside CircuitGen.")
             options = []
-        elif source == "keyring":
-            options = [MenuItem("replace", "Replace API key", ""), MenuItem("remove", "Remove stored key", "")]
+        elif source in ("keyring", "session"):
+            remove_label = "Remove session key" if source == "session" else "Remove stored key"
+            options = [MenuItem("replace", "Replace API key", ""), MenuItem("remove", remove_label, "")]
         else:
             options = [MenuItem("replace", "Add API key", "")]
         yield SelectableMenu([*options, MenuItem("back", "Back", "")])

@@ -294,6 +294,128 @@ def test_welcome_theme_and_small_window(qt_app):
         window._set_dark_theme(True)
         window.close()
 
+
+def test_desktop_settings_manage_provider_and_secure_credentials(qt_app, monkeypatch):
+    from unittest.mock import Mock
+
+    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtWidgets import QLineEdit
+    from circuitgen.ai import list_providers
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService, VerificationResult
+    from circuitgen.desktop.dialogs import SettingsDialog
+
+    initial = AppConfig(default_provider="openai", explicit_model="gpt-test")
+    saved_configs = []
+    save_key = Mock()
+    verify_key = Mock(return_value=VerificationResult(True, "verified", "Connection verified."))
+    discover = Mock(return_value=["gpt-test", "gpt-other"])
+    open_url = Mock()
+    monkeypatch.setattr(ConfigService, "load", lambda: initial)
+    monkeypatch.setattr(ConfigService, "save", lambda config: saved_configs.append(config))
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: (None, "none"))
+    monkeypatch.setattr(CredentialService, "is_secure_backend_available", lambda: True)
+    monkeypatch.setattr(CredentialService, "save_key", save_key)
+    monkeypatch.setattr(CredentialService, "verify_key", verify_key)
+    monkeypatch.setattr("circuitgen.desktop.dialogs.ModelService.discover_models", discover)
+    monkeypatch.setattr(QDesktopServices, "openUrl", open_url)
+
+    dialog = SettingsDialog(None)
+    try:
+        assert dialog.save_settings.property("variant") is None
+        assert dialog.provider.currentData() == "openai"
+        assert dialog.provider.count() == len(list_providers()) + 1
+        assert dialog.model.currentText() == "gpt-test"
+        assert dialog.api_key.echoMode() == QLineEdit.EchoMode.Password
+        dialog.show_key.click()
+        assert dialog.api_key.echoMode() == QLineEdit.EchoMode.Normal
+        dialog.show_key.click()
+        assert dialog.api_key.echoMode() == QLineEdit.EchoMode.Password
+
+        qt_app.clipboard().setText(" test-secret-key ")
+        dialog.paste_key.click()
+        assert dialog.api_key.text() == "test-secret-key"
+        dialog.save_key.click()
+        save_key.assert_called_once_with("openai", "test-secret-key")
+        assert dialog.api_key.text() == ""
+        monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: ("test-secret-key", "keyring"))
+
+        dialog.get_key.click()
+        open_url.assert_called_once()
+        dialog.load_models.click()
+        wait_until(lambda: not dialog.tasks.busy)
+        assert dialog.model.count() == 2
+        assert dialog.model.itemText(1) == "gpt-other"
+
+        dialog.test_connection.click()
+        wait_until(lambda: not dialog.tasks.busy)
+        verify_key.assert_called_once_with("openai", "test-secret-key")
+        assert dialog.status.text() == "Connection verified."
+
+        dialog.model.setCurrentText("gpt-other")
+        dialog.save_settings.click()
+        assert len(saved_configs) == 1
+        assert saved_configs[0].default_provider == "openai"
+        assert saved_configs[0].explicit_model == "gpt-other"
+        assert "test-secret-key" not in repr(saved_configs[0].to_dict())
+    finally:
+        dialog.close()
+
+
+def test_desktop_settings_offer_session_credentials_without_secure_backend(qt_app, monkeypatch):
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+    from circuitgen.desktop.dialogs import SettingsDialog
+
+    initial = AppConfig(default_provider="gemini", explicit_model="gemini-test")
+    saved_configs = []
+    monkeypatch.setattr(ConfigService, "load", lambda: initial)
+    monkeypatch.setattr(ConfigService, "save", lambda config: saved_configs.append(config))
+    monkeypatch.setattr(CredentialService, "is_secure_backend_available", lambda: False)
+    monkeypatch.setattr(CredentialService, "get_backend_name", lambda: "Unavailable")
+    CredentialService._session_keys.clear()
+    dialog = SettingsDialog(None)
+    try:
+        assert not dialog.save_key.isEnabled()
+        assert dialog.session_key.isEnabled()
+        assert "session-only" in dialog.credential_status.text()
+        dialog.api_key.setText("temporary-key")
+        dialog.session_key.click()
+        assert CredentialService.resolve_key("gemini") == ("temporary-key", "session")
+        assert dialog.api_key.text() == ""
+        dialog.save_settings.click()
+        assert saved_configs and "temporary-key" not in repr(saved_configs[0].to_dict())
+        dialog._refresh_credential_status()
+        assert "this application session only" in dialog.credential_status.text()
+        dialog.remove_key.click()
+        assert CredentialService.resolve_key("gemini") == (None, "none")
+    finally:
+        CredentialService._session_keys.clear()
+        dialog.close()
+
+
+def test_ai_operation_prompts_for_provider_configuration(qt_app, monkeypatch):
+    from unittest.mock import Mock
+
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+    from circuitgen.desktop.dialogs import OperationDialog
+
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig())
+    resolve = Mock(return_value=(None, "none"))
+    monkeypatch.setattr(CredentialService, "resolve_key", resolve)
+    dialog = OperationDialog(None)
+    try:
+        dialog.prompt.setPlainText("A simple LED circuit")
+        dialog.submit.click()
+        assert not dialog.tasks.busy
+        assert not dialog.configure.isHidden()
+        assert "provider and model" in dialog.status.text()
+        resolve.assert_not_called()
+    finally:
+        dialog.close()
+
+
 def test_generate_and_edit_dialog_use_engine_and_save(qt_app, tmp_path, monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock

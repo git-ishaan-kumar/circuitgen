@@ -57,7 +57,7 @@ circuitgen-desktop
 
 From a source checkout, use `python -m pip install -e ".[desktop]"` instead. You can also launch it with `python -m circuitgen.desktop`.
 
-The welcome window has six actions. **Generate** creates a draft netlist from a description and previews its schematic. **Edit** opens a JSON netlist and proposes changes for review. Both let you save a separate JSON file. Set the provider and model in **Settings** and use a saved CLI credential or the provider's API key environment variable. **Help** opens a window with documentation links.
+The welcome window has six actions. **Generate** creates a draft netlist from a description and previews its schematic. **Edit** opens a JSON netlist and proposes changes for review. Both let you save a separate JSON file. Configure the provider and model in **Settings**. Desktop and the interactive CLI share provider/model preferences and credentials stored in the operating system credential store. Desktop can also use a session-only key in the current Desktop process, or read the provider's environment variable. Python API calls continue to use an explicit `api_key=` value or environment variable. **Help** opens a window with documentation links.
 
 **Render** opens a JSON netlist in its own editor window and displays its schematic. **Validate** opens the editor with structure diagnostics and electrical rule findings. Both work offline. **File ? New netlist** and **Open?** open separate editor windows. Double-click the filename to choose a new name. Enter confirms and Escape cancels. A new name for a saved circuit becomes the suggested filename the next time you save.
 

@@ -66,6 +66,13 @@ def fake_keyring():
         yield ring
 
 
+@pytest.fixture(autouse=True)
+def clear_session_credentials():
+    CredentialService._session_keys.clear()
+    yield
+    CredentialService._session_keys.clear()
+
+
 @pytest.fixture
 def temp_config_dir():
     with tempfile.TemporaryDirectory() as td:
@@ -114,6 +121,44 @@ class TestCredentialServiceUnit:
             resolved, source = CredentialService.resolve_key("gemini")
             assert resolved == "keyring-key-12345"
             assert source == "keyring"
+
+    def test_session_key_is_process_only_and_used_when_no_other_source(self, fake_keyring):
+        CredentialService.save_session_key("gemini", "session-secret")
+        assert CredentialService.resolve_key("gemini") == ("session-secret", "session")
+        assert fake_keyring._storage == {}
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "environment-secret"}):
+            assert CredentialService.resolve_key("gemini") == ("environment-secret", "environment")
+
+        assert CredentialService.delete_session_key("gemini") is True
+        assert CredentialService.resolve_key("gemini") == (None, "none")
+
+    def test_secure_credential_takes_precedence_over_session_and_replaces_it(self, fake_keyring):
+        CredentialService.save_session_key("gemini", "old-session-secret")
+        CredentialService.save_key("gemini", "stored-secret")
+        assert CredentialService.resolve_key("gemini") == ("stored-secret", "keyring")
+        assert not CredentialService.has_session_key("gemini")
+
+    def test_explicit_session_key_overrides_saved_key_until_process_exit(self, fake_keyring):
+        CredentialService.save_key("gemini", "stored-secret")
+        CredentialService.save_session_key("gemini", "temporary-secret")
+        assert CredentialService.resolve_key("gemini") == ("temporary-secret", "session")
+
+    def test_unavailable_backend_uses_session_without_plaintext_fallback(self):
+        insecure_ring = InsecureDummyKeyring()
+        with patch("keyring.get_keyring", return_value=insecure_ring), \
+             patch("keyring.set_password") as set_password:
+            with pytest.raises(InsecureBackendError):
+                CredentialService.save_key("gemini", "sensitive-secret", allow_insecure=True)
+            set_password.assert_not_called()
+            CredentialService.save_session_key("gemini", "session-secret")
+            assert CredentialService.resolve_key("gemini") == ("session-secret", "session")
+
+    def test_delete_removes_session_credential_even_without_secure_backend(self):
+        CredentialService.save_session_key("gemini", "session-secret")
+        with patch("keyring.get_keyring", return_value=InsecureDummyKeyring()):
+            assert CredentialService.delete_key("gemini") is True
+            assert CredentialService.resolve_key("gemini") == (None, "none")
 
     def test_cli_keyring_is_not_read_by_library(self, fake_keyring):
         CredentialService.save_key("gemini", "keyring-stored-secret")
@@ -173,6 +218,16 @@ class TestCredentialServiceUnit:
         config_path = temp_config_dir / "config.json"
         raw_text = config_path.read_text(encoding="utf-8")
         assert test_key not in raw_text
+
+    def test_session_secret_never_leaks_into_config_file(self, temp_config_dir):
+        test_key = "SESSION_SECRET_API_KEY_12345"
+        CredentialService.save_session_key("gemini", test_key)
+
+        ConfigService.save(AppConfig(default_provider="gemini", explicit_model="gemini-2.0-flash"),
+                           override_dir=temp_config_dir)
+
+        config_path = temp_config_dir / "config.json"
+        assert test_key not in config_path.read_text(encoding="utf-8")
 
     def test_mocked_key_verification_rejected(self):
         # Mock HTTP 401

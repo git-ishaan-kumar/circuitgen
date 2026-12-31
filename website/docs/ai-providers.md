@@ -1,6 +1,6 @@
 ---
 title: AI Providers
-description: Configure provider API keys and model IDs for AI circuit schematic generation in Python and the CircuitGen CLI.
+description: Configure provider API keys and model IDs for AI circuit schematic generation in Python, the CircuitGen CLI, and desktop app.
 ---
 
 import Tabs from '@theme/Tabs';
@@ -14,7 +14,7 @@ import TabItem from '@theme/TabItem';
   <strong>TL;DR</strong>
   <ul>
     <li><strong>Choose provider and model:</strong> Python requires <code>provider</code> and <code>model</code> on every <code>generate()</code> call. The interactive CLI saves a selection in Settings; direct CLI flags override saved values. CircuitGen does not choose a default provider or model.</li>
-    <li><strong>Provide a key:</strong> Python accepts <code>api_key=</code> or the provider's environment variable; the explicit parameter wins. Python does not read CLI-saved keys. The CLI checks the environment first, then its OS credential store.</li>
+    <li><strong>Provide a key:</strong> Python accepts <code>api_key=</code> or the provider's environment variable; the explicit parameter wins. CLI and Desktop share the environment and OS credential store; Desktop also supports a session-only key. Python does not read saved keys.</li>
     <li><strong>Shell examples:</strong> In PowerShell, set <code>$env:PROVIDER_KEY_VARIABLE="YOUR_API_KEY"</code>; in Bash, use <code>export PROVIDER_KEY_VARIABLE="YOUR_API_KEY"</code>. Replace the variable name with the one listed for your provider.</li>
     <li><strong>Other Python options:</strong> Load a project <code>.env</code> file with <code>python-dotenv</code>, or pass a key from a secret manager with <code>api_key=</code>. CircuitGen does not load <code>.env</code> files itself.</li>
     <li><strong>Request defaults:</strong> Timeout is 120 seconds. Python retries and clarifications are off by default; CLI Settings enable both. CircuitGen does not switch models automatically and makes at most two netlist correction attempts.</li>
@@ -41,7 +41,7 @@ Each provider needs its own account and API key. Select a provider name to open 
 
 ## Configure a provider
 
-CircuitGen does not pick a provider or model automatically. Choose both for each Python call, or save them in CLI Settings. Use a model ID returned by the provider's model list or shown in its API documentation. A model appearing in the list does not guarantee that your account can use it for every request.
+CircuitGen does not pick a provider or model automatically. Choose both for each Python call, or save them in CLI or Desktop Settings. Use a model ID returned by the provider's model list or shown in its API documentation. A model appearing in the list does not guarantee that your account can use it for every request.
 
 <Tabs defaultValue="interactive" groupId="provider-setup">
 <TabItem value="interactive" label="Interactive CLI">
@@ -55,9 +55,19 @@ CircuitGen does not pick a provider or model automatically. Choose both for each
 If a provider environment variable is set, CircuitGen uses it before a key saved in the secure store. Keys entered in CLI Settings are not used by the Python library.
 
 </TabItem>
+<TabItem value="desktop" label="Desktop">
+
+1. Open **Settings** from the welcome screen.
+2. Select a provider, then enter a model ID or choose **Load models** to query the provider using the configured key.
+3. Paste an API key. **Save securely** stores it in the operating system credential store; **Use for this session** keeps it in memory until CircuitGen closes. **Get API key** opens that provider's key page.
+4. Select **Test connection** to verify authentication. This does not guarantee that every model is available to your account.
+
+Desktop and the interactive CLI use the same saved provider, model, environment variables, and OS credential-store entries. Environment variables take precedence over saved credentials; an explicitly entered session-only key takes precedence over a stored key until Desktop closes. Session-only keys remain in that Desktop process and are not shared with the CLI. If secure credential storage is unavailable, Desktop explains the backend limitation and offers session-only use or the provider's environment variable; it never writes a key to the normal configuration file. Python library calls continue to use only their `api_key=` argument or environment variable.
+
+</TabItem>
 <TabItem value="command" label="Direct CLI">
 
-Set a key in the provider's environment variable or save it through the interactive CLI's Settings. When both are available, the environment variable takes precedence over the saved key.
+Set a key in the provider's environment variable or save it through the interactive CLI or Desktop Settings. When both are available, the environment variable takes precedence over the saved key.
 
 **Windows PowerShell:**
 
@@ -76,7 +86,7 @@ circuit generate "A battery powering an LED through a resistor." --provider open
 - `--provider` and `--model` override the saved provider and model for this run.
 - If either is omitted, CircuitGen uses its saved value for the selected provider. A new configuration has no provider or model selected, so choose them in Settings or pass both flags.
 - If you choose a provider different from the saved one, provide `--model` too.
-- The API key comes from that provider's environment variable first, then the CLI's secure credential store.
+- The API key comes from that provider's environment variable first, then the shared OS credential store. A Desktop session-only key is available only within the current Desktop process.
 - The CLI does not load `.env` files. To use one, load its value into your shell environment first, or save the key through Settings.
 
 </TabItem>
