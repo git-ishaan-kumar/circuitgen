@@ -48,6 +48,10 @@ COMMANDS = {
     "bom": ("circuit bom circuit.json\ncircuit bom circuit.json -o bom.csv\ncircuit bom circuit.json -o bom.json --series E24",
             "Build an offline bill of materials. Without an output path, print a terminal table.\n"
             "Options: --stdin, -o/--output (.csv or .json), --format table/csv/json, --series E6/E12/E24/E96, --force."),
+    "diff": ("circuit diff old.json new.json\ncircuit diff old.json new.json --json",
+             "Compare two JSON netlists semantically, ignoring ordering. No AI key needed.\n"
+             "Options: --json, --quiet/-q, --no-color. Use - for one side to read stdin.\n"
+             "Exit: 0 identical; 1 differences found; 2 input could not be read or validated."),
     "validate": ("circuit validate circuit.json",
                  "Check netlist structure and electrical rules without making a file. No AI key needed.\n"
                  "Options: --stdin, --json, --no-color. Exit: 0 valid; 1 invalid or definite electrical error."),

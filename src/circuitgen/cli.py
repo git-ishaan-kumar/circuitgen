@@ -178,6 +178,25 @@ def build_parser() -> argparse.ArgumentParser:
     bom_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine file-save confirmation.")
     bom_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    diff_parser = subparsers.add_parser(
+        "diff", help="Compare two JSON netlists semantically.",
+        description=("Compare two JSON netlists by component ID and net name, ignoring "
+                     "ordering. Use - for one side to read it from standard input. "
+                     "Exit code 0 means identical, 1 means differences were found, "
+                     "and 2 means an input could not be read or validated."),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("Examples:\n  circuit diff old.json new.json\n"
+                "  circuit diff old.json new.json --json\n"
+                "  cat new.json | circuit diff old.json -"),
+    )
+    diff_parser.add_argument("before", help="Original UTF-8 JSON netlist file, or - for stdin.")
+    diff_parser.add_argument("after", help="Revised UTF-8 JSON netlist file, or - for stdin.")
+    diff_parser.add_argument("--json", action="store_true",
+                             help="Print the structured diff as JSON to stdout.")
+    diff_parser.add_argument("--quiet", "-q", action="store_true",
+                             help="Print no diff; report only through the exit code.")
+    diff_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     validate_parser = subparsers.add_parser("validate", help="Check a JSON netlist.")
     validate_parser.add_argument("input", nargs="?", help="JSON netlist file.")
     validate_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
@@ -198,7 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument(
         "topic",
         nargs="?",
-        choices=("generate", "render", "export", "edit", "bom", "validate", "erc", "symbols", "config"),
+        choices=("generate", "render", "export", "edit", "bom", "diff", "validate", "erc", "symbols", "config"),
     )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
@@ -285,6 +304,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             parser.print_help()
         return 0
+
+    if args.command == "diff":
+        return _run_diff(args)
 
     if args.command in ("generate", "render", "export", "bom", "validate", "erc"):
         return _run_direct(args, parser)
@@ -705,6 +727,52 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             return 2
         sys.stderr.write(f"Error: {exc}\n")
         return 2 if args.command == "erc" else 1
+
+
+def _read_diff_input(source: str, label: str) -> dict[str, Any]:
+    from circuitgen._netlist_json import parse_json
+    from circuitgen.tui.services.file_io import FileIOService
+
+    where = "standard input" if source == "-" else source
+    try:
+        text = sys.stdin.read() if source == "-" else Path(source).expanduser().read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"Cannot read {label} netlist ({where}): {exc.strerror or exc}.") from exc
+    except UnicodeError as exc:
+        raise ValueError(f"{label.capitalize()} netlist ({where}) is not valid UTF-8.") from exc
+    if len(text.encode("utf-8")) > FileIOService.MAX_JSON_BYTES:
+        raise ValueError(f"{label.capitalize()} netlist ({where}) is too large.")
+    try:
+        return parse_json(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Invalid JSON in {label} netlist ({where}) at line {exc.lineno}, column {exc.colno}."
+        ) from None
+    except ValueError as exc:
+        raise ValueError(f"Invalid {label} netlist ({where}): {exc}") from exc
+
+
+def _run_diff(args: argparse.Namespace) -> int:
+    """Exit 0 when identical, 1 when different, 2 on any input error."""
+    from circuitgen import CircuitError, diff_netlists
+
+    try:
+        if args.before == "-" and args.after == "-":
+            raise ValueError("Only one netlist can be read from standard input.")
+        before = _read_diff_input(args.before, "before")
+        after = _read_diff_input(args.after, "after")
+        result = diff_netlists(before, after)
+    except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": {"code": "input_error", "message": str(exc)}}))
+        else:
+            print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        sys.stdout.write(json.dumps({"ok": True, **result.as_dict()}, indent=2, ensure_ascii=False) + "\n")
+    elif not args.quiet:
+        sys.stdout.write(result.format_text() + "\n")
+    return 0 if result.identical else 1
 
 
 def _run_bom(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:

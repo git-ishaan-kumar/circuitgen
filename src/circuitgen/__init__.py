@@ -10,6 +10,7 @@ from .api import (
     NetlistRenderError,
     ValidationResult,
     bom,
+    diff_netlists,
     edit,
     from_netlist,
     generate,
@@ -29,6 +30,7 @@ from ._exports import (
 from ._netlist_json import load_netlist
 from ._edit import EditChange, EditProposalError, EditResult, EditValidationError
 from ._bom import BomComponent, BomResult, BomRow, BomSuggestion, PartMetadata, bom_csv, bom_json, bom_table
+from ._diff import ComponentChange, ComponentSnapshot, ConnectionChange, NetChange, NetlistDiff
 
 __all__ = [
     "CircuitResult",
@@ -65,6 +67,12 @@ __all__ = [
     "bom_csv",
     "bom_json",
     "bom_table",
+    "diff_netlists",
+    "NetlistDiff",
+    "ComponentChange",
+    "ComponentSnapshot",
+    "ConnectionChange",
+    "NetChange",
     "CircuitError",
     "CircuitModel",
     "SchematicStyle",

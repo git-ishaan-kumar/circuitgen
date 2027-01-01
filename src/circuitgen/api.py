@@ -9,6 +9,7 @@ from .ai import generate_netlist, list_providers
 from ._netlist_json import load_netlist, parse_json
 from ._edit import EditResult, propose_edit
 from ._bom import BomResult, PartMetadata, build_bom
+from ._diff import NetlistDiff, diff_netlists as _diff_netlists
 from .erc import ERCReport, check_model
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic, normalize_format
@@ -126,6 +127,58 @@ def bom(
     suggestions are informational and never modify the supplied netlist.
     """
     return build_bom(netlist, metadata=metadata, series=series)
+
+
+# DIFFING
+
+
+def _coerce_netlist(netlist: dict[str, Any] | str | Path, label: str) -> dict[str, Any]:
+    if isinstance(netlist, dict):
+        return netlist
+    if isinstance(netlist, str) and netlist.lstrip().startswith(("{", "[")):
+        try:
+            return parse_json(netlist)
+        except ValueError as exc:
+            raise ValueError(f"Invalid {label} netlist JSON: {exc}") from exc
+    if isinstance(netlist, (str, Path)):
+        try:
+            return load_netlist(netlist)
+        except CircuitError as exc:
+            raise CircuitError(f"Invalid {label} netlist: {exc}") from exc
+        except ValueError as exc:
+            raise ValueError(f"Invalid {label} netlist JSON: {exc}") from exc
+    raise TypeError(
+        f"Expected a netlist dict, JSON string, or file path for {label}, "
+        f"got {type(netlist).__name__}"
+    )
+
+
+def diff_netlists(
+    before: dict[str, Any] | str | Path,
+    after: dict[str, Any] | str | Path,
+) -> NetlistDiff:
+    """Compare two netlists semantically, offline, without modifying them.
+
+    Each side may be a netlist dictionary, a JSON object string, or a JSON
+    file path. Components match by exact ``id`` and nets by exact ``name``;
+    a rename therefore appears as a removal plus an addition. Reordering
+    components, nets, or pins is not a difference, and understood values
+    compare by quantity, so ``"1 kΩ"`` and ``"1000 Ω"`` are equal. Both
+    sides must be structurally valid: duplicate or missing identifiers
+    raise ``CircuitError`` naming the invalid side.
+
+    Example:
+        >>> result = diff_netlists("old.json", "new.json")
+        >>> result.identical
+        False
+        >>> print(result.format_text())
+        Netlist diff: 1 component change(s), 0 net change(s)
+        ~ component R1: value "1 kΩ" -> "2.2 kΩ"
+        >>> result.as_dict()["summary"]["total_changes"]
+        1
+    """
+    return _diff_netlists(_coerce_netlist(before, "before"),
+                          _coerce_netlist(after, "after"))
 
 
 # RENDERING

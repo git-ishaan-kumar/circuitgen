@@ -259,6 +259,34 @@ The BOM includes physical items, ambiguous components, and excluded ideal or vir
 
 The interactive [review screen](#review-and-edit-a-netlist) and the saved schematic screen both offer **View bill of materials**. In the Playground, render the current netlist and choose **CSV** or **JSON** under **Download → Bill of materials (BOM)** when the backend supports it. If the netlist changes, render it again before downloading.
 
+### Compare two netlists
+
+`circuit diff` compares two JSON netlists semantically and offline. Components match by `id` and nets by name; reordering components, nets, or pins, and rewriting an understood value in an equivalent form (such as `1 kΩ` versus `1000 Ω`), are not differences. A renamed component or net appears as a removal plus an addition.
+
+```sh
+circuit diff old.json new.json
+circuit diff old.json new.json --json
+cat new.json | circuit diff old.json -
+```
+
+The text output lists added (`+`), removed (`-`), and changed (`~`) components and nets:
+
+```text
+Netlist diff: 1 component change(s), 2 net change(s)
+~ component R1: connection b: VOUT -> GND
+~ net GND: pins +R1.b
+~ net VOUT: pins -R1.b
+```
+
+| Option | Meaning |
+| --- | --- |
+| `BEFORE`, `AFTER` | The original and revised JSON netlist files. Use `-` for one side to read it from standard input. |
+| `--json` | Print the structured diff as JSON, including `identical`, summary counts, and per-component and per-net changes. Input errors are also reported as a JSON `error` object. |
+| `--quiet`, `-q` | Print no diff; report only through the exit code. `--json` output is still printed. |
+| `--no-color` | Print plain text without terminal colors. |
+
+Exit code `0` means the netlists are semantically identical, `1` means differences were found, and `2` means an input could not be read or validated (or the command line itself was invalid). This makes `circuit diff` suitable for scripts and CI checks that should fail when a netlist changes.
+
 ### Validate a netlist
 
 ```sh

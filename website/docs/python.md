@@ -204,6 +204,23 @@ Ideal sources and virtual components appear in `excluded`. Ambiguous batteries a
 
 Preferred-value suggestions are optional. For supported positive resistor, capacitor, and inductor values, CircuitGen reports the nearest value in E6, E12, E24, or E96 and the signed percentage difference. A tie selects the lower value. Suggestions leave the input unchanged. Check component ratings and the resulting circuit behavior before using a suggested value.
 
+## Compare netlists with `diff_netlists()`
+
+`diff_netlists()` compares two netlists semantically and offline. Each side may be a netlist dictionary, a JSON object string, or a JSON file path. Components match by exact `id` and nets by exact `name`, so renaming a component or net appears as a removal plus an addition. Reordering components, nets, or pins is not a difference, and understood values compare by quantity: `"1 kΩ"`, `"1000 Ω"`, and `"1k"` are the same resistor value. Both sides must be structurally valid; duplicate or missing identifiers raise `CircuitError` naming the invalid side. Neither input is modified.
+
+```python
+from circuitgen import diff_netlists
+
+result = diff_netlists("old.json", "new.json")
+if result.identical:
+    print("No differences")
+else:
+    print(result.format_text())
+    print(result.as_dict()["summary"])
+```
+
+The returned `NetlistDiff` contains `components` and `nets` tuples of added, removed, and changed records. A changed component names the differing fields (`type`, `value`, `pins`, `connections`) and lists each pin whose net moved; a changed net lists pins added and removed. `format_text()` renders a `+`/`-`/`~` listing, and `as_dict()` returns the same information as a JSON-ready dictionary with a `schema_version`, an `identical` flag, and summary counts. Snapshots preserve each side's original value text.
+
 ## Work with `CircuitResult`
 
 `generate()` and `from_netlist()` both return a `CircuitResult`. You can use it after saving a file or keep it for another export.
