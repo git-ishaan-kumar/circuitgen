@@ -6,6 +6,9 @@ All notable changes to CircuitGen are documented in this file.
 
 ### Added
 
+- Added a drag-and-drop visual circuit editor to the desktop application, with a component palette covering every built-in type, pin-to-pin wiring, undo and redo, live electrical rule checks, schematic preview, and JSON netlist open and save.
+- Added a MicroPython simulator for ESP32 and Raspberry Pi Pico boards in the visual editor, with a code panel, upload and run, serial console, and live wired components such as LEDs, push buttons, potentiometers, buzzers, and servos. It is a functional MicroPython-level simulator, not cycle-accurate emulation.
+- Added `raspberry_pi`, `raspberry_pi_pico`, and `esp32` board component types with logical GPIO and power pins, usable in netlists, the visual editor, rendering, electrical checks, and bills of materials. The pin lists are documented subsets of the Raspberry Pi 40-pin header, the Raspberry Pi Pico header, and common ESP32 DevKit boards. Also added `button`, `potentiometer`, `buzzer`, and `servo` component types.
 - The desktop workspace now lets you edit JSON netlists, preview schematics, review structural and electrical checks, and save changes offline.
 
 ## [1.4.1] - 2026-12-26

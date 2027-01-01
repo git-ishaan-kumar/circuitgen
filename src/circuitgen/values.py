@@ -55,6 +55,13 @@ _UNIT_BY_KIND = {
     "opamp": frozenset(("V", "A", "W", "Hz")),
     "ne555": frozenset(("V", "A", "W", "Hz", "s")),
     "arduino_uno": frozenset(("V", "A", "W", "Hz", "s")),
+    "raspberry_pi": frozenset(("V", "A", "W", "Hz", "s")),
+    "esp32": frozenset(("V", "A", "W", "Hz", "s")),
+    "raspberry_pi_pico": frozenset(("V", "A", "W", "Hz", "s")),
+    "button": frozenset(("V", "A")),
+    "buzzer": frozenset(("V", "A")),
+    "potentiometer": frozenset(("Ω",)),
+    "servo": frozenset(("V",)),
 }
 _DEFAULT_UNIT_BY_KIND = {
     "resistor": "Ω", "capacitor": "F", "inductor": "H",
@@ -67,6 +74,8 @@ _KNOWN_PARTS = {
     "lm741": "LM741", "lm317": "LM317", "lm386": "LM386", "lm7805": "LM7805",
     "lm7812": "LM7812", "tl072": "TL072", "atmega328p": "ATmega328P",
     "atmega2560": "ATmega2560", "arduino uno": "Arduino Uno", "esp32": "ESP32",
+    "raspberry pi": "Raspberry Pi",
+    "raspberry pi pico": "Raspberry Pi Pico",
     "esp8266": "ESP8266", "ssd1306": "SSD1306", "bmp280": "BMP280",
     "dht11": "DHT11", "dht22": "DHT22", "ds18b20": "DS18B20", "tmp36": "TMP36",
     "74hc595": "74HC595", "cd4017": "CD4017", "uln2003": "ULN2003",

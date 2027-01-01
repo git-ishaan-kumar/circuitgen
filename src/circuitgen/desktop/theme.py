@@ -232,6 +232,38 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         QFrame#aiEditPanel QPushButton[variant="primary"]:disabled {{
             background: {border}; color: {muted};
         }}
+        QToolBar#editorToolbar {{
+            background: {surface}; border-bottom: 1px solid {border};
+            spacing: 2px; padding: 3px 6px;
+        }}
+        QToolBar#editorToolbar QToolButton {{
+            background: transparent; color: {text}; border: none;
+            border-radius: 3px; padding: 4px 8px;
+        }}
+        QToolBar#editorToolbar QToolButton:hover,
+        QToolBar#editorToolbar QToolButton:focus {{ background: {hover}; }}
+        QToolBar#editorToolbar QToolButton:disabled {{ color: {muted}; }}
+        QListWidget#componentPalette {{
+            background: {surface}; border: 1px solid {border};
+            border-radius: 4px; outline: none;
+        }}
+        QListWidget#componentPalette::item {{ padding: 4px 8px; }}
+        QListWidget#componentPalette::item:hover {{ background: {hover}; }}
+        QListWidget#componentPalette::item:selected {{
+            background: {hover}; color: {text};
+        }}
+        QLineEdit#paletteFilter {{
+            background: {background}; color: {text};
+            border: 1px solid {border}; border-radius: 4px; padding: 5px 8px;
+        }}
+        QPlainTextEdit#simCode, QPlainTextEdit#simConsole {{
+            background: {surface}; color: {text};
+            border: 1px solid {border}; border-radius: 4px; padding: 4px;
+        }}
+        QComboBox {{
+            background: {surface}; color: {text};
+            border: 1px solid {border}; border-radius: 4px; padding: 4px 8px;
+        }}
         QDialog#generationDialog {{ background: {background}; color: {text}; }}
         QDialog#generationDialog QLabel#generationHeading {{ color: {text}; }}
         QDialog#generationDialog QLabel#generationDescription,

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 195.5 204.0" width="195.5" height="204.0">
+<title>Component symbol preview</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#213149;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.label{fill:#17243c;font-family:Arial,sans-serif;font-size:17px;font-weight:700;text-anchor:middle}
+.value{fill:#3e506d;font-family:Arial,sans-serif;font-size:13px;text-anchor:middle}
+.pin{fill:#394b66;font-family:Arial,sans-serif;font-size:10px}
+.mark{fill:#213149;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+]]></style>
+<g transform="translate(124.7 106.0) rotate(0)">
+<rect x="-52.800000000000004" y="-48.0" width="105.60000000000001" height="96.0" rx="4" class="symbol"/>
+<line x1="-76.80000000000001" y1="-24.0" x2="-52.800000000000004" y2="-24.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="0.0" x2="-52.800000000000004" y2="0.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="24.0" x2="-52.800000000000004" y2="24.0" class="symbol"/>
+</g>
+<text class="label" x="124.7" y="35.0">SERVO</text>
+<text class="value" x="124.7" y="183.0">SG90</text>
+<circle cx="47.9" cy="82.0" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="36.9" y="85.5">SIG</text>
+<circle cx="47.9" cy="106.0" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="36.9" y="109.5">VCC</text>
+<circle cx="47.9" cy="130.0" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="36.9" y="133.5">GND</text>
+</svg>

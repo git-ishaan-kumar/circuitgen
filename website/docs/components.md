@@ -57,6 +57,10 @@ You can experiment with supported components and see their netlists rendered in 
     <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/switch-light.svg')} alt="Switch symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/switch-dark.svg')} alt="" /></span></td><td><code>switch</code></td><td><code>a</code>, <code>b</code></td><td>push button</td></tr>
     <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/lamp-light.svg')} alt="Lamp symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/lamp-dark.svg')} alt="" /></span></td><td><code>lamp</code></td><td><code>a</code>, <code>b</code></td><td>6 V</td></tr>
     <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/fuse-light.svg')} alt="Fuse symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/fuse-dark.svg')} alt="" /></span></td><td><code>fuse</code></td><td><code>a</code>, <code>b</code></td><td>1 A</td></tr>
+    <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/button-light.svg')} alt="Push button symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/button-dark.svg')} alt="" /></span></td><td><code>button</code></td><td><code>a</code>, <code>b</code></td><td>push button</td></tr>
+    <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/potentiometer-light.svg')} alt="Potentiometer symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/potentiometer-dark.svg')} alt="" /></span></td><td><code>potentiometer</code></td><td><code>a</code>, <code>b</code>, <code>w</code> (wiper)</td><td>10 kΩ</td></tr>
+    <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/buzzer-light.svg')} alt="Buzzer symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/buzzer-dark.svg')} alt="" /></span></td><td><code>buzzer</code></td><td><code>a</code> (positive), <code>b</code></td><td>5 V</td></tr>
+    <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/servo-light.svg')} alt="Servo symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/servo-dark.svg')} alt="" /></span></td><td><code>servo</code></td><td><code>SIG</code>, <code>VCC</code>, <code>GND</code></td><td>SG90</td></tr>
 
     <tr className="component-category-row"><th colSpan={4}>Transistors</th></tr>
     <tr><td><span className="component-symbol-preview"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/npn-light.svg')} alt="NPN transistor symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/npn-dark.svg')} alt="" /></span></td><td><code>npn</code></td><td><code>C</code> (collector), <code>B</code> (base), <code>E</code> (emitter)</td><td>2N2222</td></tr>
@@ -98,6 +102,33 @@ These components have more pins, so their pin mappings are listed alongside larg
   <table className="component-pin-table"><thead><tr><th>Type</th><th>Logical pins</th></tr></thead><tbody><tr><td><code>arduino_uno</code><br />Example: Arduino Uno</td><td>Digital: <code>D0</code> through <code>D13</code><br />Analog: <code>A0</code> through <code>A5</code><br />Power/control: <code>3V3</code>, <code>5V</code>, <code>VIN</code>, <code>GND</code>, <code>RESET</code></td></tr></tbody></table>
 </div>
 
+### Raspberry Pi
+
+<div className="component-ic-entry">
+  <span className="component-symbol-preview component-symbol-preview--microcontroller"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/raspberry_pi-light.svg')} alt="Raspberry Pi symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/raspberry_pi-dark.svg')} alt="" /></span>
+  <table className="component-pin-table"><thead><tr><th>Type</th><th>Logical pins</th></tr></thead><tbody><tr><td><code>raspberry_pi</code><br />Example: Raspberry Pi</td><td>GPIO: <code>GPIO2</code> through <code>GPIO27</code><br />ID EEPROM: <code>ID_SD</code>, <code>ID_SC</code><br />Power: <code>3V3</code>, <code>5V</code>, <code>GND</code></td></tr></tbody></table>
+</div>
+
+The Raspberry Pi symbol is a logical subset of the 40-pin header. The repeated 5V, 3V3, and ground header pins are represented once each, and physical pin numbers are not shown.
+
+### Raspberry Pi Pico
+
+<div className="component-ic-entry">
+  <span className="component-symbol-preview component-symbol-preview--microcontroller"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/raspberry_pi_pico-light.svg')} alt="Raspberry Pi Pico symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/raspberry_pi_pico-dark.svg')} alt="" /></span>
+  <table className="component-pin-table"><thead><tr><th>Type</th><th>Logical pins</th></tr></thead><tbody><tr><td><code>raspberry_pi_pico</code><br />Example: Raspberry Pi Pico</td><td>GPIO: <code>GP0</code> through <code>GP22</code>, <code>GP26</code>, <code>GP27</code>, <code>GP28</code><br />Analog: <code>GP26</code> is ADC0, <code>GP27</code> is ADC1, <code>GP28</code> is ADC2<br />Power and control: <code>VBUS</code>, <code>VSYS</code>, <code>3V3</code>, <code>3V3_EN</code>, <code>ADC_VREF</code>, <code>RUN</code>, <code>GND</code></td></tr></tbody></table>
+</div>
+
+GP23, GP24, and GP25 are not broken out on the Pico header. GP25 drives the onboard LED, which the desktop simulator shows when code uses `Pin("LED")` or GP25. Repeated ground header pins are represented once.
+
+### ESP32
+
+<div className="component-ic-entry">
+  <span className="component-symbol-preview component-symbol-preview--microcontroller"><img className="component-symbol-preview__light" src={useBaseUrl('/img/components/esp32-light.svg')} alt="ESP32 symbol" /><img className="component-symbol-preview__dark" src={useBaseUrl('/img/components/esp32-dark.svg')} alt="" /></span>
+  <table className="component-pin-table"><thead><tr><th>Type</th><th>Logical pins</th></tr></thead><tbody><tr><td><code>esp32</code><br />Example: ESP32 DevKit</td><td>GPIO: <code>GPIO2</code>, <code>GPIO4</code>, <code>GPIO5</code>, <code>GPIO12</code> to <code>GPIO19</code>, <code>GPIO21</code> to <code>GPIO23</code>, <code>GPIO25</code> to <code>GPIO27</code>, <code>GPIO32</code> to <code>GPIO36</code>, <code>GPIO39</code><br />Serial and control: <code>TX0</code>, <code>RX0</code>, <code>EN</code><br />Power: <code>3V3</code>, <code>VIN</code>, <code>GND</code></td></tr></tbody></table>
+</div>
+
+The ESP32 symbol covers the pins commonly broken out on ESP32 DevKit boards. Exact pin availability varies by board, so check your board before wiring power or strapping pins.
+
 These are logical pins on CircuitGen's symbols. The board symbol does not verify connector placement, module compatibility, or electrical ratings.
 
 ## Custom components
@@ -116,7 +147,7 @@ Connect its pins with references such as `S1.OUT` or `S1.VCC`. The pin names mus
 - Every component needs `id`, `type`, and `value`. Values are strings of up to 100 characters; `pins` is optional for built-ins and required for unknown types.
 - IDs start with a letter and may then contain letters, digits, or underscores; maximum 32 characters. IDs must be unique in a netlist.
 - Types use the same 1–32 character naming pattern. Built-in types are exactly those in the catalog above.
-- Built-in pin lists cannot be changed. If `pins` is supplied for a built-in type, it must match its registered pins. `ground` allows one renamed pin; with multiple supplied pins it becomes a rectangular custom symbol.
+- Built-in pin lists cannot be changed. If `pins` is supplied for a built-in type, it must match its registered pins. `ground` allows one renamed pin; with multiple supplied pins it becomes a rectangular custom symbol. Older netlists that used `buzzer` as a custom type with explicit pins such as `pos` and `neg` still load with those pin names.
 - Custom component types use letters, digits, and underscores, starting with a letter; custom pin names also allow `+` and `-`. Neither field checks a real part's physical connections.
 
 Terminal references use `ComponentID.pinName`, for example `R1.b` or `D1.a`. See [Netlists](./netlists.md) for how references are joined into nets.

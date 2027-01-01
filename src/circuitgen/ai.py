@@ -116,21 +116,32 @@ netlist. Output only the JSON object; no diagrams, Python, SVG, or commentary.
 
 REGISTERED COMPONENT TYPES (use these exact lowercase type strings):
 - Two-terminal: resistor, capacitor, inductor, diode, led, switch, lamp,
-  fuse, battery, dc_source, ac_source, current_source.
-- Three-/multi-terminal: npn, pnp, nmos, pmos, opamp, ne555, arduino_uno.
+  fuse, battery, dc_source, ac_source, current_source, button, buzzer.
+- Three-/multi-terminal: npn, pnp, nmos, pmos, opamp, ne555, arduino_uno,
+  raspberry_pi, esp32, raspberry_pi_pico, potentiometer, servo.
 - Custom components: types not listed above are supported using an explicit
   component-level "pins" array (see below).
 
 PIN NAMES FOR REGISTERED COMPONENTS:
 - battery/dc_source/ac_source/current_source: p (positive), n (negative)
-- resistor/capacitor/inductor/switch/lamp/fuse: a, b
+- resistor/capacitor/inductor/switch/lamp/fuse/button: a, b
 - led/diode: a (anode), b (cathode)
+- buzzer: a (positive), b
+- potentiometer: a, b, w (wiper)
+- servo: SIG, VCC, GND
 - npn/pnp: B, C, E
 - nmos/pmos: G, D, S
 - opamp: IN+, IN-, OUT, V+, V-
 - ne555: VCC, GND, TRIG, THRES, DISCH, RESET, CTRL, OUT
   (IMPORTANT: pin 6 is THRES, NEVER THRESH)
 - arduino_uno: D0 through D13, A0 through A5, 3V3, 5V, VIN, GND, RESET
+- raspberry_pi: 3V3, 5V, GND, GPIO2 through GPIO27, ID_SD, ID_SC
+- esp32: 3V3, GND, VIN, EN, TX0, RX0, GPIO2, GPIO4, GPIO5,
+  GPIO12 through GPIO19, GPIO21 through GPIO23, GPIO25 through GPIO27,
+  GPIO32 through GPIO36, GPIO39
+- raspberry_pi_pico: VBUS, VSYS, 3V3, 3V3_EN, ADC_VREF, RUN, GND,
+  GP0 through GP22, GP26 through GP28 (ADC0 through ADC2). GP23 through
+  GP25 are not on the header; GP25 is the onboard LED
 
 CUSTOM COMPONENT RULES (CRITICAL):
 1. If a component type is not registered, provide a "pins" array listing

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 287.2 532.8" width="287.2" height="532.8">
+<title>Component symbol preview</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#213149;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.label{fill:#17243c;font-family:Arial,sans-serif;font-size:17px;font-weight:700;text-anchor:middle}
+.value{fill:#3e506d;font-family:Arial,sans-serif;font-size:13px;text-anchor:middle}
+.pin{fill:#394b66;font-family:Arial,sans-serif;font-size:10px}
+.mark{fill:#213149;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+]]></style>
+<g transform="translate(156.2 270.4) rotate(0)">
+<rect x="-52.800000000000004" y="-212.39999999999998" width="105.60000000000001" height="424.79999999999995" rx="4" class="symbol"/>
+<line x1="-76.80000000000001" y1="-192.0" x2="-52.800000000000004" y2="-192.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-168.0" x2="-52.800000000000004" y2="-168.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-144.0" x2="-52.800000000000004" y2="-144.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-120.0" x2="-52.800000000000004" y2="-120.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-96.0" x2="-52.800000000000004" y2="-96.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-72.0" x2="-52.800000000000004" y2="-72.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-48.0" x2="-52.800000000000004" y2="-48.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="-24.0" x2="-52.800000000000004" y2="-24.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="0.0" x2="-52.800000000000004" y2="0.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="24.0" x2="-52.800000000000004" y2="24.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="48.0" x2="-52.800000000000004" y2="48.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="72.0" x2="-52.800000000000004" y2="72.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="96.0" x2="-52.800000000000004" y2="96.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="120.0" x2="-52.800000000000004" y2="120.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="144.0" x2="-52.800000000000004" y2="144.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="168.0" x2="-52.800000000000004" y2="168.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="192.0" x2="-52.800000000000004" y2="192.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-180.0" x2="76.80000000000001" y2="-180.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-156.0" x2="76.80000000000001" y2="-156.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-132.0" x2="76.80000000000001" y2="-132.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-108.0" x2="76.80000000000001" y2="-108.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-84.0" x2="76.80000000000001" y2="-84.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-60.0" x2="76.80000000000001" y2="-60.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-36.0" x2="76.80000000000001" y2="-36.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-12.0" x2="76.80000000000001" y2="-12.0" class="symbol"/>
+<line x1="52.800000000000004" y1="12.0" x2="76.80000000000001" y2="12.0" class="symbol"/>
+<line x1="52.800000000000004" y1="36.0" x2="76.80000000000001" y2="36.0" class="symbol"/>
+<line x1="52.800000000000004" y1="60.0" x2="76.80000000000001" y2="60.0" class="symbol"/>
+<line x1="52.800000000000004" y1="84.0" x2="76.80000000000001" y2="84.0" class="symbol"/>
+<line x1="52.800000000000004" y1="108.0" x2="76.80000000000001" y2="108.0" class="symbol"/>
+<line x1="52.800000000000004" y1="132.0" x2="76.80000000000001" y2="132.0" class="symbol"/>
+<line x1="52.800000000000004" y1="156.0" x2="76.80000000000001" y2="156.0" class="symbol"/>
+<line x1="52.800000000000004" y1="180.0" x2="76.80000000000001" y2="180.0" class="symbol"/>
+</g>
+<text class="label" x="156.2" y="35.0">RASPBERRY_PI_PICO</text>
+<text class="value" x="156.2" y="511.8">Raspberry Pi Pico</text>
+<circle cx="79.4" cy="78.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="81.9">VBUS</text>
+<circle cx="79.4" cy="102.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="105.9">VSYS</text>
+<circle cx="79.4" cy="126.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="129.9">3V3</text>
+<circle cx="79.4" cy="150.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="153.9">3V3_EN</text>
+<circle cx="79.4" cy="174.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="177.9">ADC_VREF</text>
+<circle cx="79.4" cy="198.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="201.9">RUN</text>
+<circle cx="79.4" cy="222.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="225.9">GND</text>
+<circle cx="79.4" cy="246.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="249.9">GP0</text>
+<circle cx="79.4" cy="270.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="273.9">GP1</text>
+<circle cx="79.4" cy="294.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="297.9">GP2</text>
+<circle cx="79.4" cy="318.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="321.9">GP3</text>
+<circle cx="79.4" cy="342.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="345.9">GP4</text>
+<circle cx="79.4" cy="366.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="369.9">GP5</text>
+<circle cx="79.4" cy="390.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="393.9">GP6</text>
+<circle cx="79.4" cy="414.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="417.9">GP7</text>
+<circle cx="79.4" cy="438.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="441.9">GP8</text>
+<circle cx="79.4" cy="462.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="68.4" y="465.9">GP9</text>
+<circle cx="233.0" cy="90.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="93.9">GP10</text>
+<circle cx="233.0" cy="114.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="117.9">GP11</text>
+<circle cx="233.0" cy="138.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="141.9">GP12</text>
+<circle cx="233.0" cy="162.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="165.9">GP13</text>
+<circle cx="233.0" cy="186.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="189.9">GP14</text>
+<circle cx="233.0" cy="210.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="213.9">GP15</text>
+<circle cx="233.0" cy="234.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="237.9">GP16</text>
+<circle cx="233.0" cy="258.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="261.9">GP17</text>
+<circle cx="233.0" cy="282.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="285.9">GP18</text>
+<circle cx="233.0" cy="306.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="309.9">GP19</text>
+<circle cx="233.0" cy="330.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="333.9">GP20</text>
+<circle cx="233.0" cy="354.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="357.9">GP21</text>
+<circle cx="233.0" cy="378.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="381.9">GP22</text>
+<circle cx="233.0" cy="402.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="405.9">GP26</text>
+<circle cx="233.0" cy="426.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="429.9">GP27</text>
+<circle cx="233.0" cy="450.4" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="244.0" y="453.9">GP28</text>
+</svg>

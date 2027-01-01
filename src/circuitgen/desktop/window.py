@@ -19,10 +19,9 @@ from PySide6.QtWidgets import (
 )
 
 from .ai_workflows import AIEditPanel, GenerationDialog
-from .dialogs import (
-    BomDialog, CustomizationDialog, HelpDialog, JsonInputChoiceDialog, JsonInputDialog,
-    SchematicDialog, SettingsDialog,
-)
+from .dialogs import CustomizationDialog, HelpDialog, SchematicDialog, SettingsDialog
+from .editor import EditorWindow
+from .editor_model import EditorModel
 from .exports import EXPORT_GROUPS, export_source
 from .iconography import IconMark, refresh_lucide_icons, set_lucide_icon
 from .recents import Recents
@@ -54,6 +53,7 @@ class MainWindow(QMainWindow):
         self.document: Document | None = None
         self.recents = Recents()
         self.dialogs: dict[str, QDialog] = {}
+        self.editor: EditorWindow | None = None
         self._file_action = "Open"
         self.tasks = TaskRunner(self)
         self.tasks.succeeded.connect(self._show_document)
@@ -137,6 +137,10 @@ class MainWindow(QMainWindow):
         self.new_action.setShortcut(QKeySequence.StandardKey.New)
         self.open_action = self.file_menu.addAction("Open…", self.choose_file)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
+        self.new_visual_action = self.file_menu.addAction(
+            "New visual design", lambda: self.open_visual_editor())
+        self.open_visual_action = self.file_menu.addAction(
+            "Open in visual editor...", self._open_in_editor_file)
         self.save_action = self.file_menu.addAction("Save", self.save)
         self.save_action.setShortcut(QKeySequence.StandardKey.Save)
         self.save_as_action = self.file_menu.addAction("Save as…", self._show_save_menu)
@@ -164,6 +168,8 @@ class MainWindow(QMainWindow):
         self.validate_action.setShortcut("Ctrl+Shift+Return")
         self.render_action = self.circuit_menu.addAction("Render", lambda: self.check(draw=True))
         self.render_action.setShortcuts(["Ctrl+Return", "Ctrl+Enter"])
+        self.visual_editor_action = self.circuit_menu.addAction(
+            "Visual editor", self._open_current_in_editor)
 
         self.workspace = Workspace(self.view_menu, self.format_action)
         self.pages.addWidget(self.workspace)
@@ -295,6 +301,8 @@ class MainWindow(QMainWindow):
         if hasattr(self, "ai_panel"):
             self.ai_panel.set_dark(dark)
         refresh_lucide_icons(self)
+        if self.editor is not None:
+            self.editor.canvas.update()
 
     def _new_editor_window(self) -> MainWindow:
         root = self.welcome_window or self
@@ -365,9 +373,56 @@ class MainWindow(QMainWindow):
         self.dialogs.pop(key, None)
         dialog.deleteLater()
 
+    def open_visual_editor(self, model=None, path=None) -> EditorWindow:
+        if self.editor is None:
+            self.editor = EditorWindow(self)
+            self.editor.saved.connect(self._editor_saved)
+        if model is not None:
+            if not self.editor._confirm_discard():
+                self.editor.show()
+                self.editor.raise_()
+                return self.editor
+            self.editor.path = path
+            self.editor.canvas.set_model(model)
+            self.editor.canvas.fit()
+            self.editor._refresh_state()
+        self.editor.show()
+        self.editor.raise_()
+        self.editor.activateWindow()
+        return self.editor
+
+    @Slot(object)
+    def _editor_saved(self, path: Path) -> None:
+        if self.tasks.busy:
+            return
+        if self.welcome_window is None and self.pages.currentWidget() is self.welcome_page:
+            self.open_editor(path)
+        else:
+            self.open_file(path)
+
+    @Slot()
+    def _open_current_in_editor(self) -> None:
+        if self.document is None:
+            self.open_visual_editor()
+            return
+        model = EditorModel.from_netlist(self.document.netlist)
+        self.open_visual_editor(model, self.document.path)
+
+    @Slot()
+    def _open_in_editor_file(self) -> None:
+        directory = str(self.document.path.parent) if self.document else ""
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Open netlist in visual editor", directory, "JSON files (*.json)")
+        if filename:
+            editor = self.open_visual_editor()
+            if editor._confirm_discard():
+                editor.open_path(Path(filename))
+
     @Slot(str)
     def _welcome_action(self, action: str) -> None:
-        if action == "Generate":
+        if action == "Design":
+            self.open_visual_editor()
+        elif action == "Generate":
             self._show_dialog(action, lambda: self._create_generation_dialog())
         elif action == "Settings":
             self._show_dialog(action, lambda: SettingsDialog(self))
@@ -810,8 +865,11 @@ class MainWindow(QMainWindow):
         self.welcome.setDisabled(busy)
         self.new_action.setDisabled(busy)
         self.open_action.setDisabled(busy)
+        self.new_visual_action.setDisabled(busy)
+        self.open_visual_action.setDisabled(busy)
         for action in (self.save_action, self.save_as_action, self.validate_action,
-                       self.render_action, self.format_action, self.welcome_action):
+                       self.render_action, self.format_action, self.visual_editor_action,
+                       self.welcome_action):
             action.setEnabled(active and not busy)
         for action in (self.save_action, self.save_as_action, self.welcome_action,
                        self.editor_menu_separator, self.editor_view_separator,
@@ -859,6 +917,9 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         if not self._discard_approved and not self._can_discard(self.close):
+            event.ignore()
+            return
+        if self.editor is not None and not self.editor.close():
             event.ignore()
             return
         for dialog in list(self.dialogs.values()):

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166.6 151.2" width="166.6" height="151.2">
+<title>Component symbol preview</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#d8dee8;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.label{fill:#f1f3f7;font-family:Arial,sans-serif;font-size:17px;font-weight:700;text-anchor:middle}
+.value{fill:#c1c8d2;font-family:Arial,sans-serif;font-size:13px;text-anchor:middle}
+.pin{fill:#c1c8d2;font-family:Arial,sans-serif;font-size:10px}
+.mark{fill:#f1f3f7;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+]]></style>
+<g transform="translate(83.3 79.6) rotate(0)">
+<line x1="-48" y1="0" x2="-19.200000000000003" y2="0" class="symbol"/>
+<line x1="19.200000000000003" y1="0" x2="48" y2="0" class="symbol"/>
+<circle cx="-19.200000000000003" cy="0" r="3.3600000000000003" class="symbol"/>
+<circle cx="19.200000000000003" cy="0" r="3.3600000000000003" class="symbol"/>
+<line x1="-19.200000000000003" y1="0" x2="-19.200000000000003" y2="-8.399999999999999" class="symbol"/>
+<line x1="19.200000000000003" y1="0" x2="19.200000000000003" y2="-8.399999999999999" class="symbol"/>
+<line x1="-19.200000000000003" y1="-14.399999999999999" x2="19.200000000000003" y2="-14.399999999999999" class="symbol"/>
+<line x1="0" y1="-14.399999999999999" x2="0" y2="-20.4" class="symbol"/>
+<line x1="-8.399999999999999" y1="-20.4" x2="8.399999999999999" y2="-20.4" class="symbol"/>
+</g>
+<text class="label" x="83.3" y="35.0">BUTTON</text>
+<text class="value" x="83.3" y="130.2">push button</text>
+<circle cx="35.3" cy="79.6" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="24.3" y="83.1">a</text>
+<circle cx="131.3" cy="79.6" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="142.3" y="83.1">b</text>
+</svg>

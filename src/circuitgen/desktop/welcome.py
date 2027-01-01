@@ -12,8 +12,9 @@ from .iconography import IconMark, set_lucide_icon
 from .theme import SPACE
 
 ACTIONS = (
+    ("Design", "Draw a circuit in the visual editor.", "pencil"),
     ("Generate", "Create a circuit from a description.", "sparkles"),
-    ("Edit", "Modify an existing netlist using AI.", "pencil"),
+    ("Edit", "Modify an existing netlist using AI.", "file-json"),
     ("Render", "Render a JSON netlist.", "eye"),
     ("Validate", "Check electrical connections.", "shield-check"),
     ("Settings", "", "settings"),

@@ -418,8 +418,12 @@ def test_welcome_theme_and_small_window(qt_app):
         qt_app.processEvents()
         assert not window.welcome_page.horizontalScrollBar().isVisible()
         assert window.welcome.action_rows[0].isVisible()
+        assert [action.text() for action in window.file_menu.actions()] == [
+            "New netlist", "Open…", "New visual design", "Open in visual editor...",
+            "Save", "Save as…", "", "Close window", "&Quit"]
         assert not window.save_action.isEnabled()
         assert window.new_action.isEnabled() and window.open_action.isEnabled()
+        assert window.new_visual_action.isEnabled() and window.open_visual_action.isEnabled()
         assert window.file_menu.menuAction() in window.menuBar().actions()
         assert window.file_menu.actions()[-1].text() == "&Quit"
         assert window.theme_action.text() == "Switch to dark theme"

@@ -71,7 +71,8 @@ def _ic(kind: str, left: tuple[tuple[str, str], ...], right: tuple[tuple[str, st
 
 BUILTIN_SYMBOLS: dict[str, SymbolSpec] = {
     **{kind: _two(kind, kind) for kind in (
-        "resistor", "capacitor", "inductor", "diode", "led", "switch", "lamp", "fuse"
+        "resistor", "capacitor", "inductor", "diode", "led", "switch", "lamp", "fuse",
+        "button", "buzzer"
     )},
     **{kind: _source(kind, kind) for kind in ("battery", "dc_source", "ac_source", "current_source")},
     "ground": SymbolSpec("ground", "ground", (PinSpec("gnd", 0, -2),), 0.7, 0.65),
@@ -90,6 +91,39 @@ BUILTIN_SYMBOLS: dict[str, SymbolSpec] = {
         tuple((f"D{i}", "") for i in range(14)),
         tuple((f"A{i}", "") for i in range(6)) +
         (("3V3", ""), ("5V", ""), ("VIN", ""), ("GND", ""), ("RESET", ""))),
+    # Logical subset of the 40-pin header, with repeated power and ground
+    # pins deduplicated. This is not a physical header footprint.
+    "raspberry_pi": _ic("raspberry_pi",
+        (("3V3", ""), ("5V", ""), ("GND", "")) +
+        tuple((f"GPIO{i}", "") for i in range(2, 15)),
+        tuple((f"GPIO{i}", "") for i in range(15, 28)) +
+        (("ID_SD", ""), ("ID_SC", ""))),
+    # Logical subset of a common ESP32 DevKit header, not a footprint.
+    "esp32": _ic("esp32",
+        tuple((name, "") for name in (
+            "3V3", "GND", "VIN", "EN",
+            "GPIO2", "GPIO4", "GPIO5", "GPIO12", "GPIO13", "GPIO14",
+            "GPIO15", "GPIO16", "GPIO17", "GPIO18", "GPIO19",
+        )),
+        tuple((name, "") for name in (
+            "GPIO21", "GPIO22", "GPIO23", "GPIO25", "GPIO26", "GPIO27",
+            "GPIO32", "GPIO33", "GPIO34", "GPIO35", "GPIO36", "GPIO39",
+            "TX0", "RX0",
+        ))),
+    # Logical subset of the Raspberry Pi Pico header, not a footprint.
+    # GP23 to GP25 are not broken out; GP26 to GP28 are ADC0 to ADC2.
+    "raspberry_pi_pico": _ic("raspberry_pi_pico",
+        tuple((name, "") for name in (
+            "VBUS", "VSYS", "3V3", "3V3_EN", "ADC_VREF", "RUN", "GND",
+        )) + tuple((f"GP{i}", "") for i in range(10)),
+        tuple((f"GP{i}", "") for i in range(10, 23)) +
+        tuple((f"GP{i}", "") for i in range(26, 29))),
+    # Wiper pin w sits below the center of the resistive element.
+    "potentiometer": SymbolSpec("potentiometer", "potentiometer", (
+        PinSpec("a", -2, 0), PinSpec("b", 2, 0), PinSpec("w", 0, 2)
+    ), 1.3, 1.2),
+    # Three-wire hobby servo: signal, supply, and ground on the left.
+    "servo": _ic("servo", (("SIG", ""), ("VCC", ""), ("GND", "")), ()),
 }
 
 
@@ -98,6 +132,9 @@ def get_symbol(kind: str, pins: Sequence[str] | None = None) -> SymbolSpec:
 
     Known part pin lists cannot be redefined: mismatched pins are unsafe.
     Unknown part pin lists describe logical names, not verified pinouts.
+    One exception: netlists written before ``buzzer`` became a built-in
+    type used it as a custom part with explicit pins such as pos/neg, so
+    an explicit buzzer pin list still loads as a custom symbol.
     """
     if not isinstance(kind, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,31}", kind):
         raise ValueError("Invalid component type")
@@ -117,9 +154,11 @@ def get_symbol(kind: str, pins: Sequence[str] | None = None) -> SymbolSpec:
         return dataclasses.replace(spec, pins=(pin,))
     if kind in BUILTIN_SYMBOLS and kind != "ground":
         spec = BUILTIN_SYMBOLS[kind]
-        if set(pins) != set(spec.pin_names):
+        if set(pins) == set(spec.pin_names):
+            return spec
+        if kind != "buzzer":
             raise ValueError(f"Pin list for {kind} must match its registered symbol")
-        return spec
+        # Legacy custom buzzer: fall through to the rectangular symbol.
     left = tuple((pin, "") for pin in pins[:(len(pins) + 1) // 2])
     right = tuple((pin, "") for pin in pins[(len(pins) + 1) // 2:])
     return _ic(kind, left, right)
@@ -270,6 +309,34 @@ def _local_art(symbol: SymbolSpec, visible_pins: frozenset[str] | None = None) -
         out.append(_el("circle", cx=0, cy=0, r=s, **{"class": "symbol"}))
         line(-0.7, -0.7, 0.7, 0.7)
         line(-0.7, 0.7, 0.7, -0.7)
+    elif k == "button":
+        # Momentary push button: contact dots with an open bar above them,
+        # pressed by the short actuator stem. Distinct from the switch blade.
+        line(-2, 0, -0.8, 0)
+        line(0.8, 0, 2, 0)
+        out.append(_el("circle", cx=-0.8*s, cy=0, r=0.14*s, **{"class": "symbol"}))
+        out.append(_el("circle", cx=0.8*s, cy=0, r=0.14*s, **{"class": "symbol"}))
+        line(-0.8, 0, -0.8, -0.35)
+        line(0.8, 0, 0.8, -0.35)
+        line(-0.8, -0.6, 0.8, -0.6)
+        line(0, -0.6, 0, -0.85)
+        line(-0.35, -0.85, 0.35, -0.85)
+    elif k == "buzzer":
+        # Diaphragm line and sound arcs inside the circle; no lamp cross.
+        line(-2, 0, -1, 0)
+        line(1, 0, 2, 0)
+        out.append(_el("circle", cx=0, cy=0, r=s, **{"class": "symbol"}))
+        line(-0.4, -0.62, -0.4, 0.62)
+        out.append(f'<path class="symbol" d="M {-0.05*s} {-0.5*s} Q {0.45*s} 0 {-0.05*s} {0.5*s}"/>')
+        out.append(f'<path class="symbol" d="M {0.28*s} {-0.32*s} Q {0.62*s} 0 {0.28*s} {0.32*s}"/>')
+    elif k == "potentiometer":
+        # Resistor rectangle with a wiper arrow from pin w below.
+        line(-2, 0, -1.1, 0)
+        line(1.1, 0, 2, 0)
+        out.append(_el("rect", x=-1.1*s, y=-0.36*s, width=2.2*s, height=0.72*s,
+                       **{"class": "symbol"}))
+        line(0, 2, 0, 0.36)
+        out.append(f'<path class="symbol" d="M {-0.18*s} {0.62*s} L 0 {0.36*s} L {0.18*s} {0.62*s}"/>')
     else:
         raise ValueError(f"Unknown symbol shape {k}")
     return out

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 186.8 206.8" width="186.8" height="206.8">
+<title>Component symbol preview</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#213149;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.label{fill:#17243c;font-family:Arial,sans-serif;font-size:17px;font-weight:700;text-anchor:middle}
+.value{fill:#3e506d;font-family:Arial,sans-serif;font-size:13px;text-anchor:middle}
+.pin{fill:#394b66;font-family:Arial,sans-serif;font-size:10px}
+.mark{fill:#213149;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+]]></style>
+<g transform="translate(93.4 86.8) rotate(0)">
+<line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/>
+<line x1="0" y1="48" x2="0" y2="8.64" class="symbol"/>
+<path class="symbol" d="M -4.32 14.879999999999999 L 0 8.64 L 4.32 14.879999999999999"/>
+</g>
+<text class="label" x="93.4" y="35.0">POTENTIOMETER</text>
+<text class="value" x="93.4" y="185.8">10 kΩ</text>
+<circle cx="45.4" cy="86.8" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="end" x="34.4" y="90.3">a</text>
+<circle cx="141.4" cy="86.8" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="start" x="152.4" y="90.3">b</text>
+<circle cx="93.4" cy="134.8" r="3" fill="#64748b"/>
+<text class="pin" text-anchor="middle" x="93.4" y="153.8">w</text>
+</svg>

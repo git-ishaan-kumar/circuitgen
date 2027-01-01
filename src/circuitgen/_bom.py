@@ -23,6 +23,8 @@ _VIRTUAL = frozenset(("ground", "label", "net_label", "virtual_connection"))
 _PHYSICAL = frozenset((
     "resistor", "capacitor", "inductor", "diode", "led", "switch", "lamp", "fuse",
     "npn", "pnp", "nmos", "pmos", "opamp", "ne555", "arduino_uno",
+    "raspberry_pi", "esp32", "raspberry_pi_pico",
+    "button", "potentiometer", "buzzer", "servo",
 ))
 # Published IEC 60063 decade, expressed as integer hundredths:
 # https://www.vishay.com/docs/28372/e-series.pdf

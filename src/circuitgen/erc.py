@@ -75,9 +75,12 @@ VOLTAGE_SOURCES = frozenset(("battery", "dc_source", "ac_source"))
 TWO_TERMINAL_PARTS = frozenset((
     "resistor", "capacitor", "inductor", "diode", "led", "lamp", "fuse",
     "switch", "battery", "dc_source", "ac_source", "current_source",
+    "button", "buzzer",
 ))
+# Like the switch, a button is not flagged as bypassed; a buzzer is.
 BYPASSABLE_PARTS = frozenset((
     "resistor", "capacitor", "inductor", "diode", "led", "lamp", "fuse",
+    "buzzer",
 ))
 OUTPUT_PINS = {
     "opamp": frozenset(("OUT",)),
@@ -87,9 +90,15 @@ REQUIRED_POWER_PINS = {
     "opamp": ("V+", "V-"),
     "ne555": ("VCC", "GND"),
     "arduino_uno": ("GND",),
+    # Boards can be USB powered and their 3V3/5V pins are outputs, so only
+    # a ground reference is required.
+    "raspberry_pi": ("GND",),
+    "esp32": ("GND",),
+    "raspberry_pi_pico": ("GND",),
+    "servo": ("VCC", "GND"),
 }
 GROUND_PINS = frozenset(("GND", "VSS", "GROUND"))
-POSITIVE_PINS = frozenset(("VCC", "VDD", "V+", "5V", "3V3", "VIN"))
+POSITIVE_PINS = frozenset(("VCC", "VDD", "V+", "5V", "3V3", "VIN", "VBUS", "VSYS"))
 GROUND_NET_NAMES = frozenset(("GND", "GROUND", "VSS"))
 POWER_NET_NAMES = frozenset(("VCC", "VDD"))
 SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
