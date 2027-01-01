@@ -1,6 +1,7 @@
 """PATH diagnostics must describe the running installation, not a different one."""
 import io
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -59,6 +60,50 @@ class LauncherTests(unittest.TestCase):
              patch("shutil.which", return_value=str(exposed)):
             _, checks = doctor.check_launcher_and_path()
         self.assertEqual([check.status for check in checks], ["PASS"])
+
+    def test_copied_windows_pipx_launcher_is_not_a_conflict(self):
+        prefix = self.root / "pipx env"
+        self.file(prefix, "pipx_metadata.json")
+        launcher = self.file(prefix, "Scripts", "circuit.exe")
+        launcher.write_bytes(b"launcher bound to interpreter A")
+        exposed = self.file("bin", "circuit.exe")
+        shutil.copy2(launcher, exposed)
+        with patch.object(sys, "platform", "win32"), patch.object(sys, "prefix", str(prefix)), \
+             patch.object(doctor, "find_installed_launcher", return_value=launcher), \
+             patch.dict(os.environ, PATH=os.pathsep.join(map(str, (exposed.parent, launcher.parent)))), \
+             patch("shutil.which", return_value=str(exposed)):
+            _, checks = doctor.check_launcher_and_path()
+            self.assertEqual([c.status for c in checks], ["PASS"])
+            # Same size and timestamps are not evidence of the same target interpreter.
+            exposed.write_bytes(b"launcher bound to interpreter B")
+            shutil.copystat(launcher, exposed)
+            _, checks = doctor.check_launcher_and_path()
+            self.assertEqual([c.status for c in checks], ["WARNING", "WARNING"])
+
+    def test_missing_exposed_tool_launcher_needs_more_than_shell_setup(self):
+        for marker, bin_var, repair in (
+            ("pipx_metadata.json", "PIPX_BIN_DIR", "pipx reinstall circuitgen"),
+            ("uv-receipt.toml", "UV_TOOL_BIN_DIR", "uv tool install --reinstall circuitgen"),
+        ):
+            with self.subTest(marker=marker):
+                prefix = self.root / marker.split(".")[0]
+                self.file(prefix, marker)
+                launcher = self.file(prefix, "bin", "circuit")
+                exposed_dir = self.root / "tool bin"
+                exposed_dir.mkdir(exist_ok=True)
+                with patch.object(sys, "prefix", str(prefix)), \
+                     patch.dict(os.environ, {"PATH": str(exposed_dir), bin_var: str(exposed_dir)}), \
+                     patch.object(doctor, "find_installed_launcher", return_value=launcher), \
+                     patch("shutil.which", return_value=None):
+                    _, checks = doctor.check_launcher_and_path()
+                self.assertEqual(checks[0].status, "FAIL")
+                self.assertIn(repair, checks[0].recommendation)
+                # A missing internal script likewise needs its manager, not pip or shell setup.
+                with patch.object(sys, "prefix", str(prefix)), \
+                     patch.object(doctor, "find_installed_launcher", return_value=None):
+                    internal, _ = doctor.check_launcher_and_path()
+                self.assertEqual(internal.status, "FAIL")
+                self.assertIn(repair, internal.recommendation)
 
     def test_managed_standalone_layouts_name_the_package_launcher(self):
         for system, path, expected in (
@@ -149,3 +194,39 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("mov", out.getvalue().lower())
         write.assert_not_called()
         broadcast.assert_not_called()
+
+    def test_shadowed_windows_portable_launcher_does_not_pass_check(self):
+        bundled = self.file("portable", "circuit.exe")
+        wrong = self.file("other", "circuit.exe")
+        out = io.StringIO()
+        with patch.object(sys, "platform", "win32"), \
+             patch.object(sys, "frozen", True, create=True), \
+             patch.object(sys, "executable", str(bundled)), \
+             patch.dict(os.environ, PATH=os.pathsep.join(map(str, (wrong.parent, bundled.parent)))), \
+             patch("shutil.which", return_value=str(wrong)), \
+             patch.object(syspath, "get_persistent_windows_user_path", return_value=(str(bundled.parent), 2)), \
+             patch.object(syspath, "write_persistent_windows_user_path") as write, \
+             patch.object(syspath, "broadcast_environment_change") as broadcast:
+            code = syspath.setup_windows_path(check_only=True, stdout=out)
+        self.assertEqual(code, 1)
+        self.assertIn(str(wrong), out.getvalue())
+        self.assertIn(str(bundled), out.getvalue())
+        self.assertNotIn("No changes are needed", out.getvalue())
+        write.assert_not_called()
+        broadcast.assert_not_called()
+
+    def test_windows_portable_apply_appends_bundle_to_user_path_once(self):
+        bundled = self.file("portable folder", "circuit.exe")
+        previous = "%LOCALAPPDATA%\\Programs;"
+        out = io.StringIO()
+        with patch.object(sys, "platform", "win32"), \
+             patch.object(sys, "frozen", True, create=True), \
+             patch.object(sys, "executable", str(bundled)), \
+             patch.dict(sys.modules, winreg=SimpleNamespace(REG_SZ=1, REG_EXPAND_SZ=2)), \
+             patch.object(syspath, "get_persistent_windows_user_path", return_value=(previous, 2)), \
+             patch.object(syspath, "write_persistent_windows_user_path") as write, \
+             patch.object(syspath, "broadcast_environment_change") as broadcast:
+            code = syspath.setup_windows_path(yes=True, stdout=out)
+        self.assertEqual(code, 0)
+        write.assert_called_once_with(previous + str(bundled.parent), 2)
+        broadcast.assert_called_once_with()

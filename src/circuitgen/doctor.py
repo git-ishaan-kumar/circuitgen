@@ -13,10 +13,11 @@ from typing import NamedTuple, TextIO
 
 from circuitgen.syspath import (
     find_installed_launcher,
+    find_path_launcher,
     is_virtual_environment,
     is_windows,
     is_wsl,
-    normalize_path,
+    same_launcher,
 )
 
 
@@ -156,12 +157,13 @@ def check_package_resources() -> CheckResult:
     )
 
 
-def _same_launcher(first: Path, second: Path) -> bool:
-    # Tool managers can expose symlinks or hard links to their environment's launcher.
-    try:
-        return first.samefile(second)
-    except OSError:
-        return normalize_path(first) == normalize_path(second)
+def _tool_manager_commands() -> tuple[str, str] | None:
+    prefix = Path(sys.prefix)
+    if (prefix / "pipx_metadata.json").is_file():
+        return "pipx ensurepath", "pipx reinstall circuitgen"
+    if (prefix / "uv-receipt.toml").is_file():
+        return "uv tool update-shell", "uv tool install --reinstall circuitgen"
+    return None
 
 
 def _path_guidance(launcher: Path) -> str:
@@ -178,11 +180,13 @@ def _path_guidance(launcher: Path) -> str:
             action = "Add the extracted directory to your shell's PATH or run the executable by its full path."
         return f"{action} Directory: {launcher.parent}. Moving or deleting it invalidates the PATH entry."
 
-    prefix = Path(sys.prefix)
-    if (prefix / "pipx_metadata.json").is_file():
-        return "Run pipx ensurepath and open a new terminal."
-    if (prefix / "uv-receipt.toml").is_file():
-        return "Run uv tool update-shell and open a new terminal."
+    manager = _tool_manager_commands()
+    if manager:
+        setup, repair = manager
+        return (
+            f"If the tool manager's bin directory is already on PATH but its launcher is missing, run {repair}. "
+            f"Otherwise run {setup} and open a new terminal."
+        )
     if is_virtual_environment():
         return f"Activate the environment containing {launcher.parent} before running circuit."
     if is_windows():
@@ -197,18 +201,22 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
     # 1. Check if launcher exists on disk
     launcher_file = find_installed_launcher()
     if not launcher_file:
+        if getattr(sys, "frozen", False):
+            repair = "Restore the original bundled circuit executable and its runtime together."
+        elif manager := _tool_manager_commands():
+            repair = f"Restore the missing console script with {manager[1]}."
+        else:
+            repair = (
+                "Install the console script using:\n"
+                "  python -m pip install -e .\n"
+                "  or: python -m pip install circuitgen"
+            )
         return (
             CheckResult(
                 status="FAIL",
                 title="Console Launcher",
                 message="No circuit executable found for this installation",
-                recommendation=(
-                    "Restore the original bundled circuit executable and its runtime together."
-                    if getattr(sys, "frozen", False) else
-                    "Install the console script using:\n"
-                    "  python -m pip install -e .\n"
-                    "  or: python -m pip install circuitgen"
-                ),
+                recommendation=repair,
             ),
             additional,
         )
@@ -220,11 +228,8 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
     )
 
     # 2. Check resolution from PATH
-    which_path = shutil.which("circuit")
-    if not which_path and is_windows():
-        which_path = shutil.which("circuit.exe")
-
-    if not which_path:
+    resolved_path = find_path_launcher()
+    if not resolved_path:
         additional.append(
             CheckResult(
                 status="FAIL",
@@ -235,8 +240,7 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
         )
         return launcher_result, additional
 
-    resolved_path = Path(which_path).resolve()
-    if not _same_launcher(resolved_path, launcher_file):
+    if not same_launcher(resolved_path, launcher_file):
         additional.append(
             CheckResult(
                 status="WARNING",
@@ -269,7 +273,9 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
                 candidate = entry_dir / name
                 if candidate.is_file():
                     resolved_cand = candidate.resolve()
-                    if not any(_same_launcher(resolved_cand, p) for p in found_in_path):
+                    if same_launcher(resolved_cand, launcher_file):
+                        resolved_cand = launcher_file
+                    if not any(same_launcher(resolved_cand, p) for p in found_in_path):
                         found_in_path.append(resolved_cand)
 
     if len(found_in_path) > 1:

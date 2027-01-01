@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import sysconfig
 from importlib import metadata
@@ -85,6 +86,42 @@ def normalize_path(path_str: str | Path) -> str:
     if sys.platform == "win32":
         return os.path.normcase(normed)
     return normed
+
+
+def find_path_launcher() -> Path | None:
+    """Find the launcher selected by PATH, not just its directory."""
+    winner = shutil.which("circuit")
+    if not winner and is_windows():
+        winner = shutil.which("circuit.exe")
+    return Path(winner).resolve() if winner else None
+
+
+def same_launcher(first: Path, second: Path) -> bool:
+    """Recognize links and the copied console scripts exposed by pipx on Windows."""
+    try:
+        if first.samefile(second):
+            return True
+        if not is_windows() or getattr(sys, "frozen", False):
+            return False
+        prefix = Path(sys.prefix).resolve()
+        if (
+            not any(p.parent == prefix / "Scripts" for p in (first, second))
+            or not (prefix / "pipx_metadata.json").is_file()
+            or not all(p.name.lower() == "circuit.exe" and p.is_file() for p in (first, second))
+        ):
+            return False
+        # A pip console launcher embeds its target interpreter. Equal filenames,
+        # sizes and mtimes alone can't distinguish installations.
+        size = first.stat().st_size
+        if not size or size != second.stat().st_size:
+            return False
+        with first.open("rb") as source, second.open("rb") as other:
+            while chunk := source.read(65536):
+                if chunk != other.read(len(chunk)):
+                    return False
+            return not other.read(1)
+    except OSError:
+        return normalize_path(first) == normalize_path(second)
 
 
 def get_effective_path_entries() -> list[str]:
@@ -233,12 +270,25 @@ def setup_windows_path(
     already_in_effective = norm_launcher_dir in normalized_effective
 
     if already_in_persistent:
-        if already_in_effective:
+        winner = find_path_launcher()
+        if winner is not None and not same_launcher(winner, launcher):
             stdout.write(
-                f"\n[PASS] '{launcher_dir}' is already in your persistent User PATH and active in this terminal.\n"
-                "No changes are needed. You can run 'circuit' directly.\n"
+                f"\n[CONFLICT] 'circuit' resolves to {winner}, not {launcher}.\n"
+                "Put the intended installation first on PATH, then open a new terminal.\n"
+            )
+            return 1
+        if winner is not None:
+            stdout.write(
+                f"\n[PASS] '{launcher_dir}' is already in your persistent User PATH.\n"
+                f"'circuit' resolves to {winner} in this terminal. No changes are needed.\n"
             )
             return 0
+        elif already_in_effective:
+            stdout.write(
+                f"\n[FAIL] '{launcher_dir}' is on PATH but 'circuit' could not be resolved.\n"
+                f"Check that {launcher} is available as a command in this terminal.\n"
+            )
+            return 1
         else:
             stdout.write(
                 f"\n[PASS] '{launcher_dir}' is already configured in your persistent User PATH.\n"
