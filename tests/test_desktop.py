@@ -138,7 +138,8 @@ def opened_editor(welcome):
 
 def test_welcome_actions(qt_app, monkeypatch):
     from PySide6.QtWidgets import QFileDialog
-    from circuitgen.desktop.dialogs import HelpDialog, OperationDialog, SettingsDialog
+    from circuitgen.desktop.ai_workflows import GenerationDialog
+    from circuitgen.desktop.dialogs import HelpDialog, SettingsDialog
     from circuitgen.desktop.window import MainWindow
 
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(EXAMPLE), ""))
@@ -148,7 +149,7 @@ def test_welcome_actions(qt_app, monkeypatch):
         assert window.welcome.isVisible()
         assert window.welcome.empty.isVisible()
         for action, dialog_type in (
-            ("Generate", OperationDialog), ("Settings", SettingsDialog), ("Help", HelpDialog),
+            ("Generate", GenerationDialog), ("Settings", SettingsDialog), ("Help", HelpDialog),
         ):
             window.welcome.action.emit(action)
             dialog = window.dialogs[action]
@@ -160,7 +161,9 @@ def test_welcome_actions(qt_app, monkeypatch):
 
         window.welcome.action.emit("Edit")
         editor = opened_editor(window)
-        assert editor.dialogs["Edit"].source == EXAMPLE
+        assert editor.workspace.ai_edit_action.isChecked()
+        assert editor.workspace.ai_panel_slot.isVisible()
+        assert editor.ai_panel.instruction.hasFocus()
         assert editor.close()
         wait_until(lambda: any(
             candidate.isVisible() and candidate is not window
@@ -198,7 +201,13 @@ def test_recents_persist_reorder_and_reopen(qt_app, tmp_path, monkeypatch):
             wait_until(lambda: not window.tasks.busy)
         assert [p for p, _ in window.recents.entries()] == [first, second]
     finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
         window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     reopened = MainWindow()
     reopened.show()
@@ -399,83 +408,269 @@ def test_ai_operation_prompts_for_provider_configuration(qt_app, monkeypatch):
 
     from circuitgen.tui.services.config import AppConfig, ConfigService
     from circuitgen.tui.services.credentials import CredentialService
-    from circuitgen.desktop.dialogs import OperationDialog
+    from circuitgen.desktop.ai_workflows import GenerationDialog
 
     monkeypatch.setattr(ConfigService, "load", lambda: AppConfig())
     resolve = Mock(return_value=(None, "none"))
     monkeypatch.setattr(CredentialService, "resolve_key", resolve)
-    dialog = OperationDialog(None)
+    dialog = GenerationDialog(None)
     try:
-        dialog.prompt.setPlainText("A simple LED circuit")
-        dialog.submit.click()
+        dialog.description.setPlainText("A simple LED circuit")
+        dialog.generate.click()
         assert not dialog.tasks.busy
-        assert not dialog.configure.isHidden()
         assert "provider and model" in dialog.status.text()
         resolve.assert_not_called()
     finally:
         dialog.close()
 
 
-def test_generate_and_edit_dialog_use_engine_and_save(qt_app, tmp_path, monkeypatch):
-    from types import SimpleNamespace
+def test_generate_opens_unsaved_circuit_in_workspace(qt_app, monkeypatch):
     from unittest.mock import Mock
 
-    from PySide6.QtCore import QCoreApplication, QEvent
-    from PySide6.QtWidgets import QFileDialog
     from circuitgen import render
+    from circuitgen.desktop.ai_workflows import GenerationDialog
     from circuitgen.desktop.window import MainWindow
     from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
 
     document = open_document(EXAMPLE)
-    data = document.netlist
-    proposal = SimpleNamespace(netlist=data, changes=(), svg=render(data),
-                               electrical_report=document.validation.electrical_report)
-    generate = Mock(return_value=proposal)
-    edit = Mock(return_value=proposal)
+    result = type("Generated", (), {"netlist": document.netlist, "svg": render(document.netlist)})()
+    generate = Mock(return_value=result)
     monkeypatch.setattr(AppConfig, "generate", generate)
-    monkeypatch.setattr("circuitgen.desktop.dialogs.edit", edit)
-    monkeypatch.setattr("circuitgen.desktop.dialogs.CredentialService.resolve_key",
-                        lambda provider: ("test-key", "test"))
     monkeypatch.setattr(ConfigService, "load", lambda: AppConfig(
         default_provider="gemini", explicit_model="test-model"
     ))
-    source = tmp_path / "original.json"
-    source.write_bytes(EXAMPLE.read_bytes())
-    output = tmp_path / "edited.json"
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: ("mock-key", "session"))
     window = MainWindow()
     window.show()
     try:
         window.welcome.action.emit("Generate")
         dialog = window.dialogs["Generate"]
-        dialog.prompt.setPlainText("A battery and LED circuit")
-        dialog.submit.click()
+        assert isinstance(dialog, GenerationDialog)
+        assert dialog.provider_name.text()
+        assert dialog.provider_model.text() == "test-model"
+        assert "secure credential store" not in (
+            dialog.provider_name.text() + dialog.provider_model.text()
+        ).lower()
+        assert dialog.description.objectName() == "generationDescriptionInput"
+        assert not dialog.generate.isEnabled()
+        dialog.description.setPlainText("   \n \t")
+        assert not dialog.generate.isEnabled()
+        dialog.description.setPlainText("A battery and LED circuit")
+        assert dialog.generate.isEnabled()
+        dialog.generate.click()
         wait_until(lambda: not dialog.tasks.busy)
         generate.assert_called_once()
-        assert dialog.preview_button.isEnabled()
-        dialog.preview_button.click()
-        assert not window.dialogs["Schematic"].preview.pixmap().isNull()
-        window.dialogs["Schematic"].close()
-        dialog.close()
+        editor = opened_editor(window)
+        assert editor.path is None
+        assert editor.document is not None and editor.document.validation.valid
+        assert editor.workspace.editor.document().isModified()
+        assert editor.workspace.preview.source == editor.workspace.editor.source()
+        assert "components" in editor.summary.text()
+        assert editor._saved_source is None
+    finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
+        window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
 
-        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(source), ""))
-        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(source), ""))
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_generation_failure_and_cancel_keep_description_and_open_no_workspace(qt_app, monkeypatch):
+    from threading import Event
+
+    from circuitgen import CircuitError
+    from circuitgen.desktop.window import MainWindow
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig(
+        default_provider="openai", explicit_model="test-model"
+    ))
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: ("mock-key", "session"))
+    window = MainWindow()
+    window.show()
+    try:
+        window.welcome.action.emit("Generate")
+        dialog = window.dialogs["Generate"]
+        dialog.description.setPlainText("Keep this description")
+
+        monkeypatch.setattr(AppConfig, "generate", lambda *args, **kwargs: (_ for _ in ()).throw(
+            CircuitError("Provider request failed; check the provider and try again.")))
+        dialog.generate.click()
+        wait_until(lambda: not dialog.tasks.busy)
+        assert "check the provider" in dialog.status.text()
+        assert dialog.description.toPlainText() == "Keep this description"
+        assert not window.editors
+
+        release = Event()
+        started = Event()
+
+        def slow_generate(*args, **kwargs):
+            started.set()
+            assert release.wait(5)
+            raise CircuitError("cancelled request completed")
+
+        monkeypatch.setattr(AppConfig, "generate", slow_generate)
+        dialog.generate.click()
+        assert started.wait(2)
+        dialog._progress.cancel.click()
+        assert not dialog._progress.isVisible()
+        release.set()
+        wait_until(lambda: not dialog.tasks.busy)
+        assert "discarded" in dialog.status.text()
+        assert dialog.description.toPlainText() == "Keep this description"
+        assert not window.editors
+    finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
+        window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_ai_edit_propose_reject_apply_and_undo_use_unsaved_editor_source(qt_app, tmp_path, monkeypatch):
+    from copy import deepcopy
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from PySide6.QtWidgets import QFileDialog
+    from circuitgen import validate
+    from circuitgen._netlist_json import format_json
+    from circuitgen.desktop.window import MainWindow
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+
+    source_path = tmp_path / "original.json"
+    source_path.write_bytes(EXAMPLE.read_bytes())
+    original = open_document(EXAMPLE)
+    candidate = deepcopy(original.netlist)
+    candidate["components"][0]["value"] = "AI proposal value"
+    checked = validate(candidate)
+    change = SimpleNamespace(entity="component", reference=candidate["components"][0]["id"],
+                             before=original.netlist["components"][0],
+                             after=candidate["components"][0])
+    proposal = SimpleNamespace(netlist=candidate, changes=(change,), electrical_report=checked.electrical_report)
+    edit = Mock(return_value=proposal)
+    monkeypatch.setattr("circuitgen.desktop.ai_workflows.edit", edit)
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig(
+        default_provider="openai", explicit_model="test-model"
+    ))
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: ("mock-key", "session"))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(source_path), ""))
+    window = MainWindow()
+    window.show()
+    try:
         window.welcome.action.emit("Edit")
         editor = opened_editor(window)
-        dialog = editor.dialogs["Edit"]
-        dialog.prompt.setPlainText("Change the resistor value")
-        dialog.submit.click()
-        wait_until(lambda: not dialog.tasks.busy)
+        panel = editor.ai_panel
+        assert editor.workspace.ai_edit_action.isChecked()
+        editor.workspace.ai_edit_action.trigger()
+        assert not editor.workspace.ai_panel_slot.isVisible()
+        editor.workspace.ai_edit_action.trigger()
+        assert editor.workspace.ai_panel_slot.isVisible()
+        current = editor.workspace.editor.source().replace("360", "470")
+        editor.workspace.editor.replace_source(current)
+        panel.instruction.setPlainText("Change the first component value")
+        panel.propose.click()
+        wait_until(lambda: not panel.tasks.busy)
         edit.assert_called_once()
-        assert dialog.save.isEnabled()
-        dialog.save.click()
-        assert "preserve the original" in dialog.status.text()
-        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(output), ""))
-        dialog.save.click()
-        wait_until(lambda: any(w.path == output and not w.tasks.busy for w in window.editors))
-        assert any(w.path == output for w in window.editors)
-        assert source.read_bytes() == EXAMPLE.read_bytes()
+        assert edit.call_args.args[0] == current
+        assert panel._mode == "review"
+        assert editor.workspace.editor.source() == current
+        assert editor.workspace.preview.source == format_json(candidate)
+        assert "updated" in panel.change_summary.text()
+        assert "+" in panel.diff.toPlainText() or "-" in panel.diff.toPlainText()
+
+        panel.reject_proposal.click()
+        assert panel._mode == "instruction"
+        assert panel.instruction.toPlainText() == "Change the first component value"
+        assert editor.workspace.editor.source() == current
+        assert editor.workspace.preview.source == original.source
+
+        panel.propose.click()
+        wait_until(lambda: not panel.tasks.busy)
+        panel.apply_proposal.click()
+        assert editor.workspace.editor.source() == format_json(candidate)
+        assert editor.workspace.preview.source == editor.workspace.editor.source()
+        assert editor.workspace.editor.document().isModified()
+        assert source_path.read_bytes() == EXAMPLE.read_bytes()
+        assert panel.undo_ai.isEnabled()
+        panel.undo_ai.click()
+        wait_until(lambda: not editor.tasks.busy)
+        assert editor.workspace.editor.source() == current
+        assert source_path.read_bytes() == EXAMPLE.read_bytes()
     finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
         window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_ai_edit_invalid_source_and_stale_proposal_are_not_applied(qt_app, monkeypatch):
+    from threading import Event
+    from types import SimpleNamespace
+    from copy import deepcopy
+
+    from PySide6.QtWidgets import QFileDialog
+    from circuitgen import validate
+    from circuitgen.desktop.window import MainWindow
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+
+    release = Event()
+    started = Event()
+    source = open_document(EXAMPLE)
+    candidate = deepcopy(source.netlist)
+    candidate["components"][0]["value"] = "changed"
+    proposal = SimpleNamespace(netlist=candidate, changes=(),
+                               electrical_report=validate(candidate).electrical_report)
+
+    def slow_edit(*args, **kwargs):
+        started.set()
+        assert release.wait(5)
+        return proposal
+
+    monkeypatch.setattr("circuitgen.desktop.ai_workflows.edit", slow_edit)
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig(default_provider="openai", explicit_model="test"))
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: ("mock", "session"))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(EXAMPLE), ""))
+    window = MainWindow()
+    window.show()
+    try:
+        window.welcome.action.emit("Edit")
+        editor = opened_editor(window)
+        panel = editor.ai_panel
+        panel.instruction.setPlainText("Change a value")
+        editor.workspace.editor.replace_source("{")
+        panel.propose.click()
+        assert "line" in panel.status.text() or "Expecting" in panel.status.text()
+        assert not panel.tasks.busy
+        editor.workspace.editor.undo()
+
+        panel.propose.click()
+        assert started.wait(2)
+        changed = editor.workspace.editor.source().replace("360", "470")
+        editor.workspace.editor.replace_source(changed)
+        release.set()
+        wait_until(lambda: not panel.tasks.busy)
+        assert panel._mode == "instruction"
+        assert "changed" in panel.status.text()
+        assert editor.workspace.editor.source() == changed
+    finally:
+        release.set()
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
+        window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
@@ -975,6 +1170,57 @@ def test_editor_windows_keep_unsaved_work_and_return_to_welcome(window, monkeypa
     assert welcome.welcome.isVisible() and welcome.editors == set()
 
 
+def test_ai_edit_provider_failure_and_invalid_proposal_preserve_circuit(qt_app, monkeypatch):
+    from types import SimpleNamespace
+
+    from PySide6.QtWidgets import QFileDialog
+    from circuitgen import CircuitError
+    from circuitgen.desktop.window import MainWindow
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+
+    original_source = EXAMPLE.read_text(encoding="utf-8")
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig(
+        default_provider="openai", explicit_model="test-model"
+    ))
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: ("mock-key", "session"))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(EXAMPLE), ""))
+    window = MainWindow()
+    window.show()
+    try:
+        window.welcome.action.emit("Edit")
+        editor = opened_editor(window)
+        panel = editor.ai_panel
+        panel.instruction.setPlainText("Change a component")
+
+        def provider_failure(*args, **kwargs):
+            raise CircuitError("Provider request failed. Check your model and connection.")
+
+        monkeypatch.setattr("circuitgen.desktop.ai_workflows.edit", provider_failure)
+        panel.propose.click()
+        wait_until(lambda: not panel.tasks.busy)
+        assert "Check your model" in panel.status.text()
+        assert panel.instruction.toPlainText() == "Change a component"
+        assert editor.workspace.editor.source() == original_source
+        assert editor.workspace.preview.source == original_source
+
+        invalid = SimpleNamespace(netlist={"components": [{"id": "bad"}], "nets": []},
+                                  changes=(), electrical_report=None)
+        monkeypatch.setattr("circuitgen.desktop.ai_workflows.edit", lambda *args, **kwargs: invalid)
+        panel.propose.click()
+        wait_until(lambda: not panel.tasks.busy)
+        assert "failed structural validation" in panel.status.text()
+        assert panel.instruction.toPlainText() == "Change a component"
+        assert editor.workspace.editor.source() == original_source
+        assert editor.workspace.preview.source == original_source
+    finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
+        window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 def test_deferred_welcome_reopen_is_cancelled_when_root_is_destroyed(qt_app):
     from PySide6.QtCore import QCoreApplication, QEvent, QTimer
     from circuitgen.desktop.window import MainWindow
@@ -1036,7 +1282,7 @@ def test_export_formats_and_transparent_preview(window, tmp_path):
     toolbar = window.workspace.toolbar
     assert [toolbar.itemAt(i).widget().text() for i in range(toolbar.count())
             if isinstance(toolbar.itemAt(i).widget(), QToolButton)] == [
-        "Customization", "Save", "Render",
+            "Customization", "AI Edit", "Save", "Render",
     ]
     assert [action.text() for action in window.export_menu.actions() if not action.isSeparator()] == [
         "SCHEMATIC", "SVG\t.svg", "PNG\t.png", "PDF\t.pdf", "KiCad\t.kicad_sch",

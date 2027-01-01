@@ -42,7 +42,7 @@ def tool(action: QAction, label: str = "", *, icon: str = "", icon_only: bool = 
     return button
 
 
-def _pane(title: str, body: QWidget) -> tuple[QWidget, QHBoxLayout]:
+def _pane(title: str, body: QWidget) -> tuple[QWidget, QHBoxLayout, QLabel]:
     panel = QWidget()
     layout = QVBoxLayout(panel)
     layout.setContentsMargins(0, 0, 0, 0)
@@ -52,10 +52,11 @@ def _pane(title: str, body: QWidget) -> tuple[QWidget, QHBoxLayout]:
     row = QHBoxLayout(header)
     row.setContentsMargins(2 * SPACE, 5, SPACE, 5)
     row.setSpacing(4)
-    row.addWidget(QLabel(f"<b>{title}</b>"))
+    heading = QLabel(f"<b>{title}</b>")
+    row.addWidget(heading)
     layout.addWidget(header)
     layout.addWidget(body, 1)
-    return panel, row
+    return panel, row, heading
 
 
 class Workspace(QWidget):
@@ -81,7 +82,7 @@ class Workspace(QWidget):
         self._checked_document: Document | None = None
         self._checks_current = False
         self._checked_expanded = False
-        self.editor_pane, editor_row = _pane("Netlist", self.editor)
+        self.editor_pane, editor_row, _ = _pane("Netlist", self.editor)
         editor_row.addStretch()
         editor_row.addWidget(tool(format_action, "Format", icon="code"))
         self.copy_action = QAction("Copy", self)
@@ -95,7 +96,7 @@ class Workspace(QWidget):
         self.message.setWordWrap(True)
         self.canvas.addWidget(self.message)
         self.canvas.addWidget(self.preview)
-        preview_pane, preview_row = _pane("Preview", self.canvas)
+        preview_pane, preview_row, self.preview_heading = _pane("Preview", self.canvas)
         self.stale = QLabel("Unrendered changes")
         self.stale.setObjectName("stale")
         preview_row.addSpacing(SPACE)
@@ -142,10 +143,21 @@ class Workspace(QWidget):
         self.toolbar.setSpacing(SPACE)
         self.toolbar.setContentsMargins(2 * SPACE, SPACE, 2 * SPACE, SPACE)
         layout.addLayout(self.toolbar)
+        self.ai_panel_slot = QWidget()
+        self.ai_panel_layout = QVBoxLayout(self.ai_panel_slot)
+        self.ai_panel_layout.setContentsMargins(0, 0, 0, 0)
+        self.ai_panel_layout.setSpacing(0)
+        self.ai_panel_slot.hide()
+        layout.addWidget(self.ai_panel_slot)
         layout.addWidget(self.splitter, 1)
         layout.addWidget(self.diagnostics)
         self.editor.textChanged.connect(self._source_changed)
         self.reset("")
+
+        self.ai_edit_action = QAction("AI Edit", self)
+        self.ai_edit_action.setCheckable(True)
+        self.ai_edit_action.setShortcut("Ctrl+Shift+A")
+        self.ai_edit_action.toggled.connect(self.ai_panel_slot.setVisible)
 
     def _toggle_editor(self, hidden: bool) -> None:
         if hidden:

@@ -56,6 +56,11 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         }}
         QFrame#statusDivider {{ background: {border}; }}
         QFrame#checks {{ background: {surface}; border-top: 1px solid {border}; }}
+        QFrame#aiEditPanel {{ background: {surface}; border-bottom: 1px solid {border}; }}
+        QTextBrowser#aiProposalDiff {{
+            background: {background}; color: {text}; border: 1px solid {border};
+            border-radius: 4px; padding: 6px; font-family: Consolas, monospace;
+        }}
         QSplitter::handle {{ background: {border}; width: 3px; }}
         QSplitter::handle:hover {{ background: {muted}; }}
         QToolButton {{
@@ -136,5 +141,49 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         QPushButton[variant="primary"]:pressed {{ background: {primary_pressed}; }}
         QPushButton[variant="primary"]:disabled {{
             background: {border}; color: {muted};
+        }}
+        QDialog#generationDialog {{ background: {background}; color: {text}; }}
+        QDialog#generationDialog QLabel#generationHeading {{ color: {text}; }}
+        QDialog#generationDialog QLabel#generationDescription,
+        QDialog#generationDialog QLabel#generationProviderHeading,
+        QDialog#generationDialog QLabel#generationProviderModel,
+        QDialog#generationDialog QLabel#generationStatus {{ color: {muted}; }}
+        QDialog#generationDialog QLabel#generationFieldLabel {{
+            color: {text}; font-weight: 600;
+        }}
+        QFrame#generationProviderCard {{
+            background: {surface}; border: 1px solid {border}; border-radius: 6px;
+        }}
+        QDialog#generationDialog QPlainTextEdit#generationDescriptionInput {{
+            background: {surface}; color: {text};
+            border: 1px solid {border}; border-radius: 6px; padding: 11px 12px;
+            selection-background-color: {primary}; selection-color: {on_primary};
+        }}
+        QDialog#generationDialog QPlainTextEdit#generationDescriptionInput:focus {{
+            border: 1px solid {muted};
+        }}
+        QDialog#generationDialog QPlainTextEdit#generationDescriptionInput:read-only {{
+            color: {muted};
+        }}
+        QFrame#generationDivider {{ background: {border}; border: none; max-height: 1px; }}
+        QDialog#generationDialog QPushButton[variant="secondary"] {{
+            background: transparent; color: {text}; border: 1px solid {border};
+            padding: 8px 13px; border-radius: 5px;
+        }}
+        QDialog#generationDialog QPushButton[variant="secondary"]:hover,
+        QDialog#generationDialog QPushButton[variant="secondary"]:focus {{
+            background: {hover}; border-color: {muted};
+        }}
+        QDialog#generationDialog QPushButton[variant="secondary"]:pressed {{
+            background: {border};
+        }}
+        QDialog#generationDialog QPushButton[variant="secondary"]:disabled {{
+            color: {muted}; border-color: {border};
+        }}
+        QDialog#generationDialog QPushButton[variant="primary"] {{
+            padding: 8px 15px; border-radius: 5px; font-weight: 600;
+        }}
+        QDialog#generationDialog QPushButton[variant="primary"]:focus {{
+            border: 1px solid {muted};
         }}
     """)
