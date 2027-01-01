@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 import sysconfig
+from importlib import metadata
 from pathlib import Path
 from typing import TextIO
 
@@ -38,92 +38,40 @@ def is_virtual_environment() -> bool:
 
 
 def get_candidate_script_directories() -> list[Path]:
-    """Return candidate directories that might contain installed console scripts."""
-    candidates: list[Path] = []
-
-    def _add(p: Path | str | None) -> None:
-        if p:
-            try:
-                resolved = Path(p).resolve()
-                if resolved not in candidates and resolved.is_dir():
-                    candidates.append(resolved)
-            except Exception:
-                pass
-
-    # 1. Standard sysconfig scripts path
-    try:
-        _add(sysconfig.get_path("scripts"))
-    except Exception:
-        pass
-
-    # 2. User scheme scripts path (e.g. %APPDATA%\Python\Python314\Scripts)
-    if sys.platform == "win32":
-        try:
-            _add(sysconfig.get_path("scripts", "nt_user"))
-        except Exception:
-            pass
-    else:
-        try:
-            _add(sysconfig.get_path("scripts", f"{os.name}_user"))
-        except Exception:
-            pass
-
-    # 3. Path relative to sys.executable
-    try:
-        py_dir = Path(sys.executable).resolve().parent
-        _add(py_dir / "Scripts")
-        _add(py_dir)
-        _add(py_dir / "bin")
-    except Exception:
-        pass
-
-    # 4. Windows AppData paths
-    if sys.platform == "win32":
-        appdata = os.environ.get("APPDATA")
-        localappdata = os.environ.get("LOCALAPPDATA")
-        ver_tag = f"Python{sys.version_info.major}{sys.version_info.minor}"
-        if appdata:
-            _add(Path(appdata) / "Python" / ver_tag / "Scripts")
-            _add(Path(appdata) / "Python" / "Scripts")
-        if localappdata:
-            _add(Path(localappdata) / "Programs" / "Python" / ver_tag / "Scripts")
-            _add(Path(localappdata) / "pipx" / "venvs" / "circuitgen" / "Scripts")
-
-    # 5. User home bin directories
-    try:
-        home = Path.home()
-        _add(home / ".local" / "bin")
-        _add(home / "bin")
-    except Exception:
-        pass
-
-    return candidates
+    """Return scripts directories for this Python installation, not arbitrary PATH entries."""
+    if getattr(sys, "frozen", False):
+        return [Path(sys.executable).resolve().parent]
+    scripts = Path(sysconfig.get_path("scripts")).resolve()
+    return [scripts] if scripts.is_dir() else []
 
 
 def find_installed_launcher(candidate_dirs: list[Path] | None = None) -> Path | None:
-    """Find the actual installed circuit launcher executable on disk.
-    
-    Never guesses: only returns a Path if the executable actually exists on disk.
-    """
+    """Find a launcher belonging to the running installation independently of PATH."""
+    names = ("circuit.exe", "circuit") if sys.platform == "win32" else ("circuit",)
     if candidate_dirs is None:
+        if getattr(sys, "frozen", False):
+            launcher = Path(sys.executable).resolve()
+            name = launcher.name.lower() if sys.platform == "win32" else launcher.name
+            return launcher if name in names and launcher.is_file() else None
+        try:
+            distribution = metadata.distribution("circuitgen")
+        except metadata.PackageNotFoundError:
+            return None
+        # Wheel RECORD paths also locate pip --user and non-default script directories.
+        files = distribution.files
+        for entry in files or ():
+            if entry.name in names and entry.parts[0].lower() in ("..", "bin", "scripts"):
+                launcher = Path(distribution.locate_file(entry)).resolve()
+                return launcher if launcher.is_file() else None
+        if files is not None:
+            return None  # The distribution has a manifest but does not own a launcher.
         candidate_dirs = get_candidate_script_directories()
 
-    exe_names = ["circuit.exe", "circuit"] if sys.platform == "win32" else ["circuit"]
-
-    # Check candidates
     for directory in candidate_dirs:
-        for name in exe_names:
+        for name in names:
             target = directory / name
             if target.is_file():
                 return target
-
-    # Also check if already discoverable via PATH
-    which_path = shutil.which("circuit")
-    if which_path:
-        p = Path(which_path).resolve()
-        if p.is_file():
-            return p
-
     return None
 
 
@@ -263,6 +211,10 @@ def setup_windows_path(
     stdout.write(f"Detected launcher : {launcher}\n")
     stdout.write(f"Target directory  : {launcher_dir}\n")
 
+    standalone = getattr(sys, "frozen", False)
+    if standalone:
+        stdout.write("Moving or deleting this installation will invalidate its PATH entry.\n")
+
     # Read persistent user PATH
     try:
         persistent_path_raw, reg_type = get_persistent_windows_user_path()
@@ -296,7 +248,7 @@ def setup_windows_path(
             return 0
 
     # Needs to be added
-    if is_virtual_environment():
+    if not standalone and is_virtual_environment():
         stdout.write(
             "\n[WARNING] CircuitGen is currently running inside a virtual environment:\n"
             f"  Prefix: {sys.prefix}\n"
@@ -307,9 +259,13 @@ def setup_windows_path(
         )
 
     if check_only:
+        setup_command = (
+            r".\circuit.exe setup-path from the launcher directory"
+            if standalone else "python -m circuitgen setup-path"
+        )
         stdout.write(
             f"[NEEDS SETUP] '{launcher_dir}' is NOT in your persistent User PATH.\n"
-            "To add it permanently, run: python -m circuitgen setup-path\n"
+            f"To add it permanently, run: {setup_command}\n"
         )
         return 1
 

@@ -7,14 +7,12 @@ import os
 import platform
 import shutil
 import sys
-import sysconfig
 import tempfile
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
 from circuitgen.syspath import (
     find_installed_launcher,
-    get_candidate_script_directories,
     is_virtual_environment,
     is_windows,
     is_wsl,
@@ -158,6 +156,40 @@ def check_package_resources() -> CheckResult:
     )
 
 
+def _same_launcher(first: Path, second: Path) -> bool:
+    # Tool managers can expose symlinks or hard links to their environment's launcher.
+    try:
+        return first.samefile(second)
+    except OSError:
+        return normalize_path(first) == normalize_path(second)
+
+
+def _path_guidance(launcher: Path) -> str:
+    if getattr(sys, "frozen", False):
+        if sys.platform.startswith("linux") and launcher.parent == Path("/usr/lib/circuitgen"):
+            return "Check that /usr/bin is on PATH and that your DEB or RPM provides /usr/bin/circuit."
+        if sys.platform == "darwin" and any(
+            p.name == "circuitgen" and p.parent.name == "Caskroom" for p in launcher.parents
+        ):
+            return "Add Homebrew's bin directory to PATH using the instructions from brew shellenv."
+        if is_windows():
+            action = r"From the extracted folder, run .\circuit.exe setup-path --check, then .\circuit.exe setup-path if needed."
+        else:
+            action = "Add the extracted directory to your shell's PATH or run the executable by its full path."
+        return f"{action} Directory: {launcher.parent}. Moving or deleting it invalidates the PATH entry."
+
+    prefix = Path(sys.prefix)
+    if (prefix / "pipx_metadata.json").is_file():
+        return "Run pipx ensurepath and open a new terminal."
+    if (prefix / "uv-receipt.toml").is_file():
+        return "Run uv tool update-shell and open a new terminal."
+    if is_virtual_environment():
+        return f"Activate the environment containing {launcher.parent} before running circuit."
+    if is_windows():
+        return f"Check the scripts directory {launcher.parent} with python -m circuitgen setup-path --check."
+    return f"Add the scripts directory {launcher.parent} to your shell's PATH."
+
+
 def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
     """Check console script existence, PATH resolution, and potential executable conflicts."""
     additional: list[CheckResult] = []
@@ -169,8 +201,10 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
             CheckResult(
                 status="FAIL",
                 title="Console Launcher",
-                message="circuit executable not found on disk",
+                message="No circuit executable found for this installation",
                 recommendation=(
+                    "Restore the original bundled circuit executable and its runtime together."
+                    if getattr(sys, "frozen", False) else
                     "Install the console script using:\n"
                     "  python -m pip install -e .\n"
                     "  or: python -m pip install circuitgen"
@@ -191,31 +225,27 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
         which_path = shutil.which("circuit.exe")
 
     if not which_path:
-        fix_cmd = "python -m circuitgen setup-path" if is_windows() else "pipx ensurepath (or add script dir to PATH)"
         additional.append(
             CheckResult(
                 status="FAIL",
                 title="PATH Resolution",
                 message="'circuit' command is missing from PATH",
-                recommendation=f"Run: {fix_cmd}",
+                recommendation=_path_guidance(launcher_file),
             )
         )
         return launcher_result, additional
 
     resolved_path = Path(which_path).resolve()
-    norm_resolved = normalize_path(resolved_path)
-    norm_launcher = normalize_path(launcher_file)
-
-    if norm_resolved != norm_launcher:
+    if not _same_launcher(resolved_path, launcher_file):
         additional.append(
             CheckResult(
                 status="WARNING",
                 title="PATH Resolution",
                 message=(
                     f"'circuit' resolves to {resolved_path}, which does not match active "
-                    f"Python environment launcher ({launcher_file})"
+                    f"CircuitGen launcher ({launcher_file})"
                 ),
-                recommendation="Check your PATH order to ensure the intended Python environment comes first.",
+                recommendation="Put the intended installation first on PATH. " + _path_guidance(launcher_file),
             )
         )
     else:
@@ -239,7 +269,7 @@ def check_launcher_and_path() -> tuple[CheckResult, list[CheckResult]]:
                 candidate = entry_dir / name
                 if candidate.is_file():
                     resolved_cand = candidate.resolve()
-                    if resolved_cand not in found_in_path:
+                    if not any(_same_launcher(resolved_cand, p) for p in found_in_path):
                         found_in_path.append(resolved_cand)
 
     if len(found_in_path) > 1:

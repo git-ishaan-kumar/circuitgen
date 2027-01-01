@@ -204,7 +204,7 @@ Run `circuit export led.json -o led.kicad_sch` to edit the LED circuit in KiCad.
 
 ## Troubleshooting
 
-Start with the doctor command even if `circuit` will not launch:
+For a Python installation, run doctor through the Python that installed CircuitGen, even if `circuit` is not on PATH:
 
 ```sh
 python -m circuitgen doctor
@@ -216,14 +216,14 @@ If the `circuit` command still will not run, `python -m circuitgen` launches the
 
 ### `circuit` is not found
 
-If **Console Launcher** passes but **PATH Resolution** fails or warns, the launcher exists but this terminal cannot find the intended one. On Windows, check before changing anything, then run setup if needed:
+If **Console Launcher** passes but **PATH Resolution** fails or warns, this terminal cannot find the intended launcher. If another installation is found first, adjust PATH order. Use the remedy for the installation you want to keep:
 
-```sh
-python -m circuitgen setup-path --check
-python -m circuitgen setup-path
-```
+- **Portable archive:** Extract the entire folder to its final location. In that folder, run `.\circuit.exe doctor` on Windows or `./circuit doctor` on macOS and Linux. On Windows, use `.\circuit.exe setup-path --check` to preview the change, then `.\circuit.exe setup-path` to apply it. On macOS or Linux, add the extracted directory to your shell startup file, for example `export PATH="/path/to/extracted-folder:$PATH"`. Moving or deleting the folder makes the PATH entry stale; keep the executable and its private runtime together.
+- **pip:** Activate the virtual environment if you used one. Otherwise, add the scripts directory reported by doctor to PATH. On Windows, use `python -m circuitgen setup-path --check` before running `python -m circuitgen setup-path`.
+- **pipx or uv:** Use `pipx ensurepath` or `uv tool update-shell`, respectively, so the tool manager's launcher directory is on PATH.
+- **System package:** For a Homebrew Cask, follow `brew shellenv` instructions to put Homebrew's bin directory on PATH. For a DEB or RPM, check the package's `/usr/bin/circuit` link and that `/usr/bin` is on PATH. If a package-managed link is missing, repair the package rather than moving its runtime.
 
-Restart the terminal afterward. On macOS or Linux, add the installed scripts directory to PATH or use your environment's activation steps. `python -m circuitgen` can launch the app while PATH is being fixed.
+Reopen your terminal after changing PATH. Run `where.exe circuit` on Windows or `command -v circuit` on macOS and Linux to see which installation takes precedence.
 
 ### Wrong Python environment
 
