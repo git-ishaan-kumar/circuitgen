@@ -6,6 +6,7 @@ All notable changes to CircuitGen are documented in this file.
 
 ### Added
 
+- Added `circuit batch` to render or validate many JSON netlists at once: files and/or directories (`--recursive` for subdirectories), a shared `--format` and `--out-dir`, `--validate-only` with the same structural and electrical checks as `circuit validate`, per-file results with a succeeded/failed/skipped summary (or `--json`), `--fail-fast`, and deterministic `-2`, `-3`, ... disambiguation when inputs would produce the same output name. Existing outputs require `--force`, failed inputs leave no partial output, and the exit code is `0` only when every input succeeded.
 - The desktop workspace now lets you edit JSON netlists, preview schematics, review structural and electrical checks, and save changes offline.
 
 ## [1.4.1] - 2026-12-26

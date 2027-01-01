@@ -45,6 +45,11 @@ COMMANDS = {
     "render": ("circuit render circuit.json -o circuit.svg",
                "Turn a JSON netlist into SVG, PNG, or PDF. No AI key needed.\n"
                "Options: --stdin, -o/--output, --force, --color HEX, --quiet/-q, --optimize, --no-color."),
+    "batch": ("circuit batch netlists --recursive --out-dir schematics",
+              "Render or validate many JSON netlists at once. No AI key needed.\n"
+              "Options: PATH..., --out-dir DIR, --format svg/png/pdf/json/kicad/spice, "
+              "--recursive, --validate-only, --fail-fast, --force, --json, --quiet/-q.\n"
+              "Exit: 0 only when every input succeeded; 1 when any input failed."),
     "bom": ("circuit bom circuit.json\ncircuit bom circuit.json -o bom.csv\ncircuit bom circuit.json -o bom.json --series E24",
             "Build an offline bill of materials. Without an output path, print a terminal table.\n"
             "Options: --stdin, -o/--output (.csv or .json), --format table/csv/json, --series E6/E12/E24/E96, --force."),

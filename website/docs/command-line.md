@@ -13,7 +13,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
   <strong>TL;DR</strong>
   <ul>
     <li><strong>Interactive CLI:</strong> Run <code>circuit</code> and choose Generate (AI, provider and model required), Render (draw JSON), or Validate (check JSON). Render and Validate work offline.</li>
-    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>, and <code>circuit symbols</code>. Use <code>--json</code> for structured validation or ERC output, <code>--fail-on-warning</code> to make ERC warnings fail, <code>-o FILE</code> to choose an output path, and <code>--force</code> to replace an existing file.</li>
+    <li><strong>Direct commands:</strong> Use <code>circuit generate "DESCRIPTION" --provider ID --model ID</code>, <code>circuit render FILE.json</code>, <code>circuit validate FILE.json</code>, <code>circuit erc FILE.json</code>, <code>circuit batch PATH...</code> for many netlists at once, and <code>circuit symbols</code>. Use <code>--json</code> for structured validation or ERC output, <code>--fail-on-warning</code> to make ERC warnings fail, <code>-o FILE</code> to choose an output path, and <code>--force</code> to replace an existing file.</li>
     <li><strong>Keys and models:</strong> Generate uses the provider and model saved in Settings unless you pass flags. Keys come from the provider environment variable first, then the CLI's secure credential store. New settings have no provider or model selected.</li>
     <li><strong>Setup help:</strong> Run <code>python -m circuitgen doctor</code> to check Python, installation, PATH, dependencies, settings, and credential storage.</li>
   </ul>
@@ -215,6 +215,38 @@ Review the saved JSON before exporting the same circuit to other formats. Only t
 Exit code `0` means the file was saved. Export or input failures return `1`. Argument parsing errors return `2` and print usage to stderr. JSON status includes `ok`, the output path and format, device and net mappings, and diagnostics on success, or an `error` object on failure.
 
 See the [supported components and format limits](/docs/exports#component-support). Run `circuit erc` separately for electrical checks.
+
+### Batch render or validate netlists
+
+Use `circuit batch` to process many netlists in one offline command, for example in a script or CI job. Give it netlist files, directories, or a mix of both:
+
+```sh
+circuit batch led.json rc_low_pass.json --out-dir schematics
+circuit batch netlists --recursive --format png --out-dir figures
+circuit batch netlists --recursive --validate-only
+circuit batch netlists --validate-only --json
+```
+
+| Argument or flag | Meaning |
+| --- | --- |
+| `PATH...` | One or more JSON netlist files and/or directories. A directory contributes its `.json` files (hidden files and folders are skipped); an explicitly named file is processed whatever its suffix. |
+| `--out-dir DIR` | Directory for rendered outputs, created if needed. Defaults to `batch-output` in the current directory. |
+| `--format` | `svg` (default), `png`, `pdf`, `json`, `kicad`, or `spice`, applied to every input. |
+| `--recursive`, `-r` | Also include `.json` files in subdirectories of directory inputs. Without it, only the top level of each directory is used. |
+| `--validate-only` | Check structure and electrical rules exactly like `circuit validate` (warnings alone pass, definite electrical errors fail) without writing any files. The output options are ignored in this mode. |
+| `--fail-fast` | Stop at the first failure; remaining inputs are reported as skipped. Without it, every input is attempted. |
+| `--force` | Replace existing output files. Without it, an existing output counts as a failure for that input and is left untouched. |
+| `--color HEX`, `--optimize` | Image ink color and layout optimization for `svg`, `png`, and `pdf` only. |
+| `--reference-net NAME` | SPICE node 0 for `--format spice`. |
+| `--json` | Print one JSON summary object with `ok`, succeeded/failed/skipped counts, and a per-file `results` list (`input`, `output`, `status`, `error`, `code`, `diagnostics`). |
+| `--quiet`, `-q` | Suppress per-file success lines; failures, skips, and the summary remain. |
+| `--no-color` | Print plain text without terminal colors. |
+
+Inputs are processed in the order given, with directory contents sorted by path. Each output keeps the input's base name: `led.json` becomes `led.svg`, `led.png`, `led.kicad_sch`, or `led.cir`, depending on `--format`. If two inputs would produce the same output name, the first keeps the plain name and later ones get `-2`, `-3`, and so on appended (`a/led.json` and `b/led.json` produce `led.svg` and `led-2.svg`). Giving the same file twice, directly or through a directory, processes it once and reports later occurrences as skipped. An output that would replace its own input file always fails.
+
+Every run ends with a per-file status and a summary such as `Summary: 3 succeeded, 1 failed, 0 skipped (4 total).` A missing path or a directory with no matching `.json` files counts as a failure, and the remaining inputs still run. Outputs are written atomically, so a failed input never leaves a partial file, and a failed re-render with `--force` keeps the previous output. Batch rendering does not apply saved Settings appearance; pass `--color` or `--optimize` explicitly. SPICE batches support `--reference-net` only; use `circuit export` for AC phases and model bindings.
+
+Exit code `0` means every input succeeded (skipped duplicates do not fail the run). Exit code `1` means at least one input failed or a batch option was invalid, such as `--color` with a non-image format. Argument parsing errors, such as giving no paths or an unknown `--format`, return `2`.
 
 ### Edit a netlist
 

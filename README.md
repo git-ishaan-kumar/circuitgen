@@ -111,7 +111,11 @@ Run a single operation from a shell or script. These examples use the LED netlis
 circuit validate examples/led.json
 circuit export examples/led.json -o led.svg
 circuit bom examples/led.json
+circuit batch examples --out-dir schematics
+circuit batch examples --recursive --validate-only
 ```
+
+`circuit batch` renders every netlist file or directory you give it into an output directory (`batch-output` by default, SVG unless `--format` says otherwise), or checks them all without writing files with `--validate-only`. It reports a per-file result and a summary, and exits nonzero if any input failed. Existing outputs need `--force` to be replaced, and inputs that would produce the same output name are disambiguated with `-2`, `-3`, and so on.
 
 Run `circuit --help` to see the available commands or `circuit doctor` to check your installation.
 

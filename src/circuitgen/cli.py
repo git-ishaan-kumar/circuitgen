@@ -139,6 +139,53 @@ def build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
     export_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    batch_parser = subparsers.add_parser(
+        "batch", help="Render or validate many JSON netlists at once.",
+        description="Render each netlist file (or every .json file in each directory) "
+                    "into an output directory, or check them all with --validate-only. "
+                    "Per-file failures are collected and summarized; the exit code is "
+                    "0 only when every input succeeded.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("Examples:\n"
+                "  circuit batch examples --out-dir schematics\n"
+                "  circuit batch led.json filter.json --format png --out-dir figures\n"
+                "  circuit batch netlists --recursive --validate-only --json"),
+    )
+    batch_parser.add_argument(
+        "paths", nargs="+", metavar="PATH",
+        help="JSON netlist files and/or directories containing them.")
+    batch_parser.add_argument(
+        "--out-dir", default="batch-output",
+        help="Directory for rendered outputs (default: batch-output). Created if needed.")
+    batch_parser.add_argument(
+        "--format", choices=("svg", "png", "pdf", "json", "kicad", "spice"), default="svg",
+        help="Output format for every input (default: svg).")
+    batch_parser.add_argument(
+        "--recursive", "-r", action="store_true",
+        help="Also include .json files in subdirectories of directory inputs.")
+    batch_parser.add_argument(
+        "--validate-only", action="store_true",
+        help="Check structure and electrical rules (like circuit validate) without rendering.")
+    batch_parser.add_argument(
+        "--fail-fast", action="store_true",
+        help="Stop at the first failure instead of processing every input.")
+    batch_parser.add_argument(
+        "--force", action="store_true",
+        help="Replace existing output files. Without it, an existing output counts as a failure.")
+    batch_parser.add_argument(
+        "--color", help="Image ink color in six-digit hex (svg, png, and pdf only).")
+    batch_parser.add_argument(
+        "--optimize", action="store_true",
+        help="Try verified compact placements for image formats; may take longer.")
+    batch_parser.add_argument(
+        "--reference-net", help="SPICE node 0 for --format spice (required without a ground marker).")
+    batch_parser.add_argument(
+        "--json", action="store_true", help="Print the batch summary as JSON.")
+    batch_parser.add_argument(
+        "--quiet", "-q", action="store_true",
+        help="Suppress per-file success lines; failures and the summary remain.")
+    batch_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     edit_parser = subparsers.add_parser(
         "edit", help="Propose changes to an existing netlist using an AI provider.")
     edit_inputs = edit_parser
@@ -198,7 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument(
         "topic",
         nargs="?",
-        choices=("generate", "render", "export", "edit", "bom", "validate", "erc", "symbols", "config"),
+        choices=("generate", "render", "export", "batch", "edit", "bom", "validate", "erc", "symbols", "config"),
     )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
@@ -285,6 +332,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             parser.print_help()
         return 0
+
+    if args.command == "batch":
+        return _run_batch(args)
 
     if args.command in ("generate", "render", "export", "bom", "validate", "erc"):
         return _run_direct(args, parser)
@@ -590,6 +640,60 @@ def _run_export(args: argparse.Namespace) -> int:
         for diagnostic in result.diagnostics:
             print(f"Warning: {diagnostic.message}", file=sys.stderr)
     return 0
+
+
+def _run_batch(args: argparse.Namespace) -> int:
+    from circuitgen._batch import run_batch
+
+    try:
+        result = run_batch(
+            args.paths,
+            out_dir=args.out_dir,
+            output_format=args.format,
+            recursive=args.recursive,
+            validate_only=args.validate_only,
+            fail_fast=args.fail_fast,
+            overwrite=args.force,
+            color=args.color,
+            optimize=args.optimize,
+            reference_net=args.reference_net,
+        )
+    except ValueError as exc:
+        # Batch-level option errors (bad format/option combination, output
+        # directory is a file) fail before any input is processed.
+        if args.json:
+            print(json.dumps({
+                "ok": False,
+                "validate_only": args.validate_only,
+                "format": args.format,
+                "output_dir": None if args.validate_only else args.out_dir,
+                "error": str(exc),
+                "summary": {"succeeded": 0, "failed": 0, "skipped": 0, "total": 0},
+                "results": [],
+            }, indent=2))
+        else:
+            print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(result.as_dict(), indent=2))
+        return result.exit_code
+
+    for item in result.items:
+        if item.status == "ok":
+            if not args.quiet:
+                destination = f" -> {item.output}" if item.output else ""
+                print(f"OK {item.input}{destination}")
+        elif item.status == "failed":
+            print(f"FAILED {item.input}: {item.error}")
+        else:
+            print(f"SKIPPED {item.input}: {item.error}")
+        if not args.quiet or item.status != "ok":
+            for diagnostic in item.diagnostics:
+                print(f"  {diagnostic}")
+    print(f"Summary: {result.succeeded} succeeded, {result.failed} failed, "
+          f"{result.skipped} skipped ({len(result.items)} total).")
+    return result.exit_code
 
 
 def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
