@@ -67,7 +67,7 @@ Choose **Render** to draw an existing JSON netlist. This uses the local schemati
 - **Open JSON file:** choose an existing netlist on disk. You can type its path or use the file browser.
 - **Paste JSON:** enter the netlist directly in the editor. This is useful for a small netlist or one copied from another tool.
 
-Set the output directory, filename, and **Export format**, then select **Render schematic**. Images render and save directly. JSON, KiCad, and SPICE open the [export options](#interactive-export) for the validated netlist.
+Set the output directory, filename, and **Export format**, then select **Render schematic**. Images render and save directly. JSON, HTML, KiCad, and SPICE open the [export options](#interactive-export) for the validated netlist.
 
 After rendering, choose **Open schematic**, **View netlist**, **Render another**, or **Back to home**. If **Open schematic** cannot launch a viewer, the file remains saved at the displayed path.
 
@@ -87,13 +87,13 @@ The review screen also opens after generation. To open it for existing JSON, sel
 
 ## Interactive export
 
-The interactive CLI can export SVG, PNG, PDF, JSON, KiCad, and SPICE. See the [export guide](./exports.md) for component support and format-specific options.
+The interactive CLI can export SVG, PNG, PDF, JSON, HTML, KiCad, and SPICE. The HTML export is a standalone design report with the embedded schematic, component and BOM tables, electrical-check findings, and net list; it uses the saved schematic preferences for the embedded drawing and the default report title. See the [export guide](./exports.md) for component support and format-specific options.
 
-Set **Settings → Output → Default export format** to SVG, PNG, PDF, JSON, KiCad (`.kicad_sch`), or SPICE (`.cir`). **Generate** and both **Render** input methods preselect this format and list it first. Selecting a different format updates the suggested filename extension for this operation only. A manually entered extension must match the selection.
+Set **Settings → Output → Default export format** to SVG, PNG, PDF, JSON, HTML (`.html`), KiCad (`.kicad_sch`), or SPICE (`.cir`). **Generate** and both **Render** input methods preselect this format and list it first. Selecting a different format updates the suggested filename extension for this operation only. A manually entered extension must match the selection.
 
 Image exports use the schematic preferences, auto-open, and optional JSON sidecar settings. Choose **Export as...** from the saved schematic screen to export the original netlist again.
 
-For JSON, KiCad, and SPICE, review the destination and select **Save export**. Use a different path from the input JSON file. For SPICE, enter the reference net for node `0` or leave it blank for a connected ground symbol. Enter a small-signal phase in degrees for each AC voltage source.
+For JSON, HTML, KiCad, and SPICE, review the destination and select **Save export**. Use a different path from the input JSON file. For SPICE, enter the reference net for node `0` or leave it blank for a connected ground symbol. Enter a small-signal phase in degrees for each AC voltage source.
 
 Review any diagnostics and adjust the options or explicitly choose another format to retry with the same netlist. Press **Esc** to return without saving.
 
@@ -142,7 +142,7 @@ circuit generate "A 9 V battery connected to an LED through a resistor." --provi
 | `DESCRIPTION` | Required circuit description, unless `--stdin` is used. |
 | `--provider ID` | Provider ID. Required unless saved in Settings. |
 | `--model ID` | Exact model ID available to your key. Required unless saved in Settings. |
-| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory. The saved image format applies, or SVG if the default is JSON, KiCad, or SPICE. |
+| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory. The saved image format applies, or SVG if the default is JSON, HTML, KiCad, or SPICE. |
 | `--force` | Replace an existing output file without stopping for confirmation. Without this flag, an existing file causes an error. |
 | `--stdin` | Read the description from standard input instead of the positional description. These input forms cannot be used together. |
 | `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#CC0000"`. Saved component, wire, and text color overrides still apply. |
@@ -166,7 +166,7 @@ circuit render led.json -o led.pdf
 | Argument or flag | Meaning |
 | --- | --- |
 | `FILE` | JSON netlist file, required unless `--stdin` is used. |
-| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, using the saved image format or SVG if the default is JSON, KiCad, or SPICE. `.svg`, `.png`, or `.pdf` selects the output type. |
+| `-o FILE`, `--output FILE` | Output path. If omitted, uses `circuit.<format>` in the current directory, using the saved image format or SVG if the default is JSON, HTML, KiCad, or SPICE. `.svg`, `.png`, or `.pdf` selects the output type. |
 | `--force` | Replace an existing output file. Otherwise, the command stops with an error if the path already exists. |
 | `--stdin` | Read JSON from standard input instead of a file path. These input forms cannot be used together. |
 | `--color HEX` | Set the default six-digit hexadecimal ink color. Quote the value, for example `--color "#3366AA"`. Saved component, wire, and text color overrides still apply. |
@@ -189,6 +189,7 @@ Use `circuit export` to save a netlist in any supported format. Download the LED
 ```sh
 circuit export led.json -o led.kicad_sch
 circuit export led.json -o copy.json
+circuit export led.json -o led.html --title "LED driver" --series E24
 circuit export rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0 --json
 circuit export led.json --format svg -o figure --color "#336699"
 ```
@@ -203,12 +204,14 @@ Review the saved JSON before exporting the same circuit to other formats. Only t
 
 | Option | Behavior |
 | --- | --- |
-| `-o FILE`, `--output FILE` | Required. The suffix selects `.json`, `.kicad_sch`, `.cir`, `.svg`, `.png`, or `.pdf`. Missing parent directories are created. |
-| `--format` | Use `json`, `kicad`, `spice`, `svg`, `png`, or `pdf`. Required for extensionless files. An existing suffix must agree. |
+| `-o FILE`, `--output FILE` | Required. The suffix selects `.json`, `.html`, `.kicad_sch`, `.cir`, `.svg`, `.png`, or `.pdf`. Missing parent directories are created. |
+| `--format` | Use `json`, `html`, `kicad`, `spice`, `svg`, `png`, or `pdf`. Required for extensionless files. An existing suffix must agree. |
 | `--force` | Allow replacement of an existing file. |
 | `--reference-net NAME` | Select SPICE node 0. Required unless a connected ground marker supplies the reference. |
 | `--ac-phase ID=DEGREES` | Repeat once per AC voltage source for SPICE small-signal analysis. |
-| `--color HEX`, `--optimize` | Set image ink color or enable layout optimization for SVG, PNG, and PDF only. |
+| `--title TEXT` | Set the HTML report title. HTML output only; the title is escaped in the report. |
+| `--series E6/E12/E24/E96` | Add informational preferred-value suggestions to the HTML report BOM. HTML output only. |
+| `--color HEX`, `--optimize` | Set schematic ink color or enable layout optimization for SVG, PNG, PDF, and the schematic embedded in HTML reports. |
 | `--quiet`, `-q` | Suppress routine success output. Warnings and errors still go to stderr. |
 | `--json` | Print a status object to stdout, even with `--quiet`. The file format still comes from the output path or `--format`. |
 

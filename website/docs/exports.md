@@ -1,6 +1,6 @@
 ---
 title: Exports
-description: Export CircuitGen netlists as JSON, editable KiCad schematics, SPICE decks, SVG, PNG, or PDF. Check component support and resolve export errors.
+description: Export CircuitGen netlists as JSON, standalone HTML design reports, editable KiCad schematics, SPICE decks, SVG, PNG, or PDF. Check component support and resolve export errors.
 ---
 
 import Tabs from '@theme/Tabs';
@@ -13,14 +13,14 @@ import TabItem from '@theme/TabItem';
 <div className="docs-tldr">
   <strong>TL;DR</strong>
   <ul>
-    <li><strong>Drawings:</strong> Use SVG, PNG, or PDF for reports and documentation.</li>
+    <li><strong>Drawings:</strong> Use SVG, PNG, or PDF for figures, or HTML for a standalone design report with the schematic, tables, and electrical findings.</li>
     <li><strong>Editable files:</strong> Save JSON to reload a circuit in CircuitGen or export a KiCad schematic to edit its symbols and wires.</li>
     <li><strong>Simulation:</strong> Select a reference net and supply a phase for each AC source. Run the exported deck in an external simulator.</li>
     <li><strong>Offline use:</strong> Run <code>circuit export</code> on a JSON file or call <code>export_netlist()</code> with a Python dictionary.</li>
   </ul>
 </div>
 
-CircuitGen supports six export formats. JSON, KiCad, and SPICE exports use existing netlists and do not require an AI provider.
+CircuitGen supports seven export formats. JSON, HTML, KiCad, and SPICE exports use existing netlists and do not require an AI provider.
 
 ## Choose a format
 
@@ -30,6 +30,7 @@ CircuitGen supports six export formats. JSON, KiCad, and SPICE exports use exist
 | PNG | `.png` | Bitmap image |
 | PDF | `.pdf` | Document containing a rasterized schematic |
 | JSON | `.json` | CircuitGen components, values, optional pin declarations, and nets |
+| HTML | `.html` | Standalone design report: embedded schematic, component and BOM tables, electrical-check findings, and net list |
 | KiCad | `.kicad_sch` | Editable single-sheet schematic with embedded symbols |
 | SPICE | `.cir` | Device statements and numbered nodes for external analysis |
 
@@ -37,12 +38,12 @@ CircuitGen reads [JSON netlists](/netlists.md). Keep the source JSON to regenera
 
 ## Export a circuit
 
-Choose an interface below to export an existing netlist. JSON, KiCad, and SPICE exports do not require an AI provider.
+Choose an interface below to export an existing netlist. JSON, HTML, KiCad, and SPICE exports do not require an AI provider.
 
 <Tabs defaultValue="command" groupId="export-interface">
 <TabItem value="command" label="Direct commands">
 
-Download the [RC low-pass filter](./examples.md#rc-low-pass-filter) and open a terminal in the download folder. The example uses all six formats.
+Download the [RC low-pass filter](./examples.md#rc-low-pass-filter) and open a terminal in the download folder. The example uses all seven formats.
 
 ```sh
 circuit validate rc_low_pass.json
@@ -50,6 +51,7 @@ circuit export rc_low_pass.json -o filter.svg
 circuit export rc_low_pass.json -o filter.png
 circuit export rc_low_pass.json -o filter.pdf
 circuit export rc_low_pass.json -o filter.json
+circuit export rc_low_pass.json -o filter.html --title "RC low-pass filter" --series E24
 circuit export rc_low_pass.json -o filter.kicad_sch
 circuit export rc_low_pass.json -o filter.cir --reference-net RETURN --ac-phase V1=0
 ```
@@ -61,7 +63,7 @@ See the [CLI reference](/command-line.md#export-a-netlist) for provider input an
 </TabItem>
 <TabItem value="interactive" label="Interactive CLI">
 
-Choose **Generate** or **Render** and select **Export format**. The first choice is the default from **Settings → Output**. Changing the selection for one file leaves the saved default unchanged. For JSON, KiCad, or SPICE, check the destination and select **Save export**.
+Choose **Generate** or **Render** and select **Export format**. The first choice is the default from **Settings → Output**. Changing the selection for one file leaves the saved default unchanged. For JSON, HTML, KiCad, or SPICE, check the destination and select **Save export**.
 
 See the [CLI reference](/command-line.md#interactive-export) for the complete workflow.
 
@@ -69,10 +71,14 @@ See the [CLI reference](/command-line.md#interactive-export) for the complete wo
 <TabItem value="python" label="Python">
 
 ```python
-from circuitgen import SpiceOptions, encode_netlist, export_netlist, load_netlist
+from circuitgen import ReportOptions, SpiceOptions, encode_netlist, export_netlist, load_netlist
 
 data = load_netlist("rc_low_pass.json")
 sheet = export_netlist(data, output="editable.kicad_sch")
+report = export_netlist(
+    data, output="filter.html",
+    report=ReportOptions(title="RC low-pass filter", series="E24"),
+)
 deck = encode_netlist(
     data,
     output_format="spice",
@@ -95,14 +101,14 @@ For AI input, review the dictionary returned by `generate_netlist()` before expo
 
 Open the [Playground](https://circuitgen.vercel.app/playground), load a built-in example or import a UTF-8 JSON file, and select **Render**. Downloads require an up-to-date preview. The menu groups KiCad with schematics and SPICE with netlists.
 
-Image [appearance settings](./customization.md) affect SVG, PNG, and PDF. Engineering files use circuit data independently of preview colors and zoom.
+Image [appearance settings](./customization.md) affect SVG, PNG, PDF, and the schematic embedded in HTML reports. Engineering files use circuit data independently of preview colors and zoom.
 
 </TabItem>
 </Tabs>
 
 ## Component support
 
-JSON preserves structurally valid netlists, including custom components with explicit pins. Images use the [symbol catalog](/components.md) and require a layout that CircuitGen can draw. KiCad and SPICE support specific component types.
+JSON preserves structurally valid netlists, including custom components with explicit pins. Images and HTML reports use the [symbol catalog](/components.md) and require a layout that CircuitGen can draw. KiCad and SPICE support specific component types.
 
 | CircuitGen type | KiCad | SPICE |
 | --- | --- | --- |
@@ -116,6 +122,12 @@ JSON preserves structurally valid netlists, including custom components with exp
 | `arduino_uno` and custom components | Generic embedded symbols with named pins | Requires a subcircuit binding |
 
 KiCad export uses the validated netlist and requires a layout CircuitGen can route. Unsupported parts stop SPICE export.
+
+### HTML design report
+
+The `.html` report is a single self-contained file for review, archiving, or sharing. It embeds the schematic as inline SVG and adds a component table with pin connections, a bill of materials (physical items, unknown-status parts, and excluded ideal or virtual elements, with original values preserved), the electrical rule check findings, and a net list. It contains no scripts and loads no external assets, so it opens offline; user-supplied text such as the title, component values, and part metadata is escaped. Output is deterministic and embeds no timestamp.
+
+Set the heading with `--title` or `ReportOptions(title=...)`, and add informational preferred-value suggestions to the BOM with `--series E6|E12|E24|E96` or `ReportOptions(series=...)`. In Python, `PartMetadata` can be supplied per component reference through `ReportOptions(metadata=...)`, and `html_report()` returns the same document as a string without writing a file. `--color` and `--optimize` (or `image=ImageOptions(...)`) style the embedded schematic. Electrical findings are conservative checks, not simulation or a safety guarantee.
 
 ### KiCad
 
@@ -170,6 +182,7 @@ CircuitGen writes `.include` references to the deck. Make the libraries availabl
 | `unsupported_component` or `missing_model` | Supply a compatible library and explicit model binding, or keep JSON if the part has no simulation model. |
 | `missing_field` or `invalid_reference` | Check the reference net and the phase of every AC source. |
 | `invalid_value` | Check the quantity and unit for the component type. |
+| `invalid_option` | Match options to the format: `--title`/`--series` and `ReportOptions` require HTML, SPICE options require SPICE, and image options require an image or HTML. |
 
 In Python, catch `ExportError` and inspect `exc.diagnostic`. For machine-readable CLI output, add `--json`. The file format still comes from the output path or `--format`.
 

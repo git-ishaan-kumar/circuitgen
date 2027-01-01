@@ -106,8 +106,9 @@ Returns a validated netlist dictionary without rendering or saving a schematic. 
 
 ```python
 export_netlist(data, *, output, output_format=None, overwrite=False,
-               image=None, spice=None) -> ExportResult
-encode_netlist(data, *, output_format, image=None, spice=None) -> ExportResult
+               image=None, spice=None, report=None) -> ExportResult
+encode_netlist(data, *, output_format, image=None, spice=None,
+               report=None) -> ExportResult
 ```
 
 Both functions validate a netlist dictionary. File export infers the format from the suffix and writes atomically. An explicit format must match any supplied suffix. In-memory encoding requires a format. See [format limits and examples](/docs/python#export-a-netlist).
@@ -116,6 +117,7 @@ Both functions validate a netlist dictionary. File export infers the format from
 |---|---|---|
 | `svg`, `png`, `pdf` | `.svg`, `.png`, `.pdf` | `image=ImageOptions(optimize=False, color="#000000", style=None)` accepts an optional `SchematicStyle`. |
 | `json`, `kicad` | `.json`, `.kicad_sch` | No format-specific options. |
+| `html` | `.html` | `report=ReportOptions(title="CircuitGen design report", series=None, metadata=None)` sets the report heading and BOM suggestions/metadata. `image=ImageOptions(...)` styles the embedded schematic. |
 | `spice` | `.cir` | `spice=SpiceOptions(reference_net=None, ac_phase_degrees={})` maps source IDs to phase angles. |
 
 `ExportResult` contains `output_format`, `content` (bytes for PNG and PDF, text otherwise), `output_path` (a `Path` or `None`), a tuple of `diagnostics`, and the `device_map` and `net_map` dictionaries for exported names.
@@ -333,6 +335,25 @@ bom(
 `metadata` maps component references to optional `PartMetadata`. Parts are grouped only when an explicit manufacturer and part number, value, pins, and supplied specifications match. `series` can be `"E6"`, `"E12"`, `"E24"`, or `"E96"`; suggestions are informational and do not modify the netlist.
 
 The returned `BomResult` contains `items`, `unknown`, and `excluded` rows. Use `bom_table()`, `bom_csv()`, or `bom_json()` to serialize it. CSV output includes spreadsheet formula-injection protection for untrusted text.
+
+### `html_report()` {#html-report}
+
+Build a standalone HTML design report from a structurally valid netlist, offline. The returned document embeds the schematic as inline SVG plus component, bill-of-materials, electrical-check, and net tables. It contains no scripts and loads no external assets; user-supplied text is escaped and no timestamp is embedded.
+
+```python
+html_report(
+    netlist: dict[str, Any],
+    *,
+    title: str = "CircuitGen design report",
+    series: str | None = None,
+    metadata: Mapping[str, PartMetadata] | None = None,
+    optimize: bool = False,
+    color: str = "#000000",
+    style: SchematicStyle | None = None,
+) -> str
+```
+
+`series` and `metadata` feed the report's bill of materials as in [`bom()`](#bom). `optimize`, `color`, and `style` control the embedded schematic. An invalid or undrawable netlist raises `CircuitError`; an invalid title, series, metadata, or color raises `ValueError`. The same report is available as the `html` [export format](#export-netlist) with `report=ReportOptions(title=..., series=..., metadata=...)`.
 
 ### `check_electrical_rules()` {#check-electrical-rules}
 

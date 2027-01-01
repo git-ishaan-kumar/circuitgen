@@ -32,7 +32,7 @@ CircuitGen is a Python library and CLI for generating circuit schematics from te
 - **Offline Netlist Tools**
   > Render JSON netlists, run electrical rule checks, and build a bill of materials without an API key.
 - **Flexible Export**
-  > Save schematic images, reusable JSON netlists, editable KiCad schematics, or SPICE netlists.
+  > Save schematic images, reusable JSON netlists, standalone HTML design reports, editable KiCad schematics, or SPICE netlists.
 
 ## Installation
 
@@ -110,6 +110,7 @@ Run a single operation from a shell or script. These examples use the LED netlis
 ```sh
 circuit validate examples/led.json
 circuit export examples/led.json -o led.svg
+circuit export examples/led.json -o led.html --title "LED driver"
 circuit bom examples/led.json
 ```
 
@@ -132,6 +133,7 @@ This example works offline. To create a schematic from text, use [`generate()`](
 
 - **SVG, PNG, and PDF** for schematic drawings.
 - **JSON** to keep or reuse a CircuitGen netlist.
+- **HTML** for a standalone design report with the embedded schematic, component and BOM tables, electrical-check findings, and net list. It loads no external assets.
 - **KiCad** to open and edit a schematic in KiCad.
 - **SPICE** to use the circuit in an external simulator. Add analysis commands before running it.
 

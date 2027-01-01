@@ -23,16 +23,17 @@ def data():
 def test_capabilities_keep_image_contract():
     assert export.OUTPUT_FORMATS == ("svg", "png", "pdf")
     assert tuple(f.name for f in dispatch.FORMATS if f.can_export) == (
-        *export.OUTPUT_FORMATS, "json", "kicad", "spice")
+        *export.OUTPUT_FORMATS, "json", "html", "kicad", "spice")
     assert len({f.extension for f in dispatch.FORMATS}) == len(dispatch.FORMATS)
     assert resolve_format("svg").media_type == "image/svg+xml"
+    assert resolve_format("html").media_type == "text/html"
     with pytest.raises(ValueError):
         export.normalize_format("json")
 
 
 @pytest.mark.parametrize("name, suffix", [
     ("svg", ".svg"), ("png", ".png"), ("pdf", ".pdf"),
-    ("json", ".json"), ("kicad", ".kicad_sch"), ("spice", ".cir"),
+    ("json", ".json"), ("html", ".html"), ("kicad", ".kicad_sch"), ("spice", ".cir"),
 ])
 def test_detection(name, suffix):
     filename = Path("layout.v2" + suffix.upper())

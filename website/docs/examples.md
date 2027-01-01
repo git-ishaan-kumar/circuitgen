@@ -18,7 +18,7 @@ Validation checks the netlist and available electrical rules. It does not simula
 
 You can also load and render these built-in circuits in the [CircuitGen Playground](https://circuitgen.vercel.app/playground), an interactive JSON netlist editor and schematic renderer.
 
-The [export guide](./exports.md#export-a-circuit) uses `rc_low_pass.json` for all six formats. The LED example supports KiCad but needs a device model for SPICE.
+The [export guide](./exports.md#export-a-circuit) uses `rc_low_pass.json` for all seven formats. The LED example supports KiCad but needs a device model for SPICE.
 
 ## Battery, resistor, and LED
 

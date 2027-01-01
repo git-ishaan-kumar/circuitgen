@@ -700,7 +700,7 @@ class RenderSuccessScreen(Screen[None]):
                         MenuItem("open", "Open schematic", "Open in the default viewer"),
                         MenuItem("view_netlist", "View netlist", "Inspect the rendered JSON netlist"),
                         MenuItem("bom", "View bill of materials", "Review physical, unknown, and excluded parts"),
-                        MenuItem("export", "Export as...", "Choose an image, JSON, KiCad or SPICE file"),
+                        MenuItem("export", "Export as...", "Choose an image, JSON, HTML, KiCad or SPICE file"),
                         MenuItem("render_another", f"{workflow} another", ""),
                         MenuItem("home", "Back to home", "Return to the main menu"),
                     ],

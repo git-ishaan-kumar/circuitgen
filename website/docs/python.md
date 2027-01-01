@@ -204,6 +204,27 @@ Ideal sources and virtual components appear in `excluded`. Ambiguous batteries a
 
 Preferred-value suggestions are optional. For supported positive resistor, capacitor, and inductor values, CircuitGen reports the nearest value in E6, E12, E24, or E96 and the signed percentage difference. A tie selects the lower value. Suggestions leave the input unchanged. Check component ratings and the resulting circuit behavior before using a suggested value.
 
+## Build a standalone HTML design report with `html_report()`
+
+`html_report()` validates a netlist offline and returns one self-contained HTML document as a string: the schematic embedded as inline SVG, a component table with pin connections, the bill of materials, electrical rule check findings, and a net list. It contains no scripts and loads no external assets, so the saved file opens offline. User-supplied text (title, component values, part metadata) is escaped, and the output is deterministic with no embedded timestamp.
+
+```python
+from circuitgen import PartMetadata, html_report, load_netlist
+
+netlist = load_netlist("led.json")
+document = html_report(
+    netlist,
+    title="LED driver",
+    series="E24",
+    metadata={"R1": PartMetadata(manufacturer="Acme", part_number="R-360")},
+    color="#336699",
+)
+with open("led.html", "w", encoding="utf-8") as output:
+    output.write(document)
+```
+
+`series` and `metadata` feed the report's BOM as in `bom()`; `optimize`, `color`, and `style` control the embedded schematic as in `render()`. An invalid or undrawable netlist raises `CircuitError`; invalid options raise `ValueError`. To write the file through the export pipeline instead, use `export_netlist(netlist, output="led.html", report=ReportOptions(title="LED driver", series="E24"))`. Electrical findings in the report are conservative checks, not simulation or a safety guarantee.
+
 ## Work with `CircuitResult`
 
 `generate()` and `from_netlist()` both return a `CircuitResult`. You can use it after saving a file or keep it for another export.
@@ -236,7 +257,7 @@ Use `export_netlist()` to write a netlist in a selected format or `encode_netlis
 The following example uses `led.json` and the [RC low-pass filter](/docs/examples#rc-low-pass-filter). It runs offline.
 
 ```python
-from circuitgen import SpiceOptions, encode_netlist, export_netlist, load_netlist
+from circuitgen import ReportOptions, SpiceOptions, encode_netlist, export_netlist, load_netlist
 
 led = load_netlist("led.json")
 sheet = export_netlist(led, output="led.kicad_sch")
@@ -248,17 +269,22 @@ deck = export_netlist(
     rc, output="filter.cir",
     spice=SpiceOptions(reference_net="RETURN", ac_phase_degrees={"V1": 0}),
 )
+report = export_netlist(
+    rc, output="filter.html",
+    report=ReportOptions(title="RC low-pass filter", series="E24"),
+)
 print(deck.net_map)
 ```
 
 - **JSON:** Preserves supplied component values, connections, and explicit pin lists. Structural validation runs without drawing the circuit.
 - **KiCad:** Creates an editable single-sheet schematic with embedded symbols. See the [export guide](./exports.md#component-support) for supported parts and pin numbering. Embedded symbols use passive electrical pin types, and KiCad may report library registration warnings. Review package pinouts and assign footprints separately.
 - **SPICE:** Exports ideal passives and sources, and supports explicit model bindings for other parts. See the [SPICE export guide](./exports.md#spice) for reference nodes, AC phase, and external models. Export does not run a simulator or add analysis commands.
-- **Images:** Use `image=ImageOptions(color="#336699", optimize=True)` for SVG, PNG, or PDF. Import `ImageOptions` from `circuitgen`.
+- **HTML:** Writes a standalone design report. Use `report=ReportOptions(title=..., series=..., metadata=...)` for the heading and BOM, or call `html_report()` for the document as a string. See [the HTML report guide](./exports.md#html-design-report).
+- **Images:** Use `image=ImageOptions(color="#336699", optimize=True)` for SVG, PNG, PDF, or the schematic embedded in an HTML report. Import `ImageOptions` from `circuitgen`.
 
 Existing files require `overwrite=True`. Unsupported components raise `ExportError` with a structured `diagnostic`. Inspect successful exports with `result.diagnostics`. Use `validate()` separately for electrical findings. See the [export API](/api#export-netlist) for return types and options.
 
-`CircuitResult.save()` writes images. For JSON, KiCad, or SPICE, pass `result.netlist` to `export_netlist()`. Use `load_netlist()` directly to export the original file without rendering first. See the [export guide](./exports.md) for development setup and component support.
+`CircuitResult.save()` writes images. For JSON, HTML, KiCad, or SPICE, pass `result.netlist` to `export_netlist()`. Use `load_netlist()` directly to export the original file without rendering first. See the [export guide](./exports.md) for development setup and component support.
 
 ## Render schematics with `render()`
 

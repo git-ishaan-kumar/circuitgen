@@ -319,7 +319,7 @@ def test_schematic_color_grid_and_hex_entry(settings_env):
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("name", ["svg", "png", "pdf", "json", "kicad", "spice"])
+@pytest.mark.parametrize("name", ["svg", "png", "pdf", "json", "html", "kicad", "spice"])
 def test_export_format_round_trip(settings_env, name):
     ConfigService.save(AppConfig(output_format=name))
     assert ConfigService.load(force_reload=True).output_format == name
@@ -339,7 +339,7 @@ def test_default_export_format_menu(settings_env):
             menu = app.screen.query_one(SelectableMenu)
             assert menu.selected_index == 0
             assert menu.items[0].label == "KiCad (.kicad_sch) (default)"
-            assert {item.key for item in menu.items} == {"svg", "png", "pdf", "json", "spice", "kicad"}
+            assert {item.key for item in menu.items} == {"svg", "png", "pdf", "json", "html", "spice", "kicad"}
             await select(pilot, app, "pdf")
             await select(pilot, app, "cancel")
             assert ConfigService.load(force_reload=True).output_format == "kicad"

@@ -154,7 +154,9 @@ class ExportScreen(Screen[None]):
         except (ValueError, RuntimeError, OSError):
             self.set_status("Enter a valid output folder and filename.")
             return
-        image = ImageOptions(style=self.config.schematic_style()) if target.image else None
+        # Image preferences also style the schematic embedded in an HTML report.
+        image = (ImageOptions(style=self.config.schematic_style())
+                 if target.image or target.name == "html" else None)
         encode = partial(encode_netlist, self.data, output_format=target.name,
                          spice=spice, image=image)
         targets = [dest, sidecar] if sidecar is not None else [dest]

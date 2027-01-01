@@ -19,7 +19,7 @@ FILTER = "examples/rc_low_pass.json"
 
 
 @pytest.mark.parametrize("name, suffix", [
-    ("json", "json"), ("kicad", "kicad_sch"), ("spice", "cir"),
+    ("json", "json"), ("html", "html"), ("kicad", "kicad_sch"), ("spice", "cir"),
     ("svg", "svg"), ("png", "png"), ("pdf", "pdf"),
 ])
 def test_offline_file_and_memory_exports(name, suffix, tmp_path, capsys):

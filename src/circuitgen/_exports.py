@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Literal, Mapping
 
+from ._bom import PartMetadata
+from ._html_report import DEFAULT_TITLE, validate_series, validate_title
 from ._netlist_json import format_json
 from ._output import write_atomic
 from .colors import normalize_color
@@ -73,11 +75,27 @@ class SpiceOptions:
 
 
 @dataclass(frozen=True)
+class ReportOptions:
+    """Options for the standalone HTML design report.
+
+    ``metadata`` supplies optional per-reference part information for the
+    report's bill of materials, keyed by component reference. ``series``
+    adds informational preferred-value suggestions (E6, E12, E24, or E96).
+    Schematic appearance is controlled separately with ImageOptions.
+    """
+
+    title: str = DEFAULT_TITLE
+    series: str | None = None
+    metadata: Mapping[str, PartMetadata] | None = None
+
+
+@dataclass(frozen=True)
 class ExportInput:
     # Keep the original values and explicit pin declarations alongside connectivity.
     data: dict[str, Any]
     model: CircuitModel
     spice: SpiceOptions | None = None
+    report: ReportOptions | None = None
 
 
 @dataclass(frozen=True)
@@ -107,6 +125,12 @@ def _json(source: ExportInput, name: str, options: ImageOptions | None) -> Expor
     return ExportResult(name, format_json(source.data))
 
 
+def _html(source: ExportInput, name: str, options: ImageOptions | None) -> ExportResult:
+    from ._html_report import serialize
+
+    return serialize(source, options)
+
+
 def _spice(source: ExportInput, name: str, options: ImageOptions | None) -> ExportResult:
     from ._spice import serialize
 
@@ -126,6 +150,7 @@ FORMATS = (
     *(Format(name, f".{name}", _IMAGE_TYPES[name], image=True, encoder=_image)
       for name in OUTPUT_FORMATS),
     Format("json", ".json", "application/json", encoder=_json),
+    Format("html", ".html", "text/html", encoder=_html),
     Format("kicad", ".kicad_sch", "application/octet-stream", encoder=_kicad),
     Format("spice", ".cir", "application/octet-stream", encoder=_spice),
 )
@@ -157,13 +182,32 @@ def resolve_format(output_format: str | None = None, output: Path | None = None)
 
 
 def check_options(target: Format, image: ImageOptions | None,
-                  spice: SpiceOptions | None) -> ImageOptions | None:
+                  spice: SpiceOptions | None,
+                  report: ReportOptions | None = None,
+                  ) -> tuple[ImageOptions | None, ReportOptions | None]:
     """Reject incompatible settings before drawing or requesting an AI draft."""
     if spice is not None and (target.name != "spice" or not isinstance(spice, SpiceOptions)):
         raise ExportError(ExportDiagnostic("invalid_option", "SpiceOptions require SPICE output."))
+    if report is not None and (target.name != "html" or not isinstance(report, ReportOptions)):
+        raise ExportError(ExportDiagnostic("invalid_option", "ReportOptions require HTML output."))
+    if report is not None:
+        if report.metadata is not None and not isinstance(report.metadata, Mapping):
+            raise ExportError(ExportDiagnostic(
+                "invalid_option", "Report metadata must be a mapping by component reference.",
+                field="metadata"))
+        for field, validate, value in (
+            ("title", validate_title, report.title),
+            ("series", validate_series, report.series),
+        ):
+            try:
+                report = replace(report, **{field: validate(value)})
+            except ValueError as exc:
+                raise ExportError(
+                    ExportDiagnostic("invalid_option", str(exc), field=field)) from exc
     if image is not None and not isinstance(image, ImageOptions):
         raise ExportError(ExportDiagnostic("invalid_option", "Expected ImageOptions."))
-    if image is not None and not target.image:
+    # Image options also style the schematic embedded in an HTML report.
+    if image is not None and not target.image and target.name != "html":
         raise ExportError(ExportDiagnostic(
             "invalid_option", f"Image options do not apply to {target.name}."))
     if image is not None:
@@ -178,15 +222,16 @@ def check_options(target: Format, image: ImageOptions | None,
     if target.encoder is None:
         raise ExportError(ExportDiagnostic(
             "unsupported_format", f"Export to {target.name} is unavailable."))
-    return image
+    return image, report
 
 
 def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
-            spice: SpiceOptions | None) -> ExportResult:
-    image = check_options(target, image, spice)
+            spice: SpiceOptions | None,
+            report: ReportOptions | None = None) -> ExportResult:
+    image, report = check_options(target, image, spice, report)
     assert target.encoder is not None
     try:
-        source = ExportInput(data, validate_model(data), spice)
+        source = ExportInput(data, validate_model(data), spice, report)
     except CircuitError as exc:
         raise ExportError(ExportDiagnostic("invalid_netlist", str(exc))) from exc
     try:
@@ -203,9 +248,15 @@ def _encode(data: dict[str, Any], target: Format, image: ImageOptions | None,
 
 def encode_netlist(data: dict[str, Any], *, output_format: str,
                    image: ImageOptions | None = None,
-                   spice: SpiceOptions | None = None) -> ExportResult:
-    """Encode a netlist dictionary in memory. Raise ExportError on failure."""
-    return _encode(data, resolve_format(output_format), image, spice)
+                   spice: SpiceOptions | None = None,
+                   report: ReportOptions | None = None) -> ExportResult:
+    """Encode a netlist dictionary in memory. Raise ExportError on failure.
+
+    ImageOptions apply to image formats and to the schematic embedded in
+    an HTML report. SpiceOptions require SPICE output and ReportOptions
+    require HTML output.
+    """
+    return _encode(data, resolve_format(output_format), image, spice, report)
 
 
 def resolve_output(output: str | Path, output_format: str | None, overwrite: bool) -> tuple[Path, Format]:
@@ -229,14 +280,15 @@ def resolve_output(output: str | Path, output_format: str | None, overwrite: boo
 def export_netlist(data: dict[str, Any], *, output: str | Path,
                    output_format: str | None = None, overwrite: bool = False,
                    image: ImageOptions | None = None,
-                   spice: SpiceOptions | None = None) -> ExportResult:
+                   spice: SpiceOptions | None = None,
+                   report: ReportOptions | None = None) -> ExportResult:
     """Export a validated dictionary atomically, inferring the format from the suffix.
 
     Use output_format for an extensionless path. Existing files require
     overwrite=True. ExportError.diagnostic describes a failed export.
     """
     path, target = resolve_output(output, output_format, overwrite)
-    result = _encode(data, target, image, spice)
+    result = _encode(data, target, image, spice, report)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:

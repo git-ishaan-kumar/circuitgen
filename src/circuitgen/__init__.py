@@ -13,6 +13,7 @@ from .api import (
     edit,
     from_netlist,
     generate,
+    html_report,
     list_providers,
     list_symbols,
     render,
@@ -23,8 +24,8 @@ from .ai import (ClarificationRequired, NetlistGenerationError, ProviderRequestE
                  RequestDecision, RequestDecisionError, decide_request, generate_netlist)
 from .export import SchematicStyle
 from ._exports import (
-    ExportDiagnostic, ExportError, ExportResult, ImageOptions, SpiceModel, SpiceOptions,
-    encode_netlist, export_netlist,
+    ExportDiagnostic, ExportError, ExportResult, ImageOptions, ReportOptions,
+    SpiceModel, SpiceOptions, encode_netlist, export_netlist,
 )
 from ._netlist_json import load_netlist
 from ._edit import EditChange, EditProposalError, EditResult, EditValidationError
@@ -50,6 +51,8 @@ __all__ = [
     "ExportError",
     "ExportResult",
     "ImageOptions",
+    "ReportOptions",
+    "html_report",
     "SpiceOptions",
     "SpiceModel",
     "list_providers",

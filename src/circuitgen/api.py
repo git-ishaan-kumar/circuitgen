@@ -9,6 +9,8 @@ from .ai import generate_netlist, list_providers
 from ._netlist_json import load_netlist, parse_json
 from ._edit import EditResult, propose_edit
 from ._bom import BomResult, PartMetadata, build_bom
+from ._html_report import DEFAULT_TITLE, build_html_report
+from .colors import normalize_color
 from .erc import ERCReport, check_model
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic, normalize_format
@@ -126,6 +128,37 @@ def bom(
     suggestions are informational and never modify the supplied netlist.
     """
     return build_bom(netlist, metadata=metadata, series=series)
+
+
+def html_report(
+    netlist: dict[str, Any],
+    *,
+    title: str = DEFAULT_TITLE,
+    series: str | None = None,
+    metadata: Mapping[str, PartMetadata] | None = None,
+    optimize: bool = False,
+    color: str = "#000000",
+    style: SchematicStyle | None = None,
+) -> str:
+    """Build a standalone HTML design report from a netlist, offline.
+
+    The single returned document embeds the schematic as inline SVG plus
+    component, bill-of-materials, electrical-check, and net tables. It
+    loads no external assets and contains no scripts; user-supplied text
+    is escaped. ``series`` and ``metadata`` feed the bill of materials as
+    in :func:`bom`. Raises CircuitError for an invalid or undrawable
+    netlist and ValueError for invalid options. To write the report to a
+    file, use ``export_netlist(..., output="report.html")``.
+    """
+    if not isinstance(optimize, bool):
+        raise ValueError("optimize must be a boolean.")
+    if style is not None and not isinstance(style, SchematicStyle):
+        raise ValueError("style must be a SchematicStyle or None.")
+    return build_html_report(
+        netlist, validate_model(netlist), title=title, series=series,
+        metadata=metadata, optimize=optimize, color=normalize_color(color),
+        style=style,
+    )
 
 
 # RENDERING

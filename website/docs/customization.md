@@ -80,7 +80,7 @@ Use the tab for your interface. Output behavior and format precedence are summar
 <Tabs defaultValue="interactive" groupId="customization-interface">
 <TabItem value="interactive" label="Interactive CLI">
 
-1. Run `circuit` and open **Settings → Output**. Choose **Default export format** (SVG, PNG, PDF, JSON, KiCad, or SPICE) and set the default output directory, overwrite confirmation, automatic opening, and JSON sidecar options. See the [export guide](./exports.md) for component support.
+1. Run `circuit` and open **Settings → Output**. Choose **Default export format** (SVG, PNG, PDF, JSON, HTML, KiCad, or SPICE) and set the default output directory, overwrite confirmation, automatic opening, and JSON sidecar options. See the [export guide](./exports.md) for component support.
 2. Open **Settings → Schematic Preferences**. Choose a transparent, white, black, or custom hex background. Set component, wire, and text colors with the color picker or a hex code; choose **Default** to leave a color unchanged. Toggle component ID and value visibility.
 3. Save the settings, then use Generate or Render. Their output directory and filename fields can override the saved folder and name for that schematic. Choosing another format updates the suggested extension for this operation only.
 
@@ -128,7 +128,7 @@ Python uses only the parameters passed to its functions; it does not load CLI Se
 | Interface and call | Format selection | If the format and filename differ |
 | --- | --- | --- |
 | Interactive CLI | Generate and Render preselect the saved default. | A manually entered extension must match the selected format. |
-| `circuit generate` / `circuit render` | Without `-o`, use the saved image format or SVG if the default is JSON, KiCad, or SPICE. | Only `.svg`, `.png`, and `.pdf` are accepted. |
+| `circuit generate` / `circuit render` | Without `-o`, use the saved image format or SVG if the default is JSON, HTML, KiCad, or SPICE. | Only `.svg`, `.png`, and `.pdf` are accepted. |
 | `circuit export` / `export_netlist()` | Infer from the path or specify `--format` / `output_format`. | An explicit format must agree with any extension. |
 | Python `generate()` / `from_netlist()` | A recognized `output` suffix is inferred if `output_format` is omitted; otherwise the default is SVG. An explicit `output_format` takes precedence. | Explicit format controls the data but does not rename the file. For example, `output="led.svg", output_format="pdf"` writes PDF content to a `.svg` filename. |
 | Python `CircuitResult.save()` | A recognized path suffix is inferred if `output_format` is omitted; otherwise the result's current format is used. An explicit format takes precedence. | The filename is not changed. Without a recognized suffix, `save()` uses the result's current format and does not append an extension. |

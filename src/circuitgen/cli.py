@@ -112,10 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
     export_parser = subparsers.add_parser(
-        "export", help="Export a netlist or AI description to an image, JSON, KiCad, or SPICE.",
+        "export", help="Export a netlist or AI description to an image, JSON, HTML report, KiCad, or SPICE.",
         description="Select the format by filename or --format. File and stdin inputs work offline.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=("Examples:\n  circuit export led.json -o led.kicad_sch\n"
+                "  circuit export led.json -o led.html --title \"LED driver\" --series E24\n"
                 "  circuit export --stdin -o copy.json\n"
                 "  circuit export filter.json -o filter.cir --reference-net RETURN --ac-phase V1=0"),
     )
@@ -126,15 +127,18 @@ def build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("--provider", help="AI provider for --description.")
     export_parser.add_argument("--model", help="Exact model ID for --description.")
     export_parser.add_argument("-o", "--output", required=True, help="Destination filename.")
-    export_parser.add_argument("--format", help="svg, png, pdf, json, kicad (.kicad_sch), or spice (.cir).")
+    export_parser.add_argument("--format", help="svg, png, pdf, json, html, kicad (.kicad_sch), or spice (.cir).")
     export_parser.add_argument("--force", action="store_true", help="Replace an existing file.")
     export_parser.add_argument("--reference-net", help="SPICE node 0 (required without a ground marker).")
     export_parser.add_argument("--ac-phase", action="append", metavar="ID=DEGREES",
                                help="SPICE small-signal phase. Repeat for each AC voltage source.")
     export_parser.add_argument("--spice-models", metavar="JSON_FILE",
                                help="Explicit SPICE model bindings and trusted library references.")
-    export_parser.add_argument("--color", help="Image ink color in six-digit hex.")
-    export_parser.add_argument("--optimize", action="store_true", help="Optimize image layout.")
+    export_parser.add_argument("--title", help="HTML report title.")
+    export_parser.add_argument("--series", choices=("E6", "E12", "E24", "E96"),
+                               help="HTML report preferred-value suggestions for its BOM.")
+    export_parser.add_argument("--color", help="Schematic ink color in six-digit hex (images and HTML report).")
+    export_parser.add_argument("--optimize", action="store_true", help="Optimize schematic layout (images and HTML report).")
     export_parser.add_argument("--json", action="store_true", help="Print structured export status to stdout.")
     export_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
     export_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
@@ -149,15 +153,18 @@ def build_parser() -> argparse.ArgumentParser:
     edit_parser.add_argument("--model", help="Exact model ID; required unless saved in Settings.")
     edit_parser.add_argument("-o", "--output",
                              help="Destination filename, or - for JSON on stdout.")
-    edit_parser.add_argument("--format", help="svg, png, pdf, json, kicad, or spice.")
+    edit_parser.add_argument("--format", help="svg, png, pdf, json, html, kicad, or spice.")
     edit_parser.add_argument("--force", action="store_true", help="Replace an existing destination file.")
     edit_parser.add_argument("--reference-net", help="SPICE node 0.")
     edit_parser.add_argument("--ac-phase", action="append", metavar="ID=DEGREES",
                              help="SPICE small-signal phase. Repeat for each AC voltage source.")
     edit_parser.add_argument("--spice-models", metavar="JSON_FILE",
                              help="Explicit SPICE model bindings and trusted library references.")
-    edit_parser.add_argument("--color", help="Image ink color in six-digit hex.")
-    edit_parser.add_argument("--optimize", action="store_true", help="Optimize image layout.")
+    edit_parser.add_argument("--title", help="HTML report title.")
+    edit_parser.add_argument("--series", choices=("E6", "E12", "E24", "E96"),
+                             help="HTML report preferred-value suggestions for its BOM.")
+    edit_parser.add_argument("--color", help="Schematic ink color in six-digit hex (images and HTML report).")
+    edit_parser.add_argument("--optimize", action="store_true", help="Optimize schematic layout (images and HTML report).")
     edit_parser.add_argument("--json", action="store_true", help="Print structured edit status to stdout.")
     edit_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress routine success output.")
     edit_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
@@ -299,7 +306,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.instruction is None:
             if any((args.output, args.provider, args.model, args.json, args.quiet,
                     args.format, args.force, args.reference_net, args.ac_phase,
-                    args.spice_models, args.color, args.optimize)):
+                    args.spice_models, args.color, args.optimize,
+                    args.title, args.series)):
                 parser.error("Edit options require an instruction and an output; use circuit edit FILE to open the editor.")
             return launch_tui(debug_mode=debug_mode, no_color=args.no_color, edit_path=Path(args.input))
         if args.output is None:
@@ -456,8 +464,8 @@ def _spice_model_options(filename: str) -> tuple[dict, tuple[str, ...]]:
             "invalid_option", f"Invalid SPICE binding file: {exc}", field="models")) from exc
 
 
-def _export_options(args: argparse.Namespace) -> tuple[Any, Any]:
-    from circuitgen import ImageOptions, SpiceOptions
+def _export_options(args: argparse.Namespace) -> tuple[Any, Any, Any]:
+    from circuitgen import ImageOptions, ReportOptions, SpiceOptions
 
     image = None
     if args.color is not None or args.optimize:
@@ -466,7 +474,15 @@ def _export_options(args: argparse.Namespace) -> tuple[Any, Any]:
     if args.reference_net is not None or args.ac_phase or args.spice_models:
         models, libraries = _spice_model_options(args.spice_models) if args.spice_models else ({}, ())
         spice = SpiceOptions(args.reference_net, _ac_phases(args.ac_phase or ()), models, libraries)
-    return image, spice
+    report = None
+    if args.title is not None or args.series is not None:
+        from circuitgen._html_report import DEFAULT_TITLE
+
+        report = ReportOptions(
+            title=args.title if args.title is not None else DEFAULT_TITLE,
+            series=args.series,
+        )
+    return image, spice, report
 
 
 def _run_edit(args: argparse.Namespace) -> int:
@@ -477,7 +493,7 @@ def _run_edit(args: argparse.Namespace) -> int:
 
     stream = args.output == "-"
     try:
-        image, spice = _export_options(args)
+        image, spice, report = _export_options(args)
         if stream:
             if args.json or args.force:
                 raise ValueError("--json and --force cannot be used with -o -.")
@@ -489,7 +505,7 @@ def _run_edit(args: argparse.Namespace) -> int:
                 if (source == destination
                         or (destination.exists() and source.is_file() and source.samefile(destination))):
                     raise ValueError("Choose an output file distinct from the input netlist.")
-        check_options(target, image, spice)
+        check_options(target, image, spice, report)
         data = _read_netlist(args)
         config = ConfigService.load()
         provider, model, key = _configured_provider(args, config)
@@ -497,7 +513,7 @@ def _run_edit(args: argparse.Namespace) -> int:
                       timeout=config.request_timeout)
         saved = None if stream else export_netlist(
             result.netlist, output=destination, output_format=target.name, overwrite=args.force,
-            image=image, spice=spice,
+            image=image, spice=spice, report=report,
         )
     except (CircuitError, OSError, ValueError) as exc:
         if args.json and not stream:
@@ -552,15 +568,15 @@ def _run_export(args: argparse.Namespace) -> int:
     try:
         if args.description is None and (args.provider is not None or args.model is not None):
             raise ExportError(ExportDiagnostic("invalid_option", "--provider and --model require --description."))
-        image, spice = _export_options(args)
+        image, spice, report = _export_options(args)
         if args.description is not None:
             _, target = resolve_output(args.output, args.format, args.force)
-            check_options(target, image, spice)
+            check_options(target, image, spice, report)
             data = _generate_draft(args, args.description, ConfigService.load(), actual_model)
         else:
             data = _read_netlist(args)
         result = export_netlist(data, output=args.output, output_format=args.format, overwrite=args.force,
-                                image=image, spice=spice)
+                                image=image, spice=spice, report=report)
     except (CircuitError, OSError, ValueError) as exc:
         if args.json:
             if isinstance(exc, ExportError):
