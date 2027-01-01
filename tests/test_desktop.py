@@ -1527,6 +1527,86 @@ def test_export_formats_and_transparent_preview(window, tmp_path):
     assert spice.read_text(encoding="utf-8").strip().endswith(".end")
 
 
+# Adapted from TheElephantCoder's desktop export regressions in PR #111.
+@pytest.mark.parametrize("suffix", ["csv", "json"])
+def test_bom_dropdown_export(window, tmp_path, monkeypatch, suffix):
+    from PySide6.QtWidgets import QFileDialog
+    from circuitgen import bom, bom_csv, bom_json
+    from circuitgen._netlist_json import parse_json
+
+    assert window.open_file(EXAMPLE)
+    wait_until(lambda: not window.tasks.busy)
+    source = window.workspace.editor.source().replace("360", "470")
+    window.workspace.editor.replace_source(source)
+    actions = [a for a in window.export_menu.actions() if a.text() == f"{suffix.upper()}\t.{suffix}"]
+    actions[-1].trigger()
+    dialog = window.dialogs["BOM"]
+    assert dialog.export_button.text() == f"Export {suffix.upper()}"
+    dialog.series.setCurrentText("E24")
+    expected = bom(parse_json(source), series="E24")
+    assert dialog.result == expected
+    assert any("470" in table.item(row, 3).text()
+               for _, _, _, table in dialog.sections for row in range(table.rowCount()))
+    target = tmp_path / "report"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **kw: (str(target), ""))
+    dialog.export_button.click()
+    wait_until(lambda: not dialog.tasks.busy)
+    encoded = (bom_csv if suffix == "csv" else bom_json)(expected)
+    assert target.with_suffix(f".{suffix}").read_text(encoding="utf-8") == encoded.replace("\r\n", "\n")
+    assert window.path == EXAMPLE
+
+    changed = source.replace("470", "510")
+    window.workspace.editor.replace_source(changed)
+    dialog.export_button.click()
+    assert dialog.result == bom(parse_json(changed), series="E24")
+    assert "Review" in dialog.status.text()
+    assert target.with_suffix(f".{suffix}").read_text(encoding="utf-8") == encoded.replace("\r\n", "\n")
+
+    window.workspace.editor.replace_source("{")
+    dialog.export_button.click()
+    assert dialog.result is None
+    assert not dialog.export_button.isEnabled()
+    assert dialog.status.text()
+    assert all(table.rowCount() == 0 for _, _, _, table in dialog.sections)
+    dialog.reject()
+    window.workspace.editor.replace_source(EXAMPLE.read_text(encoding="utf-8"))
+
+
+def test_bom_worker_failure_blocks_close_and_can_retry(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    entered, release = Event(), Event()
+    assert window.open_file(EXAMPLE)
+    wait_until(lambda: not window.tasks.busy)
+    window._export("bom-csv", "csv")
+    dialog = window.dialogs["BOM"]
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *a, **kw: (str(tmp_path / "report.csv"), ""))
+
+    def fail(*args, **kwargs):
+        entered.set()
+        if not release.wait(5):
+            raise OSError("Test did not release worker")
+        raise OSError("Destination is unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("circuitgen.desktop.dialogs.save_bom", fail)
+        dialog.export_button.click()
+        try:
+            wait_until(entered.is_set)
+            assert not dialog.close()
+            assert not window.close()
+        finally:
+            release.set()
+        wait_until(lambda: not dialog.tasks.busy)
+    assert "Destination is unavailable" in dialog.status.text()
+    assert dialog.export_button.isEnabled()
+    dialog.export_button.click()
+    wait_until(lambda: not dialog.tasks.busy)
+    assert (tmp_path / "report.csv").is_file()
+    dialog.reject()
+
+
 def test_customization_controls(window):
     from circuitgen import SchematicStyle
     from circuitgen.desktop.dialogs import CustomizationDialog

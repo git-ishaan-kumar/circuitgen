@@ -44,6 +44,7 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
     }.items():
         palette.setColor(role, QColor(color))
     app.setPalette(palette)
+    dropdown_arrow = Path(__file__).with_name("icons").joinpath("chevron-down.svg").as_posix()
     app.setStyleSheet(f"""
         QFrame#documentCard {{
             background: {surface};
@@ -134,6 +135,21 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
             selection-background-color: {hover}; selection-color: {text};
             outline: none; padding: 3px;
         }}
+        QDialog#bomDialog QComboBox::down-arrow {{
+            image: url("{dropdown_arrow}"); width: 14px; height: 14px;
+        }}
+        QScrollArea#bomScroll {{ border: none; background: {background}; }}
+        QLabel#bomSection {{ font-weight: 600; padding-top: 4px; }}
+        QDialog#bomDialog QTableWidget {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            border-radius: 5px; gridline-color: {border};
+            selection-background-color: {hover}; selection-color: {text};
+        }}
+        QDialog#bomDialog QHeaderView::section {{
+            background: {hover}; color: {text}; font-weight: 600; padding: 5px;
+            border: none; border-bottom: 1px solid {border};
+        }}
+        QDialog#bomDialog QTableWidget::item {{ padding: 4px 6px; }}
         QDialog QCheckBox {{
             color: {text}; spacing: 8px; padding: 3px 5px;
             border: 1px solid transparent; border-radius: 4px;

@@ -1,23 +1,209 @@
 ﻿"""Focused desktop dialogs backed by the existing CircuitGen workflows."""
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 from PySide6.QtCore import QByteArray, QSettings, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QApplication, QColorDialog, QComboBox, QDialog, QFormLayout, QGridLayout, QHBoxLayout,
+    QAbstractItemView, QApplication, QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
-    QVBoxLayout,
+    QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from circuitgen import SchematicStyle, list_providers
+from circuitgen import CircuitError, SchematicStyle, bom, list_providers
 from circuitgen.ai import PROVIDER_DISPLAY_NAMES
 from circuitgen.tui.services.config import ConfigService
 from circuitgen.tui.services.credentials import CredentialService, InsecureBackendError
 from circuitgen.tui.services.models import ModelService, ProviderError
 
+from .exports import bom_destination, check_destination, save_bom
+from circuitgen._netlist_json import parse_json
+
 from .iconography import set_lucide_icon
 from .tasks import TaskRunner
+
+
+def choose_export_destination(parent, title, suggested, suffix, source, normalize):
+    """Validate the final filename before confirming replacement."""
+    filename, _ = QFileDialog.getSaveFileName(
+        parent, title, str(suggested), f"{suffix.upper()} files (*.{suffix})",
+        options=QFileDialog.Option.DontConfirmOverwrite,
+    )
+    if not filename:
+        return None
+    destination = normalize(filename)
+    check_destination(destination, source)
+    overwrite = destination.exists()
+    if overwrite and ConfigService.load().overwrite_confirmation:
+        buttons = QMessageBox.StandardButton
+        if QMessageBox.question(parent, "Replace file?", f"Replace {destination.name}?",
+                                buttons.Yes | buttons.No, buttons.No) != buttons.Yes:
+            return None
+    return destination, overwrite
+
+
+class BomDialog(QDialog):
+    """Playground-style report and single-format export, adapted from PR #111."""
+
+    def __init__(self, parent, output_format, snapshot, name):
+        super().__init__(parent)
+        self.setWindowTitle("Bill of materials")
+        self.setObjectName("bomDialog")
+        self.setWindowModality(Qt.WindowModality.WindowModal)
+        self.resize(760, 550)
+        self.output_format = output_format
+        self.snapshot = snapshot
+        self.name = name
+        self.result = None
+        self.report_snapshot = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
+        heading = QLabel("Bill of materials")
+        font = heading.font()
+        font.setPointSizeF(font.pointSizeF() + 3)
+        font.setBold(True)
+        heading.setFont(font)
+        layout.addWidget(heading)
+        controls = QFormLayout()
+        self.series = QComboBox()
+        self.series.setAccessibleName("Preferred values")
+        for series in ("None", "E6", "E12", "E24", "E96"):
+            self.series.addItem(series)
+        controls.addRow("Preferred values", self.series)
+        layout.addLayout(controls)
+        self.note = QLabel("Suggestions leave the circuit unchanged. Check suitability separately.")
+        self.note.setWordWrap(True)
+        self.note.setProperty("muted", True)
+        layout.addWidget(self.note)
+
+        scroll = QScrollArea()
+        scroll.setObjectName("bomScroll")
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        sections = QVBoxLayout(content)
+        sections.setContentsMargins(0, 0, 4, 0)
+        sections.setSpacing(8)
+        self.sections = []
+        for category, label in (("items", "Parts"), ("unknown", "Unknown physical status"),
+                                ("excluded", "Excluded components")):
+            title = QLabel()
+            title.setObjectName("bomSection")
+            table = QTableWidget(0, 5)
+            table.setAccessibleName(label)
+            table.setHorizontalHeaderLabels(("References", "Type", "Qty", "Values", "Details"))
+            table.verticalHeader().hide()
+            table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+            table.setWordWrap(True)
+            header = table.horizontalHeader()
+            header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+            header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            sections.addWidget(title)
+            sections.addWidget(table)
+            self.sections.append((category, label, title, table))
+        sections.addStretch()
+        scroll.setWidget(content)
+        layout.addWidget(scroll, 1)
+        self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        self.status.setProperty("muted", True)
+        layout.addWidget(self.status)
+        actions = QHBoxLayout()
+        close = QPushButton("Close")
+        close.setProperty("variant", "secondary")
+        close.clicked.connect(self.reject)
+        actions.addWidget(close)
+        actions.addStretch()
+        self.export_button = QPushButton(f"Export {output_format.upper()}")
+        self.export_button.setProperty("variant", "primary")
+        set_lucide_icon(self.export_button, "download", primary=True)
+        self.export_button.clicked.connect(self._export)
+        actions.addWidget(self.export_button)
+        layout.addLayout(actions)
+
+        self.tasks = TaskRunner(self)
+        self.tasks.succeeded.connect(lambda path: self.status.setText(f"Exported {path}"))
+        self.tasks.failed.connect(self.status.setText)
+        self.tasks.busy_changed.connect(self._set_busy)
+        self.series.currentIndexChanged.connect(self.refresh)
+        self.refresh()
+
+    def _set_busy(self, busy):
+        self.series.setDisabled(busy)
+        self.export_button.setEnabled(not busy and self.result is not None)
+
+    def refresh(self):
+        self.result = None
+        self.report_snapshot = self.snapshot()
+        self.status.clear()
+        series = self.series.currentText()
+        self.note.setVisible(series != "None")
+        try:
+            self.result = bom(parse_json(self.report_snapshot[1]),
+                              series=None if series == "None" else series)
+        except (CircuitError, ValueError) as exc:
+            self.status.setText(str(exc))
+        for category, label, title, table in self.sections:
+            rows = getattr(self.result, category) if self.result is not None else ()
+            title.setText(f"{label} ({sum(row.quantity for row in rows)})")
+            table.setRowCount(len(rows))
+            for index, row in enumerate(rows):
+                suggestion = row.suggestion
+                details = (f"{suggestion.value} {row.unit} ({suggestion.deviation_percent}%)"
+                           if suggestion else (row.reason or "").replace("_", " ") or "—")
+                values = (", ".join(part.reference for part in row.components), row.kind,
+                          row.quantity, ", ".join(part.value for part in row.components), details)
+                for column, value in enumerate(values):
+                    item = QTableWidgetItem()
+                    item.setData(Qt.ItemDataRole.DisplayRole, value)
+                    item.setToolTip(str(value))
+                    table.setItem(index, column, item)
+            table.resizeRowsToContents()
+            table.setMinimumHeight(min(230, table.horizontalHeader().sizeHint().height()
+                                       + sum(table.rowHeight(i) for i in range(len(rows))) + 4))
+            table.setVisible(bool(rows))
+        self._set_busy(self.tasks.busy)
+
+    def _export(self):
+        if self.tasks.busy or self.result is None:
+            return
+        if self.report_snapshot != self.snapshot():
+            self.refresh()
+            if self.result is not None:
+                self.status.setText("The netlist changed. Review the updated bill of materials before exporting.")
+            return
+        source, _ = self.report_snapshot
+        suffix = self.output_format
+        base = source or Path(self.name)
+        try:
+            choice = choose_export_destination(
+                self, f"Export bill of materials as {suffix.upper()}",
+                base.with_name(f"{Path(self.name).stem}-bom.{suffix}"), suffix, source,
+                lambda filename: bom_destination(filename, suffix),
+            )
+        except (CircuitError, OSError, ValueError) as exc:
+            self.status.setText(str(exc))
+            return
+        if choice is None:
+            return
+        if self.report_snapshot != self.snapshot():
+            self.refresh()
+            if self.result is not None:
+                self.status.setText("The netlist changed. Review the updated bill of materials before exporting.")
+            return
+        path, overwrite = choice
+        self.tasks.start(partial(save_bom, self.result, path, suffix, overwrite=overwrite, source=source))
+
+    def done(self, result):
+        if self.tasks.busy:
+            self.status.setText("Wait for the export to finish before closing.")
+            return
+        self.tasks.shutdown()
+        super().done(result)
 
 
 class SchematicDialog(QDialog):

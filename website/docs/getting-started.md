@@ -63,6 +63,8 @@ The welcome window has six actions. **Generate** opens a compact description for
 
 Use the toolbar's **Save** menu or **File ? Save as?** to export a schematic, netlist, or bill of materials. **File ? Save** saves the current JSON netlist. **Customization** controls schematic colors, visibility, and layout optimization. The default preview displays black schematic elements on white in both themes. SVG, PNG, and PDF exports are transparent by default and honor explicit background and color choices. Use **Hide editor** in the Preview header to give the schematic the full workspace, then restore the editor from the same control.
 
+For a bill of materials, choose **CSV** or **JSON** under **Bill of materials** in the toolbar's **Save** menu. Review the Parts, Unknown physical status, and Excluded components sections, and optionally choose a preferred-value series (E6, E12, E24, or E96). Suggestions leave the circuit unchanged. The export uses the displayed report, including any unsaved netlist edits, and cannot overwrite the source netlist.
+
 Click a file in **Recent Circuits**, or select it and press Enter, to reopen it directly in a separate editor. Use **Open** below the list to browse for another JSON netlist. The list is saved under the CircuitGen configuration directory. Right-click a file to remove it, or use **Clear list** to remove all entries. These actions only change the list. **Close window** returns to Welcome after the last editor closes. Use **View** to switch the app theme.
 
 Use `circuit` for the terminal interface or `import circuitgen` in Python. Both work with the standard install.
