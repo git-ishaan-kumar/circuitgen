@@ -93,6 +93,20 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         }}
         QLabel#stale {{ color: {stale}; }}
         QLabel[muted="true"], QStatusBar {{ color: {muted}; }}
+        QDialog {{ background: {background}; color: {text}; }}
+        QLabel {{ color: {text}; }}
+        QDialog QPushButton, QFrame#aiEditPanel QPushButton {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            border-radius: 5px; min-height: 18px; padding: 6px 12px;
+        }}
+        QDialog QPushButton:hover, QDialog QPushButton:focus,
+        QFrame#aiEditPanel QPushButton:hover, QFrame#aiEditPanel QPushButton:focus {{
+            background: {hover}; border-color: {muted};
+        }}
+        QDialog QPushButton:pressed {{ background: {border}; }}
+        QDialog QPushButton:disabled {{ color: {muted}; border-color: {border}; }}
+        QDialog QPushButton[iconOnly="true"] {{ min-width: 20px; padding: 6px 7px; }}
+        QDialog QPushButton[iconOnly="true"]:checked {{ background: {hover}; border-color: {muted}; }}
         QMenuBar {{ background: {surface}; border-bottom: 1px solid {border}; }}
         QMenuBar::item {{ padding: 6px 12px; }}
         QMenu {{ background: {surface}; border: 1px solid {border}; padding: 4px; }}
@@ -101,6 +115,61 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
             background: {hover}; color: {text};
         }}
         QStatusBar {{ border-top: 1px solid {border}; padding-left: 8px; }}
+        QDialog QLineEdit, QDialog QPlainTextEdit, QDialog QTextEdit,
+        QDialog QComboBox, QDialog QAbstractSpinBox {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            border-radius: 5px; padding: 7px 9px;
+            selection-background-color: {primary}; selection-color: {on_primary};
+        }}
+        QDialog QLineEdit:hover, QDialog QPlainTextEdit:hover, QDialog QTextEdit:hover,
+        QDialog QComboBox:hover, QDialog QAbstractSpinBox:hover {{ border-color: {muted}; }}
+        QDialog QLineEdit:focus, QDialog QPlainTextEdit:focus, QDialog QTextEdit:focus,
+        QDialog QComboBox:focus, QDialog QAbstractSpinBox:focus {{ border-color: {muted}; }}
+        QDialog QLineEdit:disabled, QDialog QPlainTextEdit:disabled, QDialog QTextEdit:disabled,
+        QDialog QComboBox:disabled, QDialog QAbstractSpinBox:disabled {{ color: {muted}; }}
+        QDialog QComboBox {{ padding-right: 26px; }}
+        QDialog QComboBox::drop-down {{ border: none; width: 24px; }}
+        QDialog QComboBox QAbstractItemView {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            selection-background-color: {hover}; selection-color: {text};
+            outline: none; padding: 3px;
+        }}
+        QDialog QCheckBox {{
+            color: {text}; spacing: 8px; padding: 3px 5px;
+            border: 1px solid transparent; border-radius: 4px;
+        }}
+        QDialog QCheckBox:hover {{ background: {hover}; }}
+        QDialog QCheckBox:focus {{ border-color: {muted}; }}
+        QDialogButtonBox {{ button-layout: 0; }}
+        QDialog QProgressBar {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            border-radius: 4px; min-height: 8px; text-align: center;
+        }}
+        QDialog QProgressBar::chunk {{ background: {primary}; border-radius: 3px; }}
+        QScrollBar:vertical, QScrollBar:horizontal {{
+            background: transparent; border: none; width: 9px; height: 9px; margin: 0;
+        }}
+        QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{
+            background: {border}; min-width: 24px; min-height: 24px; border-radius: 4px;
+        }}
+        QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {{ background: {muted}; }}
+        QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+        QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+        QFrame#dialogSectionDivider {{ background: {border}; border: none; max-height: 1px; }}
+        QLabel#dialogSectionHeading {{ color: {muted}; font-size: 11px; font-weight: 600; }}
+        QToolButton[variant="toolbarIcon"] {{
+            background: {surface}; color: {text}; border: 1px solid {border};
+            border-radius: 5px; padding: 5px;
+        }}
+        QToolButton[variant="toolbarIcon"]:hover,
+        QToolButton[variant="toolbarIcon"]:focus,
+        QToolButton[variant="toolbarIcon"]:checked {{ background: {hover}; border-color: {muted}; }}
+        QToolButton[variant="toolbarIcon"]:pressed {{ background: {border}; }}
+        QToolButton[variant="toolbarIcon"]:disabled {{ color: {muted}; }}
+        QPushButton[variant="destructive"] {{
+            background: transparent; color: {destructive}; border-color: {border};
+        }}
+        QPushButton[variant="destructive"]:hover {{ background: {hover}; }}
         QFrame#welcomeDivider {{ background: {border}; }}
         QLabel#welcomeIcon {{ background: {hover}; border-radius: 6px; }}
         QListWidget#welcomeRecents {{ background: transparent; border: none; }}
@@ -126,20 +195,25 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         QPushButton[variant="welcomeRow"]:disabled {{ color: {muted}; }}
         QPushButton[variant="secondary"] {{
             background: {surface}; color: {text}; border: 1px solid {border};
-            padding: 6px 9px; border-radius: 4px;
+            padding: 6px 12px; border-radius: 5px;
         }}
         QPushButton[variant="secondary"]:hover,
         QPushButton[variant="secondary"]:focus {{ background: {hover}; }}
         QPushButton[variant="secondary"]:disabled {{ color: {muted}; }}
-        QPushButton[variant="primary"] {{
+        QPushButton[variant="primary"],
+        QFrame#aiEditPanel QPushButton[variant="primary"] {{
             background: {primary}; color: {on_primary};
-            padding: 11px 18px; border: none;
-            border-radius: 4px; font-weight: 500;
+            padding: 6px 12px; border: 1px solid transparent;
+            border-radius: 5px; font-weight: 600;
         }}
-        QPushButton[variant="primary"]:hover {{ background: {primary_hover}; }}
-        QPushButton[variant="primary"]:focus {{ background: {primary_hover}; }}
-        QPushButton[variant="primary"]:pressed {{ background: {primary_pressed}; }}
-        QPushButton[variant="primary"]:disabled {{
+        QPushButton[variant="primary"]:hover,
+        QFrame#aiEditPanel QPushButton[variant="primary"]:hover {{ background: {primary_hover}; }}
+        QPushButton[variant="primary"]:focus,
+        QFrame#aiEditPanel QPushButton[variant="primary"]:focus {{ background: {primary_hover}; }}
+        QPushButton[variant="primary"]:pressed,
+        QFrame#aiEditPanel QPushButton[variant="primary"]:pressed {{ background: {primary_pressed}; }}
+        QPushButton[variant="primary"]:disabled,
+        QFrame#aiEditPanel QPushButton[variant="primary"]:disabled {{
             background: {border}; color: {muted};
         }}
         QDialog#generationDialog {{ background: {background}; color: {text}; }}
@@ -159,9 +233,15 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
             border: 1px solid {border}; border-radius: 6px; padding: 11px 12px;
             selection-background-color: {primary}; selection-color: {on_primary};
         }}
+        QDialog#jsonInputDialog QPlainTextEdit#jsonInputText {{
+            background: {surface}; color: {text};
+            border: 1px solid {border}; border-radius: 6px; padding: 11px 12px;
+            selection-background-color: {primary}; selection-color: {on_primary};
+        }}
         QDialog#generationDialog QPlainTextEdit#generationDescriptionInput:focus {{
             border: 1px solid {muted};
         }}
+        QDialog#jsonInputDialog QPlainTextEdit#jsonInputText:focus {{ border: 1px solid {muted}; }}
         QDialog#generationDialog QPlainTextEdit#generationDescriptionInput:read-only {{
             color: {muted};
         }}

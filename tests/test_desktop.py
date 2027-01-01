@@ -70,6 +70,57 @@ def test_desktop_event_loop(qt_app):
     assert run([]) == 0
 
 
+
+@pytest.mark.parametrize("action,reopens", [
+    ("remind_later", True), ("close", True), ("dismiss_prompt", False), ("save_settings", False),
+])
+def test_first_launch_provider_setup(qt_app, monkeypatch, action, reopens):
+    from PySide6.QtCore import QTimer
+    from circuitgen.desktop.app import run
+    from circuitgen.desktop.dialogs import FirstRunProviderDialog
+    from circuitgen.tui.services.config import AppConfig, ConfigService
+    from circuitgen.tui.services.credentials import CredentialService
+
+    saved = []
+    monkeypatch.setattr(ConfigService, "load", lambda: AppConfig())
+    monkeypatch.setattr(ConfigService, "save", saved.append)
+    monkeypatch.setattr(CredentialService, "resolve_key", lambda provider: (None, "none"))
+    monkeypatch.setattr(CredentialService, "is_secure_backend_available", lambda: False)
+    seen = []
+
+    def inspect_launch(first):
+        try:
+            dialog = next((widget for widget in qt_app.topLevelWidgets()
+                           if isinstance(widget, FirstRunProviderDialog) and widget.isVisible()), None)
+            seen.append(dialog is not None)
+            if dialog is not None:
+                seen.append((dialog.windowTitle(), [
+                    dialog.save_row.itemAt(i).widget().text() for i in range(1, 4)
+                ]))
+                if first and action == "save_settings":
+                    dialog.provider.setCurrentIndex(dialog.provider.findData("openai"))
+                    dialog.model.setCurrentText("gpt-test")
+                if first and action != "close":
+                    getattr(dialog, action).click()
+                else:
+                    dialog.close()
+        finally:
+            qt_app.quit()
+
+    for first in (True, False):
+        QTimer.singleShot(0, lambda first=first: inspect_launch(first))
+        assert run([]) == 0
+
+    expected = ("Configure provider", ["Remind me later", "Don't remind me again", "Save settings"])
+    assert seen == ([True, expected, True, expected] if reopens else [True, expected, False])
+    if action == "save_settings":
+        assert len(saved) == 1
+        assert saved[0].default_provider == "openai"
+        assert saved[0].explicit_model == "gpt-test"
+    else:
+        assert saved == []
+
+
 def test_window_opens_netlist_and_preserves_it_on_error(qt_app, tmp_path):
     from circuitgen.desktop.window import MainWindow
 
@@ -154,6 +205,8 @@ def test_welcome_actions(qt_app, monkeypatch):
             window.welcome.action.emit(action)
             dialog = window.dialogs[action]
             assert isinstance(dialog, dialog_type)
+            if action == "Settings":
+                assert dialog.windowTitle() == "Configure provider"
             window.welcome.action.emit(action)
             assert window.dialogs[action] is dialog
             dialog.close()
@@ -170,20 +223,97 @@ def test_welcome_actions(qt_app, monkeypatch):
             for candidate in qt_app.topLevelWidgets() if isinstance(candidate, type(window))
         ))
 
-        window.welcome.action.emit("Validate")
-        editor = opened_editor(window)
-        assert editor.workspace.diagnostics.details.isVisible()
-        assert "Structure passed" in editor.workspace.diagnostics.toggle.text()
-        assert editor.close()
-
-        window.welcome.action.emit("Render")
-        editor = opened_editor(window)
-        assert editor.workspace.preview.isVisible()
-        assert editor.close()
+        for action in ("Validate", "Render"):
+            window.welcome.action.emit(action)
+            choice = window.dialogs[f"{action} input"]
+            assert choice.open_file.isVisible() and choice.paste_json.isVisible()
+            choice.open_file.click()
+            editor = opened_editor(window)
+            if action == "Validate":
+                assert editor.workspace.diagnostics.details.isVisible()
+                assert "Structure passed" in editor.workspace.diagnostics.toggle.text()
+            else:
+                assert editor.workspace.preview.isVisible()
+            assert editor.close()
     finally:
         from PySide6.QtCore import QCoreApplication, QEvent
 
         window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.mark.parametrize("action", ["Render", "Validate"])
+def test_welcome_paste_json_uses_workspace_and_clipboard(qt_app, action):
+    from PySide6.QtWidgets import QApplication
+    from circuitgen.desktop.dialogs import JsonInputDialog
+    from circuitgen.desktop.window import MainWindow
+
+    source = EXAMPLE.read_text(encoding="utf-8")
+    window = MainWindow()
+    window.show()
+    try:
+        window.welcome.action.emit(action)
+        choice = window.dialogs[f"{action} input"]
+        choice.paste_json.click()
+        dialog = window.dialogs[f"{action} JSON"]
+        assert isinstance(dialog, JsonInputDialog)
+        assert dialog.windowTitle() == f"{action} netlist"
+        assert not dialog.submit.isEnabled()
+        QApplication.clipboard().setText(source)
+        dialog.paste.click()
+        assert dialog.source.toPlainText() == source
+        assert dialog.submit.isEnabled()
+        dialog.submit.click()
+
+        editor = opened_editor(window)
+        wait_until(lambda: not editor.tasks.busy)
+        assert editor.path is None
+        assert editor._saved_source is None
+        assert editor.workspace.editor.document().isModified()
+        assert editor.workspace.editor.source() == source
+        assert editor.document is not None and editor.document.validation.valid
+        if action == "Render":
+            assert editor.document.svg
+            assert editor.workspace.preview.source == source
+        else:
+            assert not editor.document.svg
+            assert editor.workspace.diagnostics.details.isVisible()
+    finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
+        window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.mark.parametrize("action", ["Render", "Validate"])
+def test_pasted_malformed_json_stays_editable_in_workspace(qt_app, action):
+    from circuitgen.desktop.window import MainWindow
+
+    invalid_source = '{"components": ['
+    window = MainWindow()
+    window.show()
+    try:
+        window.welcome.action.emit(action)
+        window.dialogs[f"{action} input"].paste_json.click()
+        dialog = window.dialogs[f"{action} JSON"]
+        dialog.source.setPlainText(invalid_source)
+        dialog.submit.click()
+        editor = opened_editor(window)
+        wait_until(lambda: not editor.tasks.busy)
+        assert editor.workspace.editor.source() == invalid_source
+        assert editor.workspace.diagnostics.details.isVisible()
+        assert "line 1" in editor.workspace.diagnostics.details.toPlainText().lower()
+        assert "Structure invalid" in editor.statusBar().currentMessage()
+    finally:
+        for editor in tuple(window.editors):
+            editor._discard_approved = True
+        window.close()
+        from PySide6.QtCore import QCoreApplication, QEvent
+
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
@@ -331,7 +461,7 @@ def test_desktop_settings_manage_provider_and_secure_credentials(qt_app, monkeyp
 
     dialog = SettingsDialog(None)
     try:
-        assert dialog.save_settings.property("variant") is None
+        assert dialog.save_settings.property("variant") == "primary"
         assert dialog.provider.currentData() == "openai"
         assert dialog.provider.count() == len(list_providers()) + 1
         assert dialog.model.currentText() == "gpt-test"
@@ -401,6 +531,72 @@ def test_desktop_settings_offer_session_credentials_without_secure_backend(qt_ap
     finally:
         CredentialService._session_keys.clear()
         dialog.close()
+
+
+def test_dialog_layouts_and_button_variants(qt_app, monkeypatch):
+    from circuitgen import SchematicStyle
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+    from circuitgen.desktop.dialogs import (
+        CustomizationDialog, HelpDialog, JsonInputChoiceDialog, JsonInputDialog, SettingsDialog,
+    )
+
+    settings = SettingsDialog(None)
+    settings.resize(560, 405)
+    settings.show()
+    qt_app.processEvents()
+    try:
+        assert settings.credential_status.wordWrap()
+        assert settings.provider.geometry().left() == settings.api_key.geometry().left()
+        assert settings.provider.geometry().left() == settings.model.geometry().left()
+        assert settings.provider.geometry().right() == settings.load_models.geometry().right()
+        assert settings.provider.geometry().right() == settings.show_key.geometry().right()
+        assert settings.save_key.width() > settings.session_key.width()
+        assert settings.save_key.text() == "Save key"
+        assert settings.save_key.property("variant") == "secondary"
+        assert settings.load_models.x() - settings.model.geometry().right() > 1
+        assert settings.paste_key.text() == settings.show_key.text() == ""
+        assert not settings.paste_key.icon().isNull()
+        assert not settings.show_key.icon().isNull()
+        assert settings.remove_key.width() == settings.get_key.width()
+        assert settings.save_settings.height() == settings.save_key.height()
+        for control in (settings.credential_status, settings.test_connection, settings.save_settings):
+            assert control.geometry().bottom() <= settings.height()
+        assert settings.save_settings.property("variant") == "primary"
+        assert settings.remove_key.property("variant") == "destructive"
+    finally:
+        settings.tasks.shutdown()
+        settings.close()
+
+    customization = CustomizationDialog(None, SchematicStyle())
+    help_dialog = HelpDialog(None)
+    choice = JsonInputChoiceDialog(None, "Render")
+    source = JsonInputDialog(None, "Validate")
+    try:
+        color_calls = []
+        monkeypatch.setattr(
+            QColorDialog, "getColor",
+            lambda initial, parent, title, options: (
+                color_calls.append(options) or QColor("#334455")
+            ),
+        )
+        customization._pick_color(customization.colors["wire_color"], "Wire color")
+        assert customization.colors["wire_color"].text() == "#334455"
+        assert color_calls == [QColorDialog.ColorDialogOption.DontUseNativeDialog]
+        assert customization.ids.isChecked()
+        customization.ids.setChecked(False)
+        assert not customization.ids.isChecked()
+        assert customization.values.isChecked()
+        assert help_dialog.windowTitle() == "CircuitGen Help"
+        assert choice.open_file.property("variant") == "primary"
+        assert choice.paste_json.property("variant") == "secondary"
+        assert choice.open_file.height() == choice.paste_json.height()
+        assert source.submit.text() == "Validate"
+        assert source.submit.property("variant") == "primary"
+        assert source.submit.icon().isNull()
+    finally:
+        for dialog in (customization, help_dialog, choice, source):
+            dialog.close()
 
 
 def test_ai_operation_prompts_for_provider_configuration(qt_app, monkeypatch):
@@ -819,6 +1015,10 @@ def test_workspace_preview_format_undo_and_shortcuts(window, monkeypatch):
     initial = preview.transform().m11()
     workspace.zoom_in.trigger()
     assert preview.transform().m11() > initial
+    workspace.zoom_reset_button.click()
+    assert preview.transform().m11() == pytest.approx(1.0)
+    assert not preview._fit
+    assert workspace.zoom_label.text() == "100%"
     workspace.fit.trigger()
     assert preview.transform().m11() == pytest.approx(initial)
     workspace.hide_editor.trigger()

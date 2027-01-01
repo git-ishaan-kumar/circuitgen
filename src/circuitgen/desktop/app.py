@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 
 from circuitgen import __version__
 
+from .dialogs import FirstRunProviderDialog
 from .theme import application_icon, apply_theme
 from .window import MainWindow
 
@@ -38,6 +39,9 @@ def run(argv: list[str]) -> int:
     app.aboutToQuit.connect(window.tasks.shutdown)
     window.show()
     try:
+        preferences = window.recents.settings
+        if not preferences.value(FirstRunProviderDialog.dismissed_key, False, type=bool):
+            window._show_dialog("Provider setup", lambda: FirstRunProviderDialog(window, preferences))
         return app.exec()
     finally:
         window.tasks.shutdown()

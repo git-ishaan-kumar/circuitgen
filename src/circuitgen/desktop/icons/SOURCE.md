@@ -1,1 +1,1 @@
-Lucide outlines from https://github.com/iconify/icon-sets/blob/master/json/lucide.json (snapshot 1798445012). The circle-help and trash-2 aliases use their upstream circle-question-mark and trash artwork. See LICENSE for Lucide and Feather notices.
+Lucide outlines from https://github.com/iconify/icon-sets/blob/master/json/lucide.json (snapshot 1798445012). The circle-help and trash-2 aliases use their upstream circle-question-mark and trash artwork. The reset control uses rotate-ccw. See LICENSE for Lucide and Feather notices.

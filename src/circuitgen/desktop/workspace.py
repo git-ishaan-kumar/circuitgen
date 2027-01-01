@@ -38,6 +38,8 @@ def tool(action: QAction, label: str = "", *, icon: str = "", icon_only: bool = 
     button.setIconSize(QSize(16, 16))
     button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if icon_only
                               else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    if icon_only:
+        button.setProperty("variant", "toolbarIcon")
     sync()
     return button
 
@@ -107,6 +109,7 @@ class Workspace(QWidget):
         self.zoom_out.setShortcut("Ctrl+-")
         self.zoom_in = view_menu.addAction("Zoom in", lambda: self.preview.zoom(1.25))
         self.zoom_in.setShortcuts(["Ctrl++", "Ctrl+="])
+        self.zoom_reset = view_menu.addAction("Reset zoom", self.preview.reset_zoom)
         self.fit = view_menu.addAction("Fit schematic", self.preview.fit)
         self.fit.setShortcut("Ctrl+0")
         self.zoom_label = QLabel()
@@ -121,6 +124,10 @@ class Workspace(QWidget):
         preview_row.addWidget(tool(self.zoom_out, icon="zoom-out", icon_only=True))
         preview_row.addWidget(self.zoom_label)
         preview_row.addWidget(tool(self.zoom_in, icon="zoom-in", icon_only=True))
+        self.zoom_reset_button = tool(self.zoom_reset, icon="rotate-ccw", icon_only=True)
+        self.zoom_reset_button.setToolTip("Reset zoom to 100%")
+        self.zoom_reset_button.setAccessibleName("Reset zoom to 100%")
+        preview_row.addWidget(self.zoom_reset_button)
         preview_row.addWidget(tool(self.fit, icon="maximize", icon_only=True))
         self.hide_editor = view_menu.addAction("Hide editor")
         self.hide_editor.setCheckable(True)
@@ -202,7 +209,7 @@ class Workspace(QWidget):
         if not available:
             self.message.setText("Select Render to preview this netlist.")
             self.zoom_label.setText("")
-        for action in (self.pan, self.zoom_out, self.zoom_in, self.fit):
+        for action in (self.pan, self.zoom_out, self.zoom_in, self.zoom_reset, self.fit):
             action.setEnabled(available)
 
     def show_results(self, document: Document, *, expand: bool) -> Document:

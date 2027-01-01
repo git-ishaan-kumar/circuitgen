@@ -108,7 +108,8 @@ class Welcome(QWidget):
         for label, description, icon in ACTIONS:
             if label == "Settings":
                 body.addWidget(_divider())
-            row = _Row(label, description, icon)
+            title = "Configure provider" if label == "Settings" else label
+            row = _Row(title, description, icon)
             self.action_rows.append(row)
             row.clicked.connect(lambda checked=False, name=label: self.action.emit(name))
             body.addWidget(row)

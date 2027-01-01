@@ -57,6 +57,15 @@ class SchematicView(QGraphicsView):
             self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
             self.zoom_changed.emit(round(self.transform().m11() * 100))
 
+    def reset_zoom(self) -> None:
+        """Restore schematic coordinates to 100% scale, centered in the view."""
+        if self.source is None:
+            return
+        self.resetTransform()
+        self._fit = False
+        self.centerOn(self.sceneRect().center())
+        self.zoom_changed.emit(100)
+
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         if self._fit:
