@@ -345,6 +345,24 @@ Pass `--json` to get the same findings as a structured object with `ok`, `summar
 
 **Validation vs. ERC:** Netlist validation checks the JSON schema and basic structure (required fields, valid component types, and pin references), so a file like `examples/erc_issues.json` can be structurally well-formed. Electrical rule checks inspect how those components are wired together to flag issues such as conflicting sources, bypassed parts, dangling nets, output conflicts, and unconnected power pins. `circuit validate` runs both; `circuit erc` reports only the electrical-rule findings.
 
+### Solve a DC operating point
+
+```sh
+circuit dc voltage_divider.json --reference-net GND
+circuit dc voltage_divider.json --reference-net GND --json
+```
+
+`dc` solves node voltages and component currents offline by modified nodal analysis and prints a table. It supports resistors, batteries and DC voltage sources, DC current sources, capacitors (open circuits at DC), inductors (shorts at DC), and ground markers. Other components, such as diodes, LEDs, transistors, and AC sources, are rejected with an explanation instead of being approximated.
+
+| Option | Meaning |
+|---|---|
+| `--stdin` | Read JSON from standard input instead of a file. |
+| `--reference-net NET` | Use `NET` as the 0 V reference. Required when the netlist has no connected `ground` component; a net named `GND` is only a label. |
+| `--json` | Print the operating point as JSON, including `node_voltages`, `branch_currents`, and `component_currents`. Errors are also JSON, with a stable error `code`. |
+| `--no-color` | Print plain text without terminal colors. |
+
+Source currents flow from `p` to `n` through the source, as in SPICE, so a supplying source shows a negative current. Exit code `0` means the operating point was solved; `1` means the input could not be read or the circuit could not be solved (for example no reference, a floating net, or parallel unequal voltage sources). The error message goes to stderr, or to stdout as JSON with `--json`.
+
 ### List built-in symbols
 
 Use `symbols` to discover the built-in component symbol names accepted by CircuitGen. It does not require a netlist, provider key, or network connection.

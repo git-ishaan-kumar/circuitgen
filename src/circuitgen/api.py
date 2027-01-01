@@ -9,6 +9,7 @@ from .ai import generate_netlist, list_providers
 from ._netlist_json import load_netlist, parse_json
 from ._edit import EditResult, propose_edit
 from ._bom import BomResult, PartMetadata, build_bom
+from ._dc import DcOperatingPointResult, solve_dc_operating_point
 from .erc import ERCReport, check_model
 from .engine import CircuitError, CircuitModel, make_svg_from_netlist, validate_model
 from .export import OUTPUT_FORMATS, SchematicStyle, encode_schematic, normalize_format
@@ -126,6 +127,48 @@ def bom(
     suggestions are informational and never modify the supplied netlist.
     """
     return build_bom(netlist, metadata=metadata, series=series)
+
+
+# DC ANALYSIS
+
+
+def dc_operating_point(
+    netlist: dict[str, Any],
+    *,
+    reference_net: str | None = None,
+) -> DcOperatingPointResult:
+    """Solve the DC operating point of a netlist by modified nodal analysis.
+
+    Supported components are resistors, batteries and DC voltage sources,
+    DC current sources, capacitors (open circuits at DC), inductors (shorts
+    at DC), and ground markers. Any other component raises
+    ``DcAnalysisError`` instead of being approximated. The reference (0 V)
+    net comes from a connected ``ground`` component or from
+    ``reference_net``; a net merely named ``GND`` is only a label.
+
+    Source currents flow from ``p`` to ``n`` through the source (the SPICE
+    convention), so a supplying source reports a negative current.
+    Resistor, capacitor, and inductor currents flow from ``a`` to ``b``.
+
+    >>> netlist = {
+    ...     "components": [
+    ...         {"id": "V1", "type": "battery", "value": "9 V"},
+    ...         {"id": "R1", "type": "resistor", "value": "2 kΩ"},
+    ...         {"id": "R2", "type": "resistor", "value": "1 kΩ"},
+    ...     ],
+    ...     "nets": [
+    ...         {"name": "VIN", "pins": ["V1.p", "R1.a"]},
+    ...         {"name": "VOUT", "pins": ["R1.b", "R2.a"]},
+    ...         {"name": "GND", "pins": ["R2.b", "V1.n"]},
+    ...     ],
+    ... }
+    >>> result = dc_operating_point(netlist, reference_net="GND")
+    >>> round(result.node_voltages["VOUT"], 9)
+    3.0
+    >>> round(result.branch_currents["V1"], 9)
+    -0.003
+    """
+    return solve_dc_operating_point(netlist, reference_net=reference_net)
 
 
 # RENDERING

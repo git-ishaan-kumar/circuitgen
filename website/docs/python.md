@@ -204,6 +204,26 @@ Ideal sources and virtual components appear in `excluded`. Ambiguous batteries a
 
 Preferred-value suggestions are optional. For supported positive resistor, capacitor, and inductor values, CircuitGen reports the nearest value in E6, E12, E24, or E96 and the signed percentage difference. A tie selects the lower value. Suggestions leave the input unchanged. Check component ratings and the resulting circuit behavior before using a suggested value.
 
+## Solve a DC operating point with `dc_operating_point()`
+
+`dc_operating_point()` solves node voltages and component currents offline by modified nodal analysis. It supports resistors, batteries and DC voltage sources, DC current sources, capacitors (open circuits at DC), inductors (shorts at DC), and ground markers. Diodes, LEDs, transistors, op-amps, switches, AC sources, and custom parts raise `DcAnalysisError` instead of being approximated, because the netlist carries no device model parameters for them.
+
+The reference (0 V) net comes from a connected `ground` component or from `reference_net`. A net merely named `GND` is only a label and does not establish a reference, matching SPICE export.
+
+```python
+from circuitgen import dc_operating_point, load_netlist
+
+netlist = load_netlist("voltage_divider.json")
+result = dc_operating_point(netlist, reference_net="GND")
+print(result.node_voltages["VOUT"])   # 3.0 (volts)
+print(result.branch_currents["V1"])   # -0.003 (amperes)
+print(result.format_text())
+```
+
+The returned `DcOperatingPointResult` contains `reference_net`, `node_voltages` (volts, including the reference net at `0.0`), `branch_currents` for voltage sources and inductors, and `component_currents` for every non-ground component. Source currents flow from `p` to `n` through the source, as in SPICE, so a source supplying power reports a negative current. Resistor, capacitor, and inductor currents flow from `a` to `b`. Use `result.as_dict()` for a JSON-ready dictionary.
+
+Missing or conflicting references, floating nets with no DC path to the reference, singular circuits such as parallel unequal voltage sources, unsupported components, unconnected terminals, and missing or invalid values raise `DcAnalysisError` with a machine-readable `code` attribute. This is an ideal-component DC solve, not a substitute for a full simulator or for checking component ratings.
+
 ## Work with `CircuitResult`
 
 `generate()` and `from_netlist()` both return a `CircuitResult`. You can use it after saving a file or keep it for another export.

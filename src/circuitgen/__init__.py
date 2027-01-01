@@ -10,6 +10,7 @@ from .api import (
     NetlistRenderError,
     ValidationResult,
     bom,
+    dc_operating_point,
     edit,
     from_netlist,
     generate,
@@ -29,6 +30,7 @@ from ._exports import (
 from ._netlist_json import load_netlist
 from ._edit import EditChange, EditProposalError, EditResult, EditValidationError
 from ._bom import BomComponent, BomResult, BomRow, BomSuggestion, PartMetadata, bom_csv, bom_json, bom_table
+from ._dc import DcAnalysisError, DcComponentCurrent, DcOperatingPointResult
 
 __all__ = [
     "CircuitResult",
@@ -65,6 +67,10 @@ __all__ = [
     "bom_csv",
     "bom_json",
     "bom_table",
+    "dc_operating_point",
+    "DcOperatingPointResult",
+    "DcComponentCurrent",
+    "DcAnalysisError",
     "CircuitError",
     "CircuitModel",
     "SchematicStyle",

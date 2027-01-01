@@ -334,6 +334,27 @@ bom(
 
 The returned `BomResult` contains `items`, `unknown`, and `excluded` rows. Use `bom_table()`, `bom_csv()`, or `bom_json()` to serialize it. CSV output includes spreadsheet formula-injection protection for untrusted text.
 
+### `dc_operating_point()` {#dc-operating-point}
+
+Solve the DC operating point of a netlist offline by modified nodal analysis. Supported components are resistors, batteries and DC voltage sources, DC current sources, capacitors (open circuits at DC), inductors (shorts at DC), and ground markers. Other components raise [`DcAnalysisError`](#dcanalysiserror) instead of being approximated.
+
+```python
+dc_operating_point(
+    netlist: dict[str, Any],
+    *,
+    reference_net: str | None = None,
+) -> DcOperatingPointResult
+```
+
+The reference (0 V) net comes from a connected `ground` component or from `reference_net`; a net merely named `GND` is only a label. The returned `DcOperatingPointResult` contains `reference_net`, `node_voltages` in volts, `branch_currents` for voltage sources and inductors in amperes, and `component_currents` for every non-ground component, plus `as_dict()` and `format_text()` helpers. Source currents flow from `p` to `n` through the source, as in SPICE, so a supplying source reports a negative current; resistor, capacitor, and inductor currents flow from `a` to `b`.
+
+```python
+from circuitgen import dc_operating_point, load_netlist
+
+result = dc_operating_point(load_netlist("voltage_divider.json"), reference_net="GND")
+print(result.node_voltages["VOUT"])
+```
+
 ### `check_electrical_rules()` {#check-electrical-rules}
 
 Validate a netlist structurally, then return the library's conservative electrical rule findings. This lower-level helper is available from `circuitgen.erc`; it is not re-exported from the package root. The root-level [`validate()`](#validate) calls the same checks and also returns the structural model.
@@ -607,6 +628,10 @@ Return a plain-text summary followed by each finding and any suggestion. When th
 ### `ExportError` {#exporterror}
 
 A `CircuitError` raised for invalid export options, structural failures, unsupported parts, encoding failures, and file errors. Its `diagnostic` is an `ExportDiagnostic` with `code`, `message`, and optional `component`, `pin`, `net`, and `field` details.
+
+### `DcAnalysisError` {#dcanalysiserror}
+
+Subclass of [`CircuitError`](#circuiterror) raised by [`dc_operating_point()`](#dc-operating-point) when a circuit cannot be solved: unsupported components, a missing or conflicting reference, floating nets, a singular system such as parallel unequal voltage sources, unconnected terminals, or missing and invalid values. Its `code` attribute is a stable machine-readable category and its message explains the problem.
 
 ### `CircuitError` {#circuiterror}
 

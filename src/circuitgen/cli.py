@@ -191,6 +191,23 @@ def build_parser() -> argparse.ArgumentParser:
     erc_parser.add_argument("--fail-on-warning", action="store_true", help="Exit non-zero on warnings.")
     erc_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
+    dc_parser = subparsers.add_parser(
+        "dc", help="Solve the DC operating point of a JSON netlist.",
+        description="Solve node voltages and component currents by modified nodal "
+                    "analysis. Resistors, DC voltage/current sources, capacitors "
+                    "(open at DC), inductors (shorts at DC), and ground markers "
+                    "are supported; other components are rejected.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("Examples:\n  circuit dc divider.json --reference-net GND\n"
+                "  circuit dc divider.json --reference-net GND --json"),
+    )
+    dc_parser.add_argument("input", nargs="?", help="JSON netlist file.")
+    dc_parser.add_argument("--stdin", action="store_true", help="Read JSON from standard input.")
+    dc_parser.add_argument("--reference-net",
+                           help="0 V reference net (required without a ground component).")
+    dc_parser.add_argument("--json", action="store_true", help="Print the operating point as JSON.")
+    dc_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
+
     config_parser = subparsers.add_parser("config", help="Open Settings or show saved preferences.")
     config_parser.add_argument("--show", action="store_true", help="Show preferences without API keys.")
     config_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
@@ -198,7 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument(
         "topic",
         nargs="?",
-        choices=("generate", "render", "export", "edit", "bom", "validate", "erc", "symbols", "config"),
+        choices=("generate", "render", "export", "edit", "bom", "validate", "erc", "dc", "symbols", "config"),
     )
     help_parser.add_argument("--no-color", action="store_true", help="Use plain text output.")
 
@@ -288,6 +305,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command in ("generate", "render", "export", "bom", "validate", "erc"):
         return _run_direct(args, parser)
+
+    if args.command == "dc":
+        return _run_dc(args, parser)
 
     if args.command == "edit":
         if args.stdin:
@@ -705,6 +725,30 @@ def _run_direct(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             return 2
         sys.stderr.write(f"Error: {exc}\n")
         return 2 if args.command == "erc" else 1
+
+
+def _run_dc(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from circuitgen import CircuitError, DcAnalysisError, dc_operating_point
+
+    if bool(args.input) == bool(args.stdin):
+        parser.error("dc needs a JSON file or --stdin")
+    try:
+        data = _read_netlist(args)
+        result = dc_operating_point(data, reference_net=args.reference_net)
+    except (CircuitError, OSError, UnicodeError, ValueError) as exc:
+        if args.json:
+            code = exc.code if isinstance(exc, DcAnalysisError) else "input_error"
+            sys.stdout.write(json.dumps(
+                {"ok": False, "error": {"code": code, "message": str(exc)}},
+                indent=2) + "\n")
+        else:
+            sys.stderr.write(f"Error: {exc}\n")
+        return 1
+    if args.json:
+        sys.stdout.write(json.dumps({"ok": True, **result.as_dict()}, indent=2) + "\n")
+    else:
+        sys.stdout.write(result.format_text() + "\n")
+    return 0
 
 
 def _run_bom(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:

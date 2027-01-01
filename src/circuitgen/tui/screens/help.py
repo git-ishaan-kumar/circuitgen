@@ -55,6 +55,11 @@ COMMANDS = {
             "Report electrical errors, warnings, and notes.\n"
             "Options: FILE or --stdin (choose one), --json (report only), --fail-on-warning, --no-color.\n"
             "Exit: 0 no errors (warnings allowed by default); 1 errors or strict warnings; 2 input/validation error."),
+    "dc": ("circuit dc circuit.json --reference-net GND\ncircuit dc circuit.json --reference-net GND --json",
+           "Solve the DC operating point (node voltages and component currents) offline.\n"
+           "Options: FILE or --stdin (choose one), --reference-net NET (required without a "
+           "ground component), --json, --no-color.\n"
+           "Exit: 0 solved; 1 input or analysis error."),
     "symbols": ("circuit symbols\ncircuit symbols --json",
                 "List built-in component symbol names, one per line or as a JSON array. No netlist or network is needed.\n"
                 "Options: --json for a JSON array; --no-color (text is already plain).\n"
