@@ -4,6 +4,10 @@ All notable changes to CircuitGen are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- CircuitGen Desktop is the recommended interactive interface. The terminal UI enters maintenance mode and may receive fixes, compatibility updates, and occasional improvements. Direct CLI commands and the Python API remain actively supported.
+
 ### Added
 
 - Added opt-in standalone desktop build candidates alongside the existing CLI, with graphical launchers and artifact checksums.

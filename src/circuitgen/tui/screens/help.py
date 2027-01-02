@@ -100,7 +100,13 @@ class HelpScreen(Screen[None]):
         topic = self.topic
         back = MenuItem("back", "Back", "")
         if not topic:
-            return "Help", "Choose what you need.", TOPICS
+            return (
+                "Help",
+                "Use CircuitGen Desktop for the latest interactive features. "
+                "This terminal app is in maintenance mode and may still receive bug fixes, "
+                "compatibility updates, and occasional improvements.",
+                TOPICS,
+            )
         if topic == "start":
             return "Getting started", (
                 "1. Set up an AI provider and key in Settings.\n"

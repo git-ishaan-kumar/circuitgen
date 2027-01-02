@@ -56,7 +56,13 @@ check_installation() {
     circuit render /examples/led.json -o /tmp/led.png
     test -s /tmp/led.png
     if [ "$desktop" = 1 ]; then
-        test "$(command -v circuitgen-desktop)" = /usr/bin/circuitgen-desktop
+        # Fedora can find the same launcher through /usr/sbin before /usr/bin.
+        desktop_launcher=$(command -v circuitgen-desktop || true)
+        if [ ! "$desktop_launcher" -ef /usr/bin/circuitgen-desktop ]; then
+            echo "Expected PATH to resolve the installed desktop launcher, found: ${desktop_launcher:-missing}" >&2
+            exit 1
+        fi
+        echo "Desktop launcher on PATH: $desktop_launcher"
         grep -Fx 'Exec=/usr/bin/circuitgen-desktop' /usr/share/applications/circuitgen-gui.desktop
         grep -Fx 'Terminal=false' /usr/share/applications/circuitgen-gui.desktop
         rm -f /tmp/desktop-smoke.json

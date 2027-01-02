@@ -15,13 +15,13 @@ import TabItem from '@theme/TabItem';
   <strong>TL;DR</strong>
   <ul>
     <li><strong>Install:</strong> Run <code>python -m pip install circuitgen</code> with Python 3.10 or newer.</li>
-    <li><strong>Open the CLI:</strong> Run <code>circuit</code>, then choose Generate, Render, or Validate. Generate needs a selected AI provider, model, and API key; Render and Validate work offline.</li>
+    <li><strong>Work interactively:</strong> Use CircuitGen Desktop. Generate needs a selected AI provider, model, and API key. Render and Validate work offline.</li>
     <li><strong>Use Python:</strong> Call <code>generate()</code> for text prompts, or <code>from_netlist()</code>, <code>validate()</code>, and <code>render()</code> for JSON netlists.</li>
     <li><strong>Diagnose setup:</strong> Run <code>python -m circuitgen doctor</code> if CircuitGen or the <code>circuit</code> command does not work.</li>
   </ul>
 </div>
 
-CircuitGen is a Python library and CLI for generating circuit schematics from text descriptions or netlists.
+CircuitGen generates circuit schematics from text descriptions or netlists. Use the desktop app for interactive work, direct CLI commands for shell automation, or the Python API from your own code.
 
 Want to try netlist rendering in your browser without installing CircuitGen? The [CircuitGen Playground](https://circuitgen.vercel.app/playground) is an interactive JSON netlist editor and schematic renderer with appearance customization and SVG, PNG, PDF, and JSON downloads. Netlist rendering works without an API key; natural-language AI generation is not part of the playground.
 
@@ -48,7 +48,7 @@ Each tool provides the `circuit` command and keeps its dependencies in a separat
 
 ### Launch the desktop application
 
-Install the optional PySide6 dependencies in your virtual environment:
+CircuitGen Desktop is the recommended interactive experience. With a standalone desktop build, launch the graphical app included in the download. For a Python installation, install the desktop extra in your virtual environment:
 
 ```sh
 python -m pip install "circuitgen[desktop]"
@@ -67,7 +67,7 @@ For a bill of materials, choose **CSV** or **JSON** under **Bill of materials** 
 
 Click a file in **Recent Circuits**, or select it and press Enter, to reopen it directly in a separate editor. Use **Open** below the list to browse for another JSON netlist. The list is saved under the CircuitGen configuration directory. Right-click a file to remove it, or use **Clear list** to remove all entries. These actions only change the list. **Close window** returns to Welcome after the last editor closes. Use **View** to switch the app theme.
 
-Use `circuit` for the terminal interface or `import circuitgen` in Python. Both work with the standard install.
+The standard Python install provides the `circuit` command and the `circuitgen` Python module.
 
 ### Install the standalone CLI
 
@@ -82,7 +82,7 @@ CircuitGen 1.4.1 provides standalone downloads for several platforms. Every stan
 
 ### Verify and manage the installation
 
-Open a new terminal and run `circuit --version`, then run `circuit` to open the interactive CLI. For a portable download, run `./circuit` on macOS or Linux, or `.\circuit.exe` in PowerShell, from the extracted folder. Add that folder to PATH to use the command from elsewhere. On Windows, the installer offers an optional PATH task.
+Open a new terminal and run `circuit --version` to verify the CLI installation. For a portable download, run `./circuit --version` on macOS or Linux, or `.\circuit.exe --version` in PowerShell, from the extracted folder. Add that folder to PATH to use the command from elsewhere. On Windows, the installer offers an optional PATH task.
 
 If there are multiple installations, run `where.exe circuit` on Windows or `command -v circuit` on macOS or Linux to see which launcher the terminal uses. Run `circuit doctor` from the intended installation to check its runtime and settings.
 
@@ -96,18 +96,25 @@ If there are multiple installations, run `where.exe circuit` on Windows or `comm
 | DEB or RPM | Install the newer package with the same package manager. | Use `sudo apt remove circuitgen` or `sudo dnf remove circuitgen`. |
 | Portable archive | Extract the new version into a separate folder and update PATH if needed. | Remove the extracted folder and its PATH entry, if added. |
 
-There is no macOS PKG installer in the current packaging plan. macOS users can install the Cask from the [Homebrew tap](https://github.com/ishaan-kumar0/homebrew-circuitgen) or use the portable archive.
+For the 1.4.1 standalone CLI on macOS, install the Cask from the [Homebrew tap](https://github.com/ishaan-kumar0/homebrew-circuitgen) or use the portable archive.
 
-## Python library or CLI?
+## Choose an interface
 
-Use the **Python library** when a script needs to generate, validate, or render a circuit and work with the returned netlist or SVG. Use the **interactive CLI** to describe a circuit, open JSON files, and choose settings in your terminal. The **direct CLI commands** do the same jobs from scripts or shell commands. Both interfaces share the same validation and rendering engine.
+Use **CircuitGen Desktop** for interactive work. Use **direct CLI commands** for individual operations in a shell or script, and the **Python API** to work with circuit results in your code. Both remain actively developed and fully supported.
+
+Run `circuit` to open the **terminal UI (TUI)**. It is in maintenance mode and may receive bug fixes, compatibility updates, and occasional improvements. Regular interactive feature updates go to Desktop.
 
 ## Generate your first schematic
 
 Create a schematic from a written circuit description. This requires a configured AI provider and its API key. Though each method below uses the same prompt, AI output may vary, so check its values and connections.
 
-<Tabs defaultValue="interactive" groupId="getting-started-generate">
-<TabItem value="interactive" label="Interactive CLI">
+<Tabs defaultValue="desktop" groupId="getting-started-generate">
+<TabItem value="desktop" label="Desktop">
+
+Open CircuitGen Desktop and choose **Configure provider** to select a provider and model and supply an API key. Choose **Generate**, enter a circuit description, and review the netlist and schematic in the workspace.
+
+</TabItem>
+<TabItem value="interactive" label="Terminal UI">
 
 Open the terminal app:
 
@@ -166,8 +173,13 @@ CircuitGen can also check and draw a JSON netlist without an API key or internet
 
 <a className="docs-download" href={useBaseUrl('/examples/led.json')} download="led.json"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12v2h10v-2" /></svg> Download led.json</a>
 
-<Tabs defaultValue="interactive" groupId="getting-started-netlist">
-<TabItem value="interactive" label="Interactive CLI">
+<Tabs defaultValue="desktop" groupId="getting-started-netlist">
+<TabItem value="desktop" label="Desktop">
+
+Choose **Render** from the welcome window and open a JSON netlist to see its schematic. Choose **Validate** to review netlist and electrical diagnostics without rendering.
+
+</TabItem>
+<TabItem value="interactive" label="Terminal UI">
 
 ```sh
 circuit

@@ -13,7 +13,7 @@
 
 ## Overview
 
-CircuitGen is a Python library and CLI for generating circuit schematics from text descriptions or netlists.
+CircuitGen generates circuit schematics from text descriptions or netlists. Use CircuitGen Desktop for interactive work, direct CLI commands for shell automation, or the Python API from your own code.
 
 
 <p align="center">
@@ -27,14 +27,23 @@ CircuitGen is a Python library and CLI for generating circuit schematics from te
   > Generate a circuit from a description or ask an AI provider to propose edits to an existing netlist.
 - **Automatic Layout and Routing**
   > Place component symbols and route wires from a netlist.
-- **Interactive CLI**
-  > Generate, render, and validate circuits from a terminal menu.
+- **Desktop workspace**
+  > Create, edit, preview, and export circuits from the graphical app.
 - **Offline Netlist Tools**
   > Render JSON netlists, run electrical rule checks, and build a bill of materials without an API key.
 - **Flexible Export**
   > Save schematic images, reusable JSON netlists, editable KiCad schematics, or SPICE netlists.
 
 ## Installation
+
+### CircuitGen Desktop
+
+For interactive work, check the [Download page](https://ishaan-kumar0.github.io/circuitgen/download) for available standalone builds. To install Desktop with Python 3.10 or newer, run:
+
+```sh
+python -m pip install "circuitgen[desktop]"
+circuitgen-desktop
+```
 
 ### Standalone CLI
 
@@ -66,15 +75,7 @@ uv tool install circuitgen
 
 ## Use CircuitGen
 
-### Interactive CLI
-
-Run `circuit` to open the terminal menu. Choose **Generate** for an AI description, **Edit** to propose changes to an existing netlist, **Render** to draw a JSON netlist, or **Validate** to check a netlist without drawing it. Review proposed edits and choose an export format from the review screen.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive terminal menu" width="680" style="border-radius:8px">
-</p>
-
-### Desktop workspace (in development)
+### Desktop workspace
 
 To try the desktop app from a source checkout, run these commands in a virtual environment from the repository root.
 
@@ -102,6 +103,14 @@ The workspace runs offline. **Save** writes the current JSON after structural va
 | Hide or show the editor | Ctrl+Shift+E |
 
 Use Command in place of Ctrl on macOS.
+
+### Interactive terminal UI (TUI)
+
+Run `circuit` to open the terminal menu, with **Generate**, **Edit**, **Render**, and **Validate**. The TUI is in maintenance mode. It may receive bug fixes, compatibility updates, and occasional improvements. Regular interactive feature updates go to CircuitGen Desktop. Direct CLI commands and the Python API remain actively developed and fully supported.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ishaan-kumar0/circuitgen/main/assets/cli-preview.png" alt="CircuitGen interactive terminal menu" width="680" style="border-radius:8px">
+</p>
 
 ### Direct commands
 

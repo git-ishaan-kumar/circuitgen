@@ -64,6 +64,10 @@ def test_home_screen_renders_menu_and_offline_status():
                 status_text = app.screen.query(".status-left").first().render()
                 assert "AI: Not configured" in str(status_text)
 
+                notice = str(app.screen.query_one("#tui-maintenance-notice").render())
+                assert "Maintenance mode" in notice
+                assert "CircuitGen Desktop" in notice
+
                 # Verify "render and validate work offline" is removed
                 all_text = " ".join(str(w.render()) for w in app.screen.query("Static"))
                 assert "work offline" not in all_text

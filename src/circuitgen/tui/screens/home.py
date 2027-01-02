@@ -82,6 +82,11 @@ class HomeScreen(Screen[None]):
                     "↑↓ Navigate  ·  Enter Select  ·  Ctrl+Q / q Quit",
                     classes="keys-reminder",
                 )
+                yield Static(
+                    "Maintenance mode. Try CircuitGen Desktop for new features.",
+                    id="tui-maintenance-notice",
+                    classes="keys-reminder",
+                )
 
         yield Footer()
 

@@ -36,16 +36,28 @@ def make_pe(path, subsystem=3, machine=0x8664):
 @pytest.mark.parametrize("desktop", [False, True])
 def test_windows_candidate_keeps_separate_runtimes(tmp_path, monkeypatch, desktop):
     windows = load_script("windows")
-    bundle = tmp_path / "circuitgen-1.4.1-windows-x64"
-    make_pe(bundle / "circuit.exe")
-    make_pe(bundle / "_internal/python313.dll")
+    arch = "x64" if desktop else "arm64"
+    machine = windows.MACHINES[arch]
+    bundle = tmp_path / f"circuitgen-1.4.1-windows-{arch}"
+    make_pe(bundle / "circuit.exe", machine=machine)
+    make_pe(bundle / "_internal/python313.dll", machine=machine)
     if desktop:
         make_pe(bundle / "desktop/circuitgen-desktop.exe", subsystem=2)
         make_pe(bundle / "desktop/_internal/python313.dll")
     output = tmp_path / "output"
-    monkeypatch.setattr(sys, "argv", ["windows.py", str(bundle), str(output)])
-    windows.main()
     variant = "-desktop" if desktop else ""
+    compiler = tmp_path / "ISCC.exe"
+    compiler.touch()
+
+    def compile_installer(command, *, check):
+        assert check
+        definitions = [arg for arg in command if arg.startswith("/DHasDesktop")]
+        assert definitions == (["/DHasDesktop=1"] if desktop else [])
+        (output / f"{bundle.name}{variant}-setup.exe").touch()
+
+    monkeypatch.setattr(windows.subprocess, "run", compile_installer)
+    monkeypatch.setattr(sys, "argv", ["windows.py", str(bundle), str(output), "--iscc", str(compiler)])
+    windows.main()
     with ZipFile(output / f"{bundle.name}{variant}-portable.zip") as archive:
         names = archive.namelist()
     assert f"{bundle.name}/circuit.exe" in names

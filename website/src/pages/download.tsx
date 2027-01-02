@@ -232,11 +232,11 @@ export default function Download(): ReactNode {
       : target === 'chromeos' ? 'No .deb package is available for this architecture.'
         : 'This format is not included in the published release.';
 
-  return <Layout title="Download" description="Installation options for the CircuitGen CLI and Python library.">
+  return <Layout title="Download" description="Installation options for CircuitGen Desktop, the CLI, and the Python library.">
     <main className={`container ${styles.page}`}>
       <header className={styles.intro}>
         <h1>Download CircuitGen</h1>
-        <p>Choose a platform and installation method.</p>
+        <p>For interactive work, follow the <Link to={`${guide}#launch-the-desktop-application`}>CircuitGen Desktop installation guide</Link>. Choose a platform below for CLI and Python installation options.</p>
         {verifiedRelease && <small>Version {verifiedRelease.version}</small>}
       </header>
       <div className={styles.platforms} role="group" aria-label="Choose a platform">

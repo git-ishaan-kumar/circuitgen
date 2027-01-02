@@ -43,6 +43,6 @@ test('untranslated Getting Started pages show the English content', async () => 
     const page = new URL(`../build/${locale}/docs/getting-started.html`, import.meta.url);
     const html = await readFile(page, 'utf8');
     assert.match(html, /<h1>Getting Started<\/h1>/, `${locale} should show the English page heading`);
-    assert.match(html, /CircuitGen is a Python library and CLI/, `${locale} should show the English page body`);
+    assert.match(html, /Use the desktop app for interactive work/, `${locale} should show the English page body`);
   }
 });

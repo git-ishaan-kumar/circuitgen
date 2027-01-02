@@ -41,6 +41,8 @@ def main() -> None:
     if not match:
         parser.error("Expected a versioned Windows bundle from build.py.")
     version, arch = match.groups()
+    desktop = bundle / "desktop"
+    has_desktop = desktop.exists()
     try:
         machine = executable_machine(bundle / "circuit.exe")
         runtime = list((bundle / "_internal").glob("python3*.dll"))
@@ -48,8 +50,7 @@ def main() -> None:
             executable_machine(path) != machine for path in runtime
         ):
             parser.error("Launcher and Python runtime must match the declared architecture.")
-        desktop = bundle / "desktop"
-        if desktop.exists():
+        if has_desktop:
             if executable_header(desktop / "circuitgen-desktop.exe") != (machine, 2):
                 parser.error("Desktop launcher must match the architecture and use the Windows GUI subsystem.")
             desktop_runtime = list((desktop / "_internal").glob("python3*.dll"))
@@ -64,7 +65,7 @@ def main() -> None:
     if output.is_relative_to(bundle):
         parser.error("Choose an output directory outside the bundle.")
     output.mkdir(parents=True, exist_ok=False)
-    artifact_name = bundle.name + ("-desktop" if desktop.exists() else "")
+    artifact_name = bundle.name + ("-desktop" if has_desktop else "")
     archive = output / f"{artifact_name}-portable.zip"
     with ZipFile(archive, "x", compression=ZIP_DEFLATED) as zip_file:
         for path in sorted(bundle.rglob("*")):
@@ -73,11 +74,13 @@ def main() -> None:
     print(archive, flush=True)
     if compiler:
         script = Path(__file__).resolve().with_name("windows.iss")
-        subprocess.run([
+        command = [
             str(compiler), f"/DAppVersion={version}", f"/DAppArch={arch}",
-            f"/DBundleDir={bundle}", f"/DHasDesktop={int(desktop.exists())}",
-            f"/O{output}", str(script),
-        ], check=True)
+            f"/DBundleDir={bundle}", f"/O{output}",
+        ]
+        if has_desktop:
+            command.append("/DHasDesktop=1")
+        subprocess.run([*command, str(script)], check=True)
         installer = output / f"{artifact_name}-setup.exe"
         if not installer.is_file():
             parser.exit(1, f"Installer compiler did not produce {installer.name}.\n")
