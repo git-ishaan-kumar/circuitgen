@@ -161,6 +161,7 @@ class TestPathAndEnvironmentUtilities(unittest.TestCase):
             self.assertEqual(found.resolve(), dummy_exe.resolve())
 
 
+@patch.dict(os.environ, PATH="")
 @patch.dict(sys.modules, winreg=SimpleNamespace(REG_SZ=1, REG_EXPAND_SZ=2))
 class TestWindowsRegistryPathSetup(unittest.TestCase):
     """Test Windows PATH setup with mocks. Never modifies real user PATH."""
@@ -202,12 +203,14 @@ class TestWindowsRegistryPathSetup(unittest.TestCase):
 
             with patch("circuitgen.syspath.find_installed_launcher", return_value=dummy_exe), \
                  patch("circuitgen.syspath.get_persistent_windows_user_path", return_value=(str(dummy_dir), 2)), \
-                 patch("circuitgen.syspath.get_effective_path_entries", return_value=[str(dummy_dir)]):
+                 patch("circuitgen.syspath.get_effective_path_entries", return_value=[str(dummy_dir)]), \
+                 patch("shutil.which", return_value=str(dummy_exe)):
                 out = io.StringIO()
                 err = io.StringIO()
                 code = setup_windows_path(yes=True, stdout=out, stderr=err)
                 self.assertEqual(code, 0)
-                self.assertIn("already in your persistent User PATH and active in this terminal", out.getvalue())
+                self.assertIn("already in your persistent User PATH", out.getvalue())
+                self.assertIn(f"resolves to {dummy_exe.resolve()}", out.getvalue())
 
     @patch("circuitgen.syspath.is_windows", return_value=True)
     @patch("circuitgen.syspath.is_wsl", return_value=False)
@@ -219,7 +222,8 @@ class TestWindowsRegistryPathSetup(unittest.TestCase):
 
             with patch("circuitgen.syspath.find_installed_launcher", return_value=dummy_exe), \
                  patch("circuitgen.syspath.get_persistent_windows_user_path", return_value=(str(dummy_dir), 2)), \
-                 patch("circuitgen.syspath.get_effective_path_entries", return_value=["C:\\SomeOtherDir"]):
+                 patch("circuitgen.syspath.get_effective_path_entries", return_value=["C:\\SomeOtherDir"]), \
+                 patch("shutil.which", return_value=None):
                 out = io.StringIO()
                 err = io.StringIO()
                 code = setup_windows_path(yes=True, stdout=out, stderr=err)
