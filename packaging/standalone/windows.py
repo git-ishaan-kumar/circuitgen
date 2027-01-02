@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
 
 
-def executable_machine(path: Path) -> int:
+def executable_header(path: Path) -> tuple[int, int]:
     with path.open("rb") as executable:
         if executable.read(2) != b"MZ":
             raise ValueError("Expected a Windows executable.")
@@ -21,7 +21,13 @@ def executable_machine(path: Path) -> int:
         if executable.read(4) != b"PE\0\0":
             raise ValueError("Invalid PE header.")
         machine, = struct.unpack("<H", executable.read(2))
-        return machine
+        executable.seek(offset + 24 + 68)
+        subsystem, = struct.unpack("<H", executable.read(2))
+        return machine, subsystem
+
+
+def executable_machine(path: Path) -> int:
+    return executable_header(path)[0]
 
 
 def main() -> None:
@@ -42,6 +48,13 @@ def main() -> None:
             executable_machine(path) != machine for path in runtime
         ):
             parser.error("Launcher and Python runtime must match the declared architecture.")
+        desktop = bundle / "desktop"
+        if desktop.exists():
+            if executable_header(desktop / "circuitgen-desktop.exe") != (machine, 2):
+                parser.error("Desktop launcher must match the architecture and use the Windows GUI subsystem.")
+            desktop_runtime = list((desktop / "_internal").glob("python3*.dll"))
+            if not desktop_runtime or any(executable_machine(path) != machine for path in desktop_runtime):
+                parser.error("Desktop Python runtime must match the desktop launcher architecture.")
     except (OSError, ValueError, struct.error) as exc:
         parser.error(str(exc))
     compiler = args.iscc.resolve() if args.iscc else None
@@ -51,7 +64,8 @@ def main() -> None:
     if output.is_relative_to(bundle):
         parser.error("Choose an output directory outside the bundle.")
     output.mkdir(parents=True, exist_ok=False)
-    archive = output / f"{bundle.name}-portable.zip"
+    artifact_name = bundle.name + ("-desktop" if desktop.exists() else "")
+    archive = output / f"{artifact_name}-portable.zip"
     with ZipFile(archive, "x", compression=ZIP_DEFLATED) as zip_file:
         for path in sorted(bundle.rglob("*")):
             if path.is_file():
@@ -61,9 +75,10 @@ def main() -> None:
         script = Path(__file__).resolve().with_name("windows.iss")
         subprocess.run([
             str(compiler), f"/DAppVersion={version}", f"/DAppArch={arch}",
-            f"/DBundleDir={bundle}", f"/O{output}", str(script),
+            f"/DBundleDir={bundle}", f"/DHasDesktop={int(desktop.exists())}",
+            f"/O{output}", str(script),
         ], check=True)
-        installer = output / f"{bundle.name}-setup.exe"
+        installer = output / f"{artifact_name}-setup.exe"
         if not installer.is_file():
             parser.exit(1, f"Installer compiler did not produce {installer.name}.\n")
         print(installer)

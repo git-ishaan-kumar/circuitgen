@@ -15,6 +15,20 @@ from pathlib import Path
 
 PACKAGE_ID = "io.github.ishaan-kumar0.circuitgen"
 
+# Qt xcb runtime packages for the candidate distributions tested by CI.
+DEB_DESKTOP_DEPENDS = (
+    "libegl1, libgl1, libdbus-1-3, libfontconfig1, libfreetype6, libx11-xcb1, libxext6, "
+    "libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, "
+    "libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, "
+    "libxcb-xkb1, libxcb-glx0, libxkbcommon-x11-0, fonts-dejavu-core"
+)
+RPM_DESKTOP_DEPENDS = (
+    "libglvnd-egl, libglvnd-glx, dbus-libs, fontconfig, freetype, libX11-xcb, "
+    "libXext, libxcb, xcb-util-cursor, xcb-util-image, xcb-util-keysyms, "
+    "xcb-util-renderutil, xcb-util-wm, libxkbcommon-x11, dejavu-sans-fonts"
+)
+
+
 
 def verify_launcher(path: Path, system: str, arch: str) -> None:
     if system == "macos":
@@ -33,11 +47,15 @@ def verify_launcher(path: Path, system: str, arch: str) -> None:
 
 
 def stage(root: Path, bundle: Path, prefix: str) -> None:
-    private = Path(prefix) / "lib/circuitgen"
-    shutil.copytree(bundle, root / private.relative_to("/"), symlinks=True)
+    private = root / Path(prefix).relative_to("/") / "lib/circuitgen"
+    shutil.copytree(bundle, private, symlinks=True)
     launcher = root / Path(prefix).relative_to("/") / "bin/circuit"
     launcher.parent.mkdir(parents=True, exist_ok=True)
     launcher.symlink_to(Path("..") / "lib/circuitgen/circuit")
+    if (private / "CircuitGen.app").is_dir():
+        applications = root / "Applications"
+        applications.mkdir()
+        (private / "CircuitGen.app").rename(applications / "CircuitGen.app")
     if prefix == "/usr":
         share = root / "usr/share"
         doc = share / "doc/circuitgen/copyright"
@@ -55,8 +73,22 @@ def stage(root: Path, bundle: Path, prefix: str) -> None:
             encoding="utf-8",
         )
 
+        if (private / "desktop").is_dir():
+            gui = launcher.with_name("circuitgen-desktop")
+            gui.symlink_to(Path("..") / "lib/circuitgen/desktop/circuitgen-desktop")
+            desktop.with_name("circuitgen-gui.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=CircuitGen Desktop\n"
+                "Exec=/usr/bin/circuitgen-desktop\nIcon=circuitgen\nTerminal=false\n"
+                "Categories=Development;Electronics;\n",
+                encoding="utf-8",
+            )
+
 
 def build_deb(root: Path, output: Path, version: str, arch: str, depends: str) -> None:
+    desktop = (root / "usr/bin/circuitgen-desktop").is_symlink()
+    if desktop:
+        depends += ", " + DEB_DESKTOP_DEPENDS
+    description = "CircuitGen desktop and CLI" if desktop else "CircuitGen standalone schematic CLI"
     control = root / "DEBIAN/control"
     control.parent.mkdir()
     deb_arch = {"x64": "amd64", "arm64": "arm64"}[arch]
@@ -71,6 +103,12 @@ def build_deb(root: Path, output: Path, version: str, arch: str, depends: str) -
 
 def build_rpm(root: Path, work: Path, output: Path, version: str, arch: str) -> None:
     rpm_arch = {"x64": "x86_64", "arm64": "aarch64"}[arch]
+    desktop = (root / "usr/bin/circuitgen-desktop").is_symlink()
+    desktop_requires = f"Requires: {RPM_DESKTOP_DEPENDS}" if desktop else ""
+    desktop_files = (
+        "/usr/bin/circuitgen-desktop\n/usr/share/applications/circuitgen-gui.desktop" if desktop else ""
+    )
+    description = "CircuitGen desktop and CLI" if desktop else "CircuitGen standalone schematic CLI"
     spec = work / "circuitgen.spec"
     spec.write_text(
         f"""%global debug_package %{{nil}}
@@ -81,12 +119,13 @@ def build_rpm(root: Path, work: Path, output: Path, version: str, arch: str) -> 
 Name: circuitgen
 Version: {version}
 Release: 1
-Summary: CircuitGen standalone schematic CLI
+Summary: {description}
 License: MIT
 Requires: glibc >= 2.39, libgcc, libstdc++, zlib, bzip2-libs, xz-libs, ncurses-libs, readline
+{desktop_requires}
 
 %description
-CircuitGen CLI with its private Python runtime.
+{description} with its private Python runtime.
 
 %install
 mkdir -p "%{{buildroot}}"
@@ -94,6 +133,7 @@ cp -a "%{{circuitgen_payload}}/." "%{{buildroot}}/"
 
 %files
 /usr/bin/circuit
+{desktop_files}
 /usr/lib/circuitgen
 /usr/share/applications/circuitgen.desktop
 /usr/share/icons/hicolor/scalable/apps/circuitgen.svg
@@ -135,6 +175,10 @@ def main() -> None:
         parser.error("Provide verified --deb-depends for the target distribution.")
     try:
         verify_launcher(bundle / "circuit", system, arch)
+        gui = (bundle / "CircuitGen.app/Contents/MacOS/CircuitGen" if system == "macos"
+               else bundle / "desktop/circuitgen-desktop")
+        if (bundle / "desktop-notices").is_dir():
+            verify_launcher(gui, system, arch)
         if not (bundle / "_internal").is_dir():
             parser.error("The bundle is missing its private runtime.")
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
@@ -143,7 +187,8 @@ def main() -> None:
     if output.is_relative_to(bundle):
         parser.error("Choose an output directory outside the bundle.")
     output.mkdir(parents=True, exist_ok=False)
-    archive = output / f"{bundle.name}-portable.tar.gz"
+    artifact_name = bundle.name + ("-desktop" if (bundle / "desktop-notices").is_dir() else "")
+    archive = output / f"{artifact_name}-portable.tar.gz"
     with tarfile.open(archive, "x:gz") as tar:
         tar.add(bundle, arcname=bundle.name)
     print(archive, flush=True)
@@ -154,7 +199,7 @@ def main() -> None:
         root = work / "payload"
         stage(root, bundle, "/usr/local" if system == "macos" else "/usr")
         for package in formats:
-            artifact = output / f"{bundle.name}.{package}"
+            artifact = output / f"{artifact_name}.{package}"
             if package == "pkg":
                 subprocess.run([
                     "pkgbuild", "--root", str(root), "--identifier", PACKAGE_ID,

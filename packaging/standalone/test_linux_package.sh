@@ -5,6 +5,7 @@ set -eu
 format=$1
 artifact=$2
 version=$3
+desktop=${4:-0}
 export CIRCUITGEN_CONFIG_DIR=/tmp/circuitgen-config
 export DEBIAN_FRONTEND=noninteractive
 mkdir -p "$CIRCUITGEN_CONFIG_DIR"
@@ -20,6 +21,13 @@ case "$format" in
         ;;
     *) exit 2 ;;
 esac
+
+if [ "$desktop" = 1 ]; then
+    case "$format" in
+        deb) apt-get install -y xvfb xauth ;;
+        rpm) dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth ;;
+    esac
+fi
 
 check_installation() {
     resolved=$(command -v circuit || true)
@@ -47,6 +55,15 @@ check_installation() {
     rm -f /tmp/led.png
     circuit render /examples/led.json -o /tmp/led.png
     test -s /tmp/led.png
+    if [ "$desktop" = 1 ]; then
+        test "$(command -v circuitgen-desktop)" = /usr/bin/circuitgen-desktop
+        grep -Fx 'Exec=/usr/bin/circuitgen-desktop' /usr/share/applications/circuitgen-gui.desktop
+        grep -Fx 'Terminal=false' /usr/share/applications/circuitgen-gui.desktop
+        rm -f /tmp/desktop-smoke.json
+        QT_QPA_PLATFORM=xcb timeout 60 xvfb-run -a circuitgen-desktop --bundle-smoke \
+            /tmp/desktop-smoke.json /examples/led.json
+        test -s /tmp/desktop-smoke.json
+    fi
 }
 
 check_installation
@@ -69,4 +86,6 @@ test ! -e /usr/bin/circuit
 test ! -L /usr/bin/circuit
 test ! -e /usr/sbin/circuit
 test ! -L /usr/sbin/circuit
+test ! -L /usr/bin/circuitgen-desktop
+test ! -e /usr/share/applications/circuitgen-gui.desktop
 test "$(cat "$CIRCUITGEN_CONFIG_DIR/sentinel")" = preserve-me

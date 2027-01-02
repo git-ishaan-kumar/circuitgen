@@ -1,4 +1,4 @@
-# Standalone CLI development build
+# Standalone development builds
 
 This recipe builds a native folder containing the CLI and its private Python
 runtime. Build separately on each target OS with a Python interpreter and
@@ -31,6 +31,50 @@ $env:CIRCUITGEN_CONFIG_DIR = Join-Path $env:TEMP ('circuitgen-smoke-' + [guid]::
 
 Verify the same bundle on a clean target without Python before preparing an
 installer. The runtime reports the package version defined by the checkout.
+
+## Desktop build candidates
+
+Use a dedicated build environment on the target OS and architecture:
+
+```sh
+python -m pip install . -r packaging/standalone/requirements.txt -r packaging/standalone/desktop-requirements.txt
+python packaging/standalone/build.py /path/to/new-build-directory --desktop
+```
+
+The bundle still includes `circuit` and its original runtime. The graphical
+launcher has its own Qt/Python runtime. Launch it from the extracted bundle:
+
+- Windows: double-click `desktop/circuitgen-desktop.exe`. The optional Inno
+  Setup installer uses the same application ID as the CLI installer for the
+  same architecture. Its Start menu task installs **CircuitGen** for the GUI
+  and **CircuitGen CLI** for the terminal, and the optional desktop shortcut
+  launches the GUI. The PATH task still points at the CLI directory.
+- macOS: open `CircuitGen.app` in Finder. The optional PKG places the app in
+  `/Applications` and retains the CLI under `/usr/local`. These candidates
+  are not notarized. The existing Homebrew Cask still points at the published
+  CLI archive.
+- Linux: run `desktop/circuitgen-desktop` or use **CircuitGen Desktop** after
+  installing the candidate DEB or RPM. Packages install a `Terminal=false`
+  launcher and `/usr/bin/circuitgen-desktop`, leaving `circuit` on PATH.
+  Qt still needs system graphics, display, and font libraries. The candidate
+  packages declare dependencies for the CI target distros, and CI checks the
+  X11 plugin under a virtual display. ChromeOS requires a compatible Linux
+  container and a real Chromebook launch test before it can be supported.
+
+In **Standalone builds**, enable the `desktop` input to build candidates on
+Windows x64, macOS Intel and Apple Silicon, and Linux x64 and ARM64. Windows
+ARM64 is left CLI-only in CI until a matching Qt and freezing toolchain is
+verified. This matrix is for verification, not a list of supported desktop
+downloads. Candidate filenames contain `-desktop` and the artifact manifest
+records the Qt version and platform plugin exercised by the extracted GUI
+smoke test. The existing checksum step covers the candidate archives and
+installers.
+
+Before a public release, complete the [desktop distribution checklist](DESKTOP-DISTRIBUTION.md).
+Also verify a real graphical launch on clean machines, CLI-to-desktop upgrade
+and configuration preservation, reinstall, and uninstall for each advertised
+format and architecture. Publish and sign or notarize artifacts through the
+release process once those checks are complete.
 
 ## Windows packaging
 

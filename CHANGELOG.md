@@ -6,6 +6,8 @@ All notable changes to CircuitGen are documented in this file.
 
 ### Added
 
+- Added opt-in standalone desktop build candidates alongside the existing CLI, with graphical launchers and artifact checksums.
+
 - Added a searchable help window to the desktop application, with topics for getting started, generating and editing, netlists, components, exports, keyboard shortcuts, the command line, troubleshooting, and about/version information. Open it from the welcome window, the new Help menu, or with F1; typing filters topics by title, content, and keywords, and the window keeps links to the online documentation.
 - The desktop workspace now lets you edit JSON netlists, preview schematics, review structural and electrical checks, and save changes offline.
 

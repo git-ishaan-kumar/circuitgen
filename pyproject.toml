@@ -52,6 +52,8 @@ desktop = ["PySide6>=6.8,<7"]
 
 [project.scripts]
 circuit = "circuitgen.cli:main"
+
+[project.gui-scripts]
 circuitgen-desktop = "circuitgen.desktop:main"
 
 [project.urls]
