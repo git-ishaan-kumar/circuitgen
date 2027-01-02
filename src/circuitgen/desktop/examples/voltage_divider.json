@@ -1,0 +1,12 @@
+{
+  "components": [
+    {"id": "V1", "type": "battery", "value": "9 V"},
+    {"id": "R1", "type": "resistor", "value": "2 kΩ"},
+    {"id": "R2", "type": "resistor", "value": "1 kΩ"}
+  ],
+  "nets": [
+    {"name": "VIN", "pins": ["V1.p", "R1.a"]},
+    {"name": "VOUT", "pins": ["R1.b", "R2.a"]},
+    {"name": "GND", "pins": ["R2.b", "V1.n"]}
+  ]
+}

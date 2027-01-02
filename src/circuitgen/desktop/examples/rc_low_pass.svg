@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 568.0 297.6" width="568.0" height="297.6">
+<title>CircuitGen routed schematic</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mark{fill:#202124;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+.name{fill:#202124;font-family:Arial,sans-serif;font-size:17px;font-weight:700}
+.value{fill:#202124;font-family:Arial,sans-serif;font-size:13px}
+.pin{fill:#202124;font-family:Arial,sans-serif;font-size:10px}
+.wire{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.junction{fill:#202124}
+]]></style>
+<path class="wire" data-net="INPUT" d="M 291.20 111.60 L 128.60 111.60"/>
+<path class="wire" data-net="OUTPUT" d="M 494.60 111.60 L 387.20 111.60"/>
+<path class="wire" data-net="RETURN" d="M 494.60 207.60 L 128.60 207.60"/>
+<g data-component="C1" data-type="capacitor">
+<g transform="translate(494.60 159.60) rotate(90)"><line x1="-48" y1="0" x2="-5.28" y2="0" class="symbol"/>
+<line x1="5.28" y1="0" x2="48" y2="0" class="symbol"/>
+<line x1="-5.28" y1="-21.6" x2="-5.28" y2="21.6" class="symbol"/>
+<line x1="5.28" y1="-21.6" x2="5.28" y2="21.6" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="494.60" y="88.60">C1</text>
+<text class="value" text-anchor="middle" x="494.60" y="236.60">100 nF</text>
+</g>
+<g data-component="R1" data-type="resistor">
+<g transform="translate(339.20 111.60) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="339.20" y="67.00">R1</text>
+<text class="value" text-anchor="middle" x="339.20" y="162.20">1.6 kΩ</text>
+</g>
+<g data-component="V1" data-type="ac_source">
+<g transform="translate(128.60 159.60) rotate(0)"><line x1="0" y1="-48" x2="0" y2="-24" class="symbol"/>
+<line x1="0" y1="24" x2="0" y2="48" class="symbol"/>
+<circle cx="0" cy="0" r="24" class="symbol"/>
+<path class="symbol" d="M -16.32 0 Q -8.16 -15.600000000000001 0 0 T 16.32 0"/></g>
+<text class="name" text-anchor="start" x="183.80" y="151.44">V1</text>
+<text class="value" text-anchor="start" x="183.80" y="177.36">1 V</text>
+</g>
+</svg>

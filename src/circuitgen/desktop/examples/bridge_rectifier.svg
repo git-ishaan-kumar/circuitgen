@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 945 590" width="945" height="590" data-motif="bridge_rectifier_diamond">
+<title>CircuitGen routed schematic</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mark{fill:#202124;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+.wire{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.junction{fill:#202124}
+.name{fill:#202124;font-family:Arial,sans-serif;font-size:17px;font-weight:700}
+.value{fill:#202124;font-family:Arial,sans-serif;font-size:13px}
+]]></style>
+<path class="wire" data-net="AC1" d="M 232.00 289.00 L 288.27 228.62"/>
+<path class="wire" data-net="DC_PLUS" d="M 353.73 158.38 L 410.00 98.00"/>
+<g data-component="D1" data-type="diode">
+<g transform="rotate(-47.017716 321.00 193.50)">
+<g transform="translate(321.00 193.50) rotate(0)"><line x1="-48" y1="0" x2="-19.200000000000003" y2="0" class="symbol"/>
+<line x1="12.0" y1="0" x2="48" y2="0" class="symbol"/>
+<path class="symbol" d="M -19.200000000000003 -18.0 L -19.200000000000003 18.0 L 12.0 0 Z"/>
+<line x1="12.0" y1="-19.200000000000003" x2="12.0" y2="19.200000000000003" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="290.00" y="143.00">D1</text>
+<text class="value" text-anchor="middle" x="290.00" y="162.00">1N4007</text>
+</g>
+<path class="wire" data-net="AC1" d="M 232.00 289.00 L 288.27 349.38"/>
+<path class="wire" data-net="DC_MINUS" d="M 353.73 419.62 L 410.00 480.00"/>
+<g data-component="D3" data-type="diode">
+<g transform="rotate(227.017716 321.00 384.50)">
+<g transform="translate(321.00 384.50) rotate(0)"><line x1="-48" y1="0" x2="-19.200000000000003" y2="0" class="symbol"/>
+<line x1="12.0" y1="0" x2="48" y2="0" class="symbol"/>
+<path class="symbol" d="M -19.200000000000003 -18.0 L -19.200000000000003 18.0 L 12.0 0 Z"/>
+<line x1="12.0" y1="-19.200000000000003" x2="12.0" y2="19.200000000000003" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="290.00" y="422.00">D3</text>
+<text class="value" text-anchor="middle" x="290.00" y="442.00">1N4007</text>
+</g>
+<path class="wire" data-net="DC_PLUS" d="M 410.00 98.00 L 466.27 158.38"/>
+<path class="wire" data-net="AC2" d="M 531.73 228.62 L 588.00 289.00"/>
+<g data-component="D2" data-type="diode">
+<g transform="rotate(227.017716 499.00 193.50)">
+<g transform="translate(499.00 193.50) rotate(0)"><line x1="-48" y1="0" x2="-19.200000000000003" y2="0" class="symbol"/>
+<line x1="12.0" y1="0" x2="48" y2="0" class="symbol"/>
+<path class="symbol" d="M -19.200000000000003 -18.0 L -19.200000000000003 18.0 L 12.0 0 Z"/>
+<line x1="12.0" y1="-19.200000000000003" x2="12.0" y2="19.200000000000003" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="530.00" y="143.00">D2</text>
+<text class="value" text-anchor="middle" x="530.00" y="162.00">1N4007</text>
+</g>
+<path class="wire" data-net="DC_MINUS" d="M 410.00 480.00 L 466.27 419.62"/>
+<path class="wire" data-net="AC2" d="M 531.73 349.38 L 588.00 289.00"/>
+<g data-component="D4" data-type="diode">
+<g transform="rotate(-47.017716 499.00 384.50)">
+<g transform="translate(499.00 384.50) rotate(0)"><line x1="-48" y1="0" x2="-19.200000000000003" y2="0" class="symbol"/>
+<line x1="12.0" y1="0" x2="48" y2="0" class="symbol"/>
+<path class="symbol" d="M -19.200000000000003 -18.0 L -19.200000000000003 18.0 L 12.0 0 Z"/>
+<line x1="12.0" y1="-19.200000000000003" x2="12.0" y2="19.200000000000003" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="530.00" y="422.00">D4</text>
+<text class="value" text-anchor="middle" x="530.00" y="442.00">1N4007</text>
+</g>
+<path class="wire" data-net="AC1" d="M 232.00 289.00 L 362.00 289.00"/>
+<path class="wire" data-net="AC2" d="M 458.00 289.00 L 588.00 289.00"/>
+<g data-component="VAC" data-type="ac_source">
+<g transform="translate(410.00 289.00) rotate(270)"><line x1="0" y1="-48" x2="0" y2="-24" class="symbol"/>
+<line x1="0" y1="24" x2="0" y2="48" class="symbol"/>
+<circle cx="0" cy="0" r="24" class="symbol"/>
+<path class="symbol" d="M -16.32 0 Q -8.16 -15.600000000000001 0 0 T 16.32 0"/></g>
+<text class="name" text-anchor="middle" x="410.00" y="246.00">VAC</text>
+<text class="value" text-anchor="middle" x="410.00" y="353.00">12VAC</text>
+</g>
+<path class="wire" data-net="DC_PLUS" d="M 410.00 98.00 L 798.00 98.00 L 798.00 241.00"/>
+<path class="wire" data-net="DC_MINUS" d="M 410.00 480.00 L 798.00 480.00 L 798.00 337.00"/>
+<g data-component="RL" data-type="resistor">
+<g transform="translate(798.00 289.00) rotate(90)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="859.00" y="277.00">RL</text>
+<text class="value" text-anchor="middle" x="859.00" y="301.00">1 kΩ</text>
+</g>
+<circle class="junction" data-net="DC_PLUS" cx="410.00" cy="98.00" r="4"/>
+<circle class="junction" data-net="DC_MINUS" cx="410.00" cy="480.00" r="4"/>
+<circle class="junction" data-net="AC1" cx="232.00" cy="289.00" r="4"/>
+<circle class="junction" data-net="AC2" cx="588.00" cy="289.00" r="4"/>
+</svg>

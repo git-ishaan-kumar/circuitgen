@@ -1,4 +1,4 @@
-import { access, cp, mkdir } from "node:fs/promises";
+import { access, cp, mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -8,18 +8,18 @@ const publicDir = path.join(playground, "public");
 const logoLight = path.join(repository, "assets", "icon-light.svg");
 const logoDark = path.join(repository, "assets", "icon-dark.svg");
 const ogImage = path.join(repository, "assets", "og-image.png");
-const exampleNames = [
-  "led",
-  "voltage_divider",
-  "rc_low_pass",
-  "bridge_rectifier",
-  "transistor_switch",
-  "wheatstone",
-  "noninverting_opamp",
-  "ne555",
-  "controller",
-  "erc_issues",
-];
+const desktopExamples = path.join(repository, "src", "circuitgen", "desktop", "examples");
+const catalog = JSON.parse(await readFile(path.join(desktopExamples, "catalog.json"), "utf8"));
+const exampleNames = catalog.map(({ id }) => id);
+
+if (process.argv.includes("--desktop-only")) {
+  for (const name of exampleNames) {
+    await cp(path.join(repository, "examples", `${name}.json`), path.join(desktopExamples, `${name}.json`));
+    await cp(path.join(repository, "website", "static", "img", `${name}-light.svg`),
+      path.join(desktopExamples, `${name}.svg`));
+  }
+  process.exit(0);
+}
 
 const requiredSources = [
   ...exampleNames.flatMap((name) => [

@@ -1,4 +1,4 @@
-﻿"""Focused desktop dialogs backed by the existing CircuitGen workflows."""
+"""Focused desktop dialogs backed by the existing CircuitGen workflows."""
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -20,6 +20,7 @@ from circuitgen.tui.services.models import ModelService, ProviderError
 from .exports import bom_destination, check_destination, save_bom
 from circuitgen._netlist_json import parse_json
 
+from .help_window import HelpDialog  # noqa: F401  (re-exported for callers)
 from .iconography import set_lucide_icon
 from .tasks import TaskRunner
 
@@ -253,7 +254,7 @@ class JsonInputChoiceDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(10)
-        heading = QLabel(f"{operation} a circuit")
+        heading = QLabel("Open a netlist" if operation == "Open" else f"{operation} a circuit")
         heading.setObjectName("dialogHeading")
         font = heading.font()
         font.setPointSizeF(font.pointSizeF() + 2)
@@ -312,7 +313,7 @@ class JsonInputDialog(QDialog):
         layout.setContentsMargins(28, 24, 28, 20)
         layout.setSpacing(0)
 
-        heading = QLabel(f"{operation} a circuit")
+        heading = QLabel("Open a netlist" if operation == "Open" else f"{operation} a circuit")
         heading.setObjectName("dialogHeading")
         font = heading.font()
         font.setPointSizeF(font.pointSizeF() + 2)
@@ -321,7 +322,7 @@ class JsonInputDialog(QDialog):
         layout.addWidget(heading)
         description = QLabel(
             "Paste or enter a JSON netlist. CircuitGen will "
-            + ("render the schematic and run electrical checks." if operation == "Render"
+            + ("render the schematic and run electrical checks." if operation != "Validate"
                else "check the structure and electrical connections.")
         )
         description.setProperty("muted", True)
@@ -753,42 +754,6 @@ def _discover_provider_models(provider: str, key: str) -> tuple[list[str], str]:
     except ProviderError as exc:
         return [], str(exc)
 
-
-class HelpDialog(QDialog):
-    def __init__(self, parent) -> None:
-        super().__init__(parent)
-        self.setObjectName("helpDialog")
-        self.setWindowTitle("CircuitGen Help")
-        self.resize(430, 300)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 22, 24, 22)
-        layout.setSpacing(10)
-        heading = QLabel("Help and resources")
-        heading.setObjectName("dialogHeading")
-        font = heading.font()
-        font.setPointSizeF(font.pointSizeF() + 2)
-        font.setWeight(font.Weight.DemiBold)
-        heading.setFont(font)
-        intro = QVBoxLayout()
-        intro.setSpacing(3)
-        heading.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        intro.addWidget(heading)
-        description = QLabel("Find installation guides, netlist examples, and command reference.")
-        description.setProperty("muted", True)
-        description.setWordWrap(True)
-        description.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        intro.addWidget(description)
-        layout.addLayout(intro)
-        layout.addSpacing(8)
-        for label, page in (("Getting Started", "getting-started"), ("Examples", "examples"),
-                            ("Command Line", "command-line")):
-            button = QPushButton(label)
-            button.setProperty("variant", "secondary")
-            button.setMinimumHeight(36)
-            button.clicked.connect(lambda checked=False, path=page: QDesktopServices.openUrl(
-                QUrl(f"https://ishaan-kumar0.github.io/circuitgen/docs/{path}")
-            ))
-            layout.addWidget(button)
 
 class CustomizationDialog(QDialog):
     """Edit the shared schematic appearance options for one editor."""

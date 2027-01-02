@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 590" width="720" height="590" data-motif="wheatstone_diamond">
+<title>CircuitGen routed schematic</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mark{fill:#202124;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+.wire{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.junction{fill:#202124}
+.name{fill:#202124;font-family:Arial,sans-serif;font-size:17px;font-weight:700}
+.value{fill:#202124;font-family:Arial,sans-serif;font-size:13px}
+]]></style>
+<path class="wire" data-net="TOP" d="M 88.00 241.00 L 88.00 98.00 L 410.00 98.00"/>
+<path class="wire" data-net="BOTTOM" d="M 88.00 337.00 L 88.00 480.00 L 410.00 480.00"/>
+<g data-component="V1" data-type="battery">
+<g transform="translate(88.00 289.00) rotate(0)"><line x1="0" y1="-48" x2="0" y2="-24" class="symbol"/>
+<line x1="0" y1="24" x2="0" y2="48" class="symbol"/>
+<line x1="-21.6" y1="-12.0" x2="21.6" y2="-12.0" class="symbol"/>
+<line x1="-13.200000000000001" y1="12.0" x2="13.200000000000001" y2="12.0" class="symbol"/>
+<line x1="0" y1="-24" x2="0" y2="-12.0" class="symbol"/>
+<line x1="0" y1="12.0" x2="0" y2="24" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="48.00" y="229.00">V1</text>
+<text class="value" text-anchor="middle" x="48.00" y="378.00">9 V</text>
+</g>
+<path class="wire" data-net="TOP" d="M 410.00 98.00 L 353.73 158.38"/>
+<path class="wire" data-net="LEFT_MID" d="M 288.27 228.62 L 232.00 289.00"/>
+<g data-component="R1" data-type="resistor">
+<g transform="rotate(132.982284 321.00 193.50)">
+<g transform="translate(321.00 193.50) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="290.00" y="143.00">R1</text>
+<text class="value" text-anchor="middle" x="290.00" y="162.00">1 kΩ</text>
+</g>
+<path class="wire" data-net="LEFT_MID" d="M 232.00 289.00 L 288.27 349.38"/>
+<path class="wire" data-net="BOTTOM" d="M 353.73 419.62 L 410.00 480.00"/>
+<g data-component="R2" data-type="resistor">
+<g transform="rotate(47.017716 321.00 384.50)">
+<g transform="translate(321.00 384.50) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="290.00" y="422.00">R2</text>
+<text class="value" text-anchor="middle" x="290.00" y="442.00">2 kΩ</text>
+</g>
+<path class="wire" data-net="TOP" d="M 410.00 98.00 L 466.27 158.38"/>
+<path class="wire" data-net="RIGHT_MID" d="M 531.73 228.62 L 588.00 289.00"/>
+<g data-component="R3" data-type="resistor">
+<g transform="rotate(47.017716 499.00 193.50)">
+<g transform="translate(499.00 193.50) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="530.00" y="143.00">R3</text>
+<text class="value" text-anchor="middle" x="530.00" y="162.00">3 kΩ</text>
+</g>
+<path class="wire" data-net="RIGHT_MID" d="M 588.00 289.00 L 531.73 349.38"/>
+<path class="wire" data-net="BOTTOM" d="M 466.27 419.62 L 410.00 480.00"/>
+<g data-component="R4" data-type="resistor">
+<g transform="rotate(132.982284 499.00 384.50)">
+<g transform="translate(499.00 384.50) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="530.00" y="422.00">R4</text>
+<text class="value" text-anchor="middle" x="530.00" y="442.00">4 kΩ</text>
+</g>
+<path class="wire" data-net="LEFT_MID" d="M 232.00 289.00 L 362.00 289.00"/>
+<path class="wire" data-net="RIGHT_MID" d="M 458.00 289.00 L 588.00 289.00"/>
+<g data-component="R5" data-type="resistor">
+<g transform="rotate(0.000000 410.00 289.00)">
+<g transform="translate(410.00 289.00) rotate(0)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+</g>
+<text class="name" text-anchor="middle" x="410.00" y="266.00">R5</text>
+<text class="value" text-anchor="middle" x="410.00" y="331.00">5 kΩ</text>
+</g>
+<circle class="junction" data-net="TOP" cx="410.00" cy="98.00" r="4"/>
+<circle class="junction" data-net="BOTTOM" cx="410.00" cy="480.00" r="4"/>
+<circle class="junction" data-net="LEFT_MID" cx="232.00" cy="289.00" r="4"/>
+<circle class="junction" data-net="RIGHT_MID" cx="588.00" cy="289.00" r="4"/>
+</svg>

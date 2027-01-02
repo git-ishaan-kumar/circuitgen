@@ -67,5 +67,5 @@ version = {attr = "circuitgen._version.__version__"}
 
 [tool.setuptools.package-data]
 "circuitgen.tui" = ["*.tcss"]
-"circuitgen.desktop" = ["*.ico", "icon-*.svg", "icons/*.svg", "icons/LICENSE", "icons/SOURCE.md"]
+"circuitgen.desktop" = ["*.ico", "icon-*.svg", "icons/*.svg", "icons/LICENSE", "icons/SOURCE.md", "examples/*.json", "examples/*.svg"]
 
