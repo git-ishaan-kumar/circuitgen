@@ -62,6 +62,39 @@ def smoke(bundle: Path, work: Path, system: str) -> None:
         raise ValueError("Expected a KiCad schematic.")
 
 
+
+def smoke_desktop(bundle: Path, work: Path, system: str) -> dict:
+    """Exercise the installed Qt platform plugin from the extracted candidate."""
+    relative, platform_name = {
+        "windows": ("desktop/circuitgen-desktop.exe", "windows"),
+        "macos": ("CircuitGen.app/Contents/MacOS/CircuitGen", "cocoa"),
+        "linux": ("desktop/circuitgen-desktop", "xcb"),
+    }[system]
+    marker = work / "desktop-smoke.json"
+    env = os.environ.copy()
+    for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "CONDA_PREFIX",
+                 "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH"):
+        env.pop(name, None)
+    env.update({
+        "CIRCUITGEN_CONFIG_DIR": str(work / "desktop-config"),
+        "PATH": os.defpath,
+        "QT_QPA_PLATFORM": platform_name,
+    })
+    command = [
+        str(bundle / relative), "--bundle-smoke", str(marker), str(ROOT / "examples/led.json"),
+    ]
+    if system == "linux":
+        command = ["xvfb-run", "-a", *command]
+    result = subprocess.run(command, cwd=work, env=env, timeout=60,
+                            capture_output=True, text=True, errors="replace")
+    if result.returncode or not marker.is_file():
+        raise RuntimeError(f"Desktop bundle smoke failed:\n{result.stdout}\n{result.stderr}")
+    report = json.loads(marker.read_text(encoding="utf-8"))
+    if report["version"] != __version__ or report["platform"] != platform_name:
+        raise RuntimeError(f"Unexpected desktop runtime: {report}")
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundles", type=Path)
@@ -72,6 +105,9 @@ def main() -> None:
     bundle = args.bundles.resolve() / name
     output = args.output.resolve()
     packager = "windows.py" if system == "windows" else "unix.py"
+    desktop = (bundle / "desktop-notices").is_dir()
+    artifact_name = name + ("-desktop" if desktop else "")
+    desktop_report = None
     options = []
     if system == "linux":
         options = [
@@ -80,16 +116,27 @@ def main() -> None:
         ]
     elif system == "windows":
         options = ["--iscc", find_inno_compiler()]
+    elif desktop:
+        options = ["--package", "pkg"]
     subprocess.run([sys.executable, str(HERE / packager), str(bundle), str(output), *options], check=True)
     with tempfile.TemporaryDirectory(prefix="circuitgen-artifact-") as temp:
         work = Path(temp)
         if system == "windows":
-            with ZipFile(output / f"{name}-portable.zip") as archive:
+            with ZipFile(output / f"{artifact_name}-portable.zip") as archive:
                 archive.extractall(work)
         else:
-            with tarfile.open(output / f"{name}-portable.tar.gz") as archive:
+            with tarfile.open(output / f"{artifact_name}-portable.tar.gz") as archive:
                 archive.extractall(work, filter="data")
         smoke(work / name, work, system)
+        if desktop:
+            desktop_report = smoke_desktop(work / name, work, system)
+
+    if desktop and system == "macos":
+        package = output / f"{artifact_name}.pkg"
+        payload = subprocess.check_output(["pkgutil", "--payload-files", str(package)], text=True)
+        for launcher in ("Applications/CircuitGen.app/Contents/MacOS/CircuitGen", "usr/local/bin/circuit"):
+            if not any(entry.endswith("/" + launcher) or entry == launcher for entry in payload.splitlines()):
+                raise RuntimeError(f"macOS installer is missing {launcher}.")
 
     if system == "linux":
         for image, format_name in (
@@ -102,7 +149,7 @@ def main() -> None:
                 "--mount", f"type=bind,source={HERE},target=/checks,readonly",
                 "--mount", f"type=bind,source={ROOT / 'examples'},target=/examples,readonly",
                 image, "sh", "/checks/test_linux_package.sh", format_name,
-                f"/packages/{name}.{format_name}", __version__,
+                f"/packages/{artifact_name}.{format_name}", __version__, str(int(desktop)),
             ], check=True, timeout=600)
 
     shutil.copyfile(ROOT / "LICENSE", output / "LICENSE")
@@ -120,6 +167,7 @@ def main() -> None:
         "version": __version__, "os": system, "architecture": arch,
         "source_commit": os.environ.get("GITHUB_SHA"),
         "compatibility": {"runner": os.environ.get("ImageOS"), "status": "runner smoke test only"},
+        **({"desktop_smoke": desktop_report} if desktop else {}),
         "files": files,
     }, indent=2) + "\n", encoding="utf-8")
     (output / "SHA256SUMS").write_text(

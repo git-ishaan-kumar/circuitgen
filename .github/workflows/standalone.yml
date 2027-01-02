@@ -2,6 +2,11 @@ name: Standalone builds
 
 on:
   workflow_dispatch:
+    inputs:
+      desktop:
+        description: Build desktop candidates on the configured Qt runners
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,12 +19,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-2025, system: windows, arch: x64 }
+          - { runner: windows-2025, system: windows, arch: x64, desktop: true }
           - { runner: windows-11-arm, system: windows, arch: arm64 }
-          - { runner: macos-15-intel, system: macos, arch: x64 }
-          - { runner: macos-15, system: macos, arch: arm64 }
-          - { runner: ubuntu-24.04, system: linux, arch: x64 }
-          - { runner: ubuntu-24.04-arm, system: linux, arch: arm64 }
+          - { runner: macos-15-intel, system: macos, arch: x64, desktop: true }
+          - { runner: macos-15, system: macos, arch: arm64, desktop: true }
+          - { runner: ubuntu-24.04, system: linux, arch: x64, desktop: true }
+          - { runner: ubuntu-24.04-arm, system: linux, arch: arm64, desktop: true }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,10 +35,19 @@ jobs:
           architecture: ${{ matrix.arch }}
       - name: Install build dependencies
         run: python -m pip install . -r packaging/standalone/requirements.txt
+      - name: Install desktop build dependencies
+        if: inputs.desktop && matrix.desktop
+        run: python -m pip install -r packaging/standalone/desktop-requirements.txt
+      - name: Install Qt platform libraries and virtual display
+        if: inputs.desktop && matrix.desktop && matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          python -c 'import sys; sys.path.insert(0, "packaging/standalone"); from unix import DEB_DESKTOP_DEPENDS; print(DEB_DESKTOP_DEPENDS.replace(",", ""))' > "$RUNNER_TEMP/qt-packages"
+          xargs sudo apt-get install --yes xvfb xauth < "$RUNNER_TEMP/qt-packages"
       - name: Check dependencies
         run: python -m pip check
       - name: Build standalone runtime
-        run: python packaging/standalone/build.py standalone-build
+        run: python packaging/standalone/build.py standalone-build ${{ inputs.desktop && matrix.desktop && '--desktop' || '' }}
       - name: Test Homebrew Cask
         if: matrix.system == 'macos'
         run: |
@@ -69,10 +83,12 @@ jobs:
         if: matrix.system == 'windows'
         run: |
           $version = python -c "from circuitgen import __version__; print(__version__)"
-          ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}' -InstallerPath "standalone-artifacts/circuitgen-$version-windows-${{ matrix.arch }}-setup.exe"
+          $desktop = '${{ inputs.desktop && matrix.desktop }}' -eq 'true'
+          $suffix = if ($desktop) { '-desktop' } else { '' }
+          ./packaging/standalone/test_windows_installer.ps1 -Architecture '${{ matrix.arch }}' -WithDesktop:$desktop -InstallerPath "standalone-artifacts/circuitgen-$version-windows-${{ matrix.arch }}$suffix-setup.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: circuitgen-${{ matrix.system }}-${{ matrix.arch }}
+          name: circuitgen-${{ matrix.system }}-${{ matrix.arch }}${{ inputs.desktop && matrix.desktop && '-desktop-candidate' || '' }}
           path: standalone-artifacts/
           if-no-files-found: error
           retention-days: 14

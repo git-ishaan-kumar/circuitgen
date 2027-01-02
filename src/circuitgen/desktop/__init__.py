@@ -10,8 +10,13 @@ def main() -> int:
     except ModuleNotFoundError as exc:
         if exc.name != "PySide6":
             raise
-        print("Install desktop support with: python -m pip install circuitgen[desktop]",
-              file=sys.stderr)
+        message = "Install desktop support with: python -m pip install circuitgen[desktop]"
+        if sys.platform == "win32" and sys.stderr is None:
+            from ctypes import windll
+
+            windll.user32.MessageBoxW(None, message, "CircuitGen", 0x10)
+        else:
+            print(message, file=sys.stderr)
         return 1
     from .app import run
 

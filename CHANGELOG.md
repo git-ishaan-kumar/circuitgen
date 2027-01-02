@@ -6,6 +6,8 @@ All notable changes to CircuitGen are documented in this file.
 
 ### Added
 
+- Added opt-in standalone desktop build candidates alongside the existing CLI, with graphical launchers and artifact checksums.
+
 - The desktop workspace now lets you edit JSON netlists, preview schematics, review structural and electrical checks, and save changes offline.
 
 ## [1.4.1] - 2026-12-26

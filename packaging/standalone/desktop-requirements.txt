@@ -1,0 +1,2 @@
+# The desktop imports Qt Core, Gui, Widgets and Svg, all in Essentials.
+PySide6-Essentials>=6.8,<7

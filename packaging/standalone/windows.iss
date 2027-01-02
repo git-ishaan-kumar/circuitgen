@@ -1,3 +1,7 @@
+#ifndef HasDesktop
+  #define HasDesktop 0
+#endif
+
 #if AppArch == "arm64"
   #define AllowedArch "arm64"
 #else
@@ -19,11 +23,19 @@ LicenseFile={#BundleDir}\_internal\circuitgen\LICENSE
 PrivilegesRequired=lowest
 ArchitecturesAllowed={#AllowedArch}
 MinVersion=10.0
+#if HasDesktop
+OutputBaseFilename=circuitgen-{#AppVersion}-windows-{#AppArch}-desktop-setup
+#else
 OutputBaseFilename=circuitgen-{#AppVersion}-windows-{#AppArch}-setup
+#endif
 Compression=lzma2
 SolidCompression=yes
 ChangesEnvironment=yes
+#if HasDesktop
+UninstallDisplayIcon={app}\desktop\circuitgen-desktop.exe
+#else
 UninstallDisplayIcon={app}\circuit.exe
+#endif
 SetupIconFile={#BundleDir}\_internal\circuitgen\assets\circuit.ico
 
 [Tasks]
@@ -35,8 +47,14 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
+#if HasDesktop
+Name: "{userprograms}\CircuitGen"; Filename: "{app}\desktop\circuitgen-desktop.exe"; WorkingDir: "{userdocs}"; Tasks: startmenu
+Name: "{userprograms}\CircuitGen CLI"; Filename: "{app}\circuit.exe"; WorkingDir: "{userdocs}"; Tasks: startmenu
+Name: "{userdesktop}\CircuitGen"; Filename: "{app}\desktop\circuitgen-desktop.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
+#else
 Name: "{userprograms}\CircuitGen"; Filename: "{app}\circuit.exe"; WorkingDir: "{userdocs}"; Tasks: startmenu
 Name: "{userdesktop}\CircuitGen"; Filename: "{app}\circuit.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
+#endif
 
 [Code]
 const
