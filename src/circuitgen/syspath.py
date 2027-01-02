@@ -269,14 +269,15 @@ def setup_windows_path(
     already_in_persistent = norm_launcher_dir in normalized_persistent
     already_in_effective = norm_launcher_dir in normalized_effective
 
+    winner = find_path_launcher()
+    if winner is not None and not same_launcher(winner, launcher):
+        stdout.write(
+            f"\n[CONFLICT] 'circuit' resolves to {winner}, not {launcher}.\n"
+            "Put the intended installation first on PATH, then open a new terminal.\n"
+        )
+        return 1
+
     if already_in_persistent:
-        winner = find_path_launcher()
-        if winner is not None and not same_launcher(winner, launcher):
-            stdout.write(
-                f"\n[CONFLICT] 'circuit' resolves to {winner}, not {launcher}.\n"
-                "Put the intended installation first on PATH, then open a new terminal.\n"
-            )
-            return 1
         if winner is not None:
             stdout.write(
                 f"\n[PASS] '{launcher_dir}' is already in your persistent User PATH.\n"

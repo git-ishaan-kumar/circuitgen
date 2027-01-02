@@ -182,12 +182,13 @@ class LauncherTests(unittest.TestCase):
              patch.object(sys, "frozen", True, create=True), \
              patch.object(sys, "executable", str(bundled)), \
              patch("sysconfig.get_path", return_value=str(wrong.parent)), \
-             patch("shutil.which", return_value=str(wrong)), \
+             patch("shutil.which", return_value=None), \
              patch.dict(sys.modules, winreg=SimpleNamespace(REG_SZ=1, REG_EXPAND_SZ=2)), \
              patch.object(syspath, "get_persistent_windows_user_path", return_value=("", 2)), \
              patch.object(syspath, "write_persistent_windows_user_path") as write, \
              patch.object(syspath, "broadcast_environment_change") as broadcast:
             self.assertEqual(syspath.setup_windows_path(check_only=True, stdout=out), 1)
+        self.assertIn("[NEEDS SETUP]", out.getvalue())
         self.assertIn(str(bundled.parent), out.getvalue())
         self.assertNotIn(str(wrong.parent), out.getvalue())
         self.assertIn(r".\circuit.exe setup-path", out.getvalue())
@@ -195,25 +196,32 @@ class LauncherTests(unittest.TestCase):
         write.assert_not_called()
         broadcast.assert_not_called()
 
-    def test_shadowed_windows_portable_launcher_does_not_pass_check(self):
+    def test_shadowed_windows_launcher_reports_conflict_before_path_setup(self):
         bundled = self.file("portable", "circuit.exe")
         wrong = self.file("other", "circuit.exe")
-        out = io.StringIO()
-        with patch.object(sys, "platform", "win32"), \
-             patch.object(sys, "frozen", True, create=True), \
-             patch.object(sys, "executable", str(bundled)), \
-             patch.dict(os.environ, PATH=os.pathsep.join(map(str, (wrong.parent, bundled.parent)))), \
-             patch("shutil.which", return_value=str(wrong)), \
-             patch.object(syspath, "get_persistent_windows_user_path", return_value=(str(bundled.parent), 2)), \
+        bundled.chmod(0o755)
+        wrong.chmod(0o755)
+        path = os.pathsep.join(map(str, (wrong.parent, bundled.parent)))
+        with patch.object(syspath, "is_wsl", return_value=False), \
+             patch.object(syspath, "is_windows", return_value=True), \
+             patch.object(syspath, "find_installed_launcher", return_value=bundled), \
+             patch.dict(os.environ, PATH=path, PATHEXT=".EXE"), \
+             patch.dict(sys.modules, winreg=SimpleNamespace(REG_SZ=1, REG_EXPAND_SZ=2)), \
+             patch("builtins.input") as prompt, \
              patch.object(syspath, "write_persistent_windows_user_path") as write, \
              patch.object(syspath, "broadcast_environment_change") as broadcast:
-            code = syspath.setup_windows_path(check_only=True, stdout=out)
-        self.assertEqual(code, 1)
-        self.assertIn(str(wrong), out.getvalue())
-        self.assertIn(str(bundled), out.getvalue())
-        self.assertNotIn("No changes are needed", out.getvalue())
-        write.assert_not_called()
-        broadcast.assert_not_called()
+            for user_path in (str(bundled.parent), ""):
+                for options in ({"check_only": True}, {"yes": True}, {}):
+                    with self.subTest(user_path=user_path, options=options), patch.object(
+                        syspath, "get_persistent_windows_user_path", return_value=(user_path, 2)
+                    ):
+                        out = io.StringIO()
+                        self.assertEqual(syspath.setup_windows_path(stdout=out, **options), 1)
+                        self.assertIn(f"[CONFLICT] 'circuit' resolves to {wrong}, not {bundled}", out.getvalue())
+                        self.assertNotIn("[NEEDS SETUP]", out.getvalue())
+                        write.assert_not_called()
+                        broadcast.assert_not_called()
+                        prompt.assert_not_called()
 
     def test_windows_portable_apply_appends_bundle_to_user_path_once(self):
         bundled = self.file("portable folder", "circuit.exe")

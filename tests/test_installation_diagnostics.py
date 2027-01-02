@@ -161,6 +161,7 @@ class TestPathAndEnvironmentUtilities(unittest.TestCase):
             self.assertEqual(found.resolve(), dummy_exe.resolve())
 
 
+@patch.dict(os.environ, PATH="")
 @patch.dict(sys.modules, winreg=SimpleNamespace(REG_SZ=1, REG_EXPAND_SZ=2))
 class TestWindowsRegistryPathSetup(unittest.TestCase):
     """Test Windows PATH setup with mocks. Never modifies real user PATH."""
