@@ -26,9 +26,10 @@ def _paint(painter: QPainter, rect: QRectF, name: str, color: str) -> None:
 
 
 class IconMark(QLabel):
-    def __init__(self, name: str, size: int, box_size: int) -> None:
+    def __init__(self, name: str, size: int, box_size: int, *, primary: bool = False) -> None:
         super().__init__()
         self.name = name
+        self.primary = primary
         self.size = size
         self.setFixedSize(box_size, box_size)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -36,7 +37,8 @@ class IconMark(QLabel):
         self._update_mark()
 
     def _update_mark(self) -> None:
-        color = self.palette().color(QPalette.ColorRole.ButtonText).name()
+        role = QPalette.ColorRole.HighlightedText if self.primary else QPalette.ColorRole.ButtonText
+        color = self.palette().color(role).name()
         pixmap = _icon_pixmap(self.name, color, self.size, self.devicePixelRatioF())
         self.setPixmap(pixmap)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)

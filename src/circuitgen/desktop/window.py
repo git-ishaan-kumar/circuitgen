@@ -24,6 +24,7 @@ from .dialogs import (
     SchematicDialog, SettingsDialog,
 )
 from .exports import EXPORT_GROUPS, export_source
+from .help_window import ExamplesDialog, HelpLauncher
 from .iconography import IconMark, refresh_lucide_icons, set_lucide_icon
 from .recents import Recents
 from .document import Document, check_document, editor_text, open_document, save_document
@@ -164,6 +165,13 @@ class MainWindow(QMainWindow):
         self.validate_action.setShortcut("Ctrl+Shift+Return")
         self.render_action = self.circuit_menu.addAction("Render", lambda: self.check(draw=True))
         self.render_action.setShortcuts(["Ctrl+Return", "Ctrl+Enter"])
+        help_menu = self.menuBar().addMenu("&Help")
+        self.help_action = help_menu.addAction("&CircuitGen Help")
+        set_lucide_icon(self.help_action, "circle-help")
+        self.help_action.setShortcut(QKeySequence.StandardKey.HelpContents)
+        self.help_action.triggered.connect(lambda: self._show_help())
+        self.about_action = help_menu.addAction("&About CircuitGen")
+        self.about_action.triggered.connect(lambda: self._show_help("about"))
 
         self.workspace = Workspace(self.view_menu, self.format_action)
         self.pages.addWidget(self.workspace)
@@ -372,8 +380,10 @@ class MainWindow(QMainWindow):
         elif action == "Settings":
             self._show_dialog(action, lambda: SettingsDialog(self))
         elif action == "Help":
-            self._show_dialog(action, lambda: HelpDialog(self))
-        elif action in ("Render", "Validate"):
+            self._show_help()
+        elif action == "New Circuit":
+            self.create_editor()
+        elif action in ("Open", "Render", "Validate"):
             key = f"{action} input"
             self._show_dialog(key, lambda: self._create_json_input_choice(action))
         else:
@@ -399,7 +409,28 @@ class MainWindow(QMainWindow):
         editor.workspace.editor.document().setModified(True)
         editor._saved_source = None
         editor._update_title()
-        editor.check(draw=action == "Render")
+        editor.check(draw=action != "Validate")
+
+    def _show_help(self, topic_id: str | None = None) -> None:
+        if topic_id is not None:
+            self._show_guide(topic_id)
+        else:
+            self._show_dialog("Help", self._create_help_launcher)
+
+    def _create_help_launcher(self) -> HelpLauncher:
+        dialog = HelpLauncher(self)
+        dialog.guide_requested.connect(self._show_guide)
+        dialog.examples_requested.connect(lambda: self._show_dialog("Examples", self._create_examples_dialog))
+        return dialog
+
+    def _show_guide(self, topic_id: str) -> None:
+        self._show_dialog("Desktop Guide", lambda: HelpDialog(self))
+        self.dialogs["Desktop Guide"].select_topic(topic_id)
+
+    def _create_examples_dialog(self) -> ExamplesDialog:
+        dialog = ExamplesDialog(self)
+        dialog.example_selected.connect(partial(self._open_pasted_json, "Open"))
+        return dialog
 
     def _create_generation_dialog(self) -> GenerationDialog:
         dialog = GenerationDialog(self)

@@ -1,0 +1,86 @@
+{
+  "components": [
+    {
+      "id": "V1",
+      "type": "dc_source",
+      "value": "5 V"
+    },
+    {
+      "id": "SW1",
+      "type": "switch",
+      "value": "control"
+    },
+    {
+      "id": "RB",
+      "type": "resistor",
+      "value": "1 kΩ"
+    },
+    {
+      "id": "RP",
+      "type": "resistor",
+      "value": "10 kΩ"
+    },
+    {
+      "id": "RL",
+      "type": "resistor",
+      "value": "330 Ω"
+    },
+    {
+      "id": "D1",
+      "type": "led",
+      "value": "red"
+    },
+    {
+      "id": "Q1",
+      "type": "npn",
+      "value": "NPN"
+    }
+  ],
+  "nets": [
+    {
+      "name": "SUPPLY",
+      "pins": [
+        "V1.p",
+        "SW1.a",
+        "RL.a"
+      ]
+    },
+    {
+      "name": "SWITCHED",
+      "pins": [
+        "SW1.b",
+        "RB.a"
+      ]
+    },
+    {
+      "name": "BASE",
+      "pins": [
+        "RB.b",
+        "RP.a",
+        "Q1.B"
+      ]
+    },
+    {
+      "name": "LED_ANODE",
+      "pins": [
+        "RL.b",
+        "D1.a"
+      ]
+    },
+    {
+      "name": "COLLECTOR",
+      "pins": [
+        "D1.b",
+        "Q1.C"
+      ]
+    },
+    {
+      "name": "RETURN",
+      "pins": [
+        "Q1.E",
+        "RP.b",
+        "V1.n"
+      ]
+    }
+  ]
+}

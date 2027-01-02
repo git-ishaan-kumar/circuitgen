@@ -1,77 +1,26 @@
-"""Keep repository examples in sync with the website and Playground asset lists."""
+"""Check that all example galleries share a catalog and current desktop assets."""
 
-import re
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = ROOT / "examples"
-
-# Examples kept in the repository for tests and documentation, but intentionally
-# not published in the website gallery or Playground example picker. The two
-# lists are separate so an example can be shown in one place but not the other.
-WEBSITE_EXCLUDED = {
-    "erc_issues.json": "ERC demonstration netlist used by CLI docs and tests",
-    "layout_optimization.json": "layout optimization fixture used by tests",
-}
-PLAYGROUND_EXCLUDED = {
-    "layout_optimization.json": "layout optimization fixture used by tests",
-}
-
-
-def _quoted_strings(block: str) -> list[str]:
-    return re.findall(r"""['"]([^'"]+)['"]""", block)
-
-
-def _website_examples() -> set[str]:
-    source = (ROOT / "website" / "scripts" / "copy-assets.mjs").read_text(encoding="utf-8")
-    match = re.search(r"for \(const name of \[(.*?)\]\)", source, re.DOTALL)
-    assert match, "website/scripts/copy-assets.mjs example list not found"
-    return {name.removesuffix(".json") for name in _quoted_strings(match.group(1))}
-
-
-def _playground_asset_examples() -> set[str]:
-    source = (ROOT / "playground" / "scripts" / "copy-assets.mjs").read_text(encoding="utf-8")
-    match = re.search(r"const exampleNames = \[(.*?)\];", source, re.DOTALL)
-    assert match, "playground/scripts/copy-assets.mjs example list not found"
-    return set(_quoted_strings(match.group(1)))
-
-
-def _playground_ui_examples() -> set[str]:
-    source = (ROOT / "playground" / "src" / "App.tsx").read_text(encoding="utf-8")
-    match = re.search(r"const examples: Example\[\] = \[(.*?)\];", source, re.DOTALL)
-    assert match, "playground/src/App.tsx example list not found"
-    return set(re.findall(r"""id:\s*['"]([^'"]+)['"]""", match.group(1)))
+DESKTOP_ASSETS = ROOT / "src/circuitgen/desktop/examples"
 
 
 def test_every_repository_example_is_published_or_explicitly_excluded():
+    catalog = json.loads((DESKTOP_ASSETS / "catalog.json").read_text(encoding="utf-8"))
+    names = [entry["id"] for entry in catalog]
+    assert len(set(names)) == len(names)
     repository = {path.stem for path in EXAMPLES_DIR.glob("*.json")}
-    targets = (
-        (
-            "website",
-            WEBSITE_EXCLUDED,
-            (("website/scripts/copy-assets.mjs", _website_examples()),),
-        ),
-        (
-            "playground",
-            PLAYGROUND_EXCLUDED,
-            (
-                ("playground/scripts/copy-assets.mjs", _playground_asset_examples()),
-                ("playground/src/App.tsx", _playground_ui_examples()),
-            ),
-        ),
-    )
-    for target, excluded_names, locations in targets:
-        excluded = {Path(name).stem for name in excluded_names}
-        assert not excluded - repository, (
-            f"{target} exclusion list references missing examples: {', '.join(sorted(excluded - repository))}"
-        )
-        published = repository - excluded
-        for location, names in locations:
-            missing = sorted(published - names)
-            assert not missing, f"{location} is missing examples: {', '.join(missing)}"
-            stale = sorted(names - repository)
-            assert not stale, f"{location} references missing examples: {', '.join(stale)}"
-            unexpectedly_included = sorted(names & excluded)
-            assert not unexpectedly_included, (
-                f"{location} includes {target}-excluded examples: {', '.join(unexpectedly_included)}"
-            )
+    assert set(names) == repository - {"layout_optimization"}
+    assert {entry["id"] for entry in catalog if entry["website"]} == set(names) - {"erc_issues"}
+    assert all(entry["name"].strip() for entry in catalog)
+    refresh = "Refresh bundled assets with node playground/scripts/copy-assets.mjs --desktop-only"
+    for name in names:
+        assert (DESKTOP_ASSETS / f"{name}.json").read_bytes() == (EXAMPLES_DIR / f"{name}.json").read_bytes(), refresh
+        assert (DESKTOP_ASSETS / f"{name}.svg").read_bytes() == (
+            ROOT / "website/static/img" / f"{name}-light.svg"
+        ).read_bytes(), refresh
+    assert {path.stem for path in DESKTOP_ASSETS.glob("*.svg")} == set(names)
+    assert {path.stem for path in DESKTOP_ASSETS.glob("*.json")} == {*names, "catalog"}

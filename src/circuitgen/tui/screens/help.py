@@ -9,12 +9,9 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Header, Static
 
+from ..._help_resources import DOCUMENTATION_URL, REPOSITORY_URL
 from ..._netlist_json import format_json
 from ..widgets import MenuItem, SelectableMenu
-
-DOCUMENTATION_URL = "https://ishaan-kumar0.github.io/circuitgen/"
-REPOSITORY_URL = "https://github.com/ishaan-kumar0/circuitgen"
-
 
 LED_NETLIST = {
     "components": [

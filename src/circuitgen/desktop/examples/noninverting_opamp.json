@@ -1,0 +1,88 @@
+{
+  "components": [
+    {
+      "id": "VP",
+      "type": "dc_source",
+      "value": "9 V"
+    },
+    {
+      "id": "VN",
+      "type": "dc_source",
+      "value": "9 V"
+    },
+    {
+      "id": "VIN",
+      "type": "ac_source",
+      "value": "100 mV"
+    },
+    {
+      "id": "U1",
+      "type": "opamp",
+      "value": "op amp"
+    },
+    {
+      "id": "RG",
+      "type": "resistor",
+      "value": "10 kΩ"
+    },
+    {
+      "id": "RF",
+      "type": "resistor",
+      "value": "100 kΩ"
+    },
+    {
+      "id": "RL",
+      "type": "resistor",
+      "value": "10 kΩ"
+    }
+  ],
+  "nets": [
+    {
+      "name": "POS_SUPPLY",
+      "pins": [
+        "VP.p",
+        "U1.V+"
+      ]
+    },
+    {
+      "name": "MIDPOINT",
+      "pins": [
+        "VP.n",
+        "VN.p",
+        "VIN.n",
+        "RG.b",
+        "RL.b"
+      ]
+    },
+    {
+      "name": "NEG_SUPPLY",
+      "pins": [
+        "VN.n",
+        "U1.V-"
+      ]
+    },
+    {
+      "name": "INPUT",
+      "pins": [
+        "VIN.p",
+        "U1.IN+"
+      ]
+    },
+    {
+      "name": "FEEDBACK",
+      "pins": [
+        "U1.IN-",
+        "RG.a",
+        "RF.b"
+      ]
+    },
+    {
+      "name": "OUTPUT",
+      "pins": [
+        "U1.OUT",
+        "RF.a",
+        "RL.a"
+      ]
+    }
+  ]
+}

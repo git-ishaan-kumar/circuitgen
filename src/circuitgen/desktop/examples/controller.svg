@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 998.7 532.8" width="998.7" height="532.8">
+<title>CircuitGen routed schematic</title>
+<style><![CDATA[
+.symbol{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mark{fill:#202124;font-family:Arial,sans-serif;font-size:16px;text-anchor:middle}
+.name{fill:#202124;font-family:Arial,sans-serif;font-size:17px;font-weight:700}
+.value{fill:#202124;font-family:Arial,sans-serif;font-size:13px}
+.pin{fill:#202124;font-family:Arial,sans-serif;font-size:10px}
+.wire{fill:none;stroke:#202124;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.junction{fill:#202124}
+]]></style>
+<path class="wire" data-net="GND" d="M 918.80 182.40 L 918.80 290.40 L 626.00 290.40 L 626.00 298.90 M 626.00 307.87 L 626.00 362.40 L 606.80 362.40"/>
+<path class="wire" data-net="GND" d="M 50.00 326.40 L 50.00 482.40 L 618.80 482.40 L 618.80 362.40"/>
+<path class="wire" data-net="LED" d="M 453.20 326.40 L 326.00 326.40"/>
+<path class="wire" data-net="LEDA" d="M 230.00 326.40 L 146.00 326.40"/>
+<path class="wire" data-net="SCL" d="M 765.20 182.40 L 765.20 266.40 L 606.80 266.40"/>
+<path class="wire" data-net="SDA" d="M 765.20 158.40 L 618.80 158.40 L 618.80 242.40 L 606.80 242.40"/>
+<path class="wire" data-net="VCC" d="M 918.80 158.40 L 930.80 158.40 L 930.80 314.40 L 634.16 314.40 C 630.49 314.40 629.67 303.38 626.00 303.38 C 622.33 303.38 621.51 314.40 617.84 314.40 L 606.80 314.40"/>
+<circle class="junction" data-net="GND" cx="618.80" cy="362.40" r="4.2"/>
+<g data-component="D1" data-type="led">
+<g transform="translate(98.00 326.40) rotate(0) scale(-1 1)"><line x1="-48" y1="0" x2="-19.200000000000003" y2="0" class="symbol"/>
+<line x1="12.0" y1="0" x2="48" y2="0" class="symbol"/>
+<path class="symbol" d="M -19.200000000000003 -18.0 L -19.200000000000003 18.0 L 12.0 0 Z"/>
+<line x1="12.0" y1="-19.200000000000003" x2="12.0" y2="19.200000000000003" class="symbol"/>
+<path class="symbol" d="M -7.199999999999999 -24.0 l 12.0 -12.0 m -2.4000000000000004 0 l 2.4000000000000004 0 l 0 2.4000000000000004"/></g>
+<text class="name" text-anchor="middle" x="98.00" y="281.80">D1</text>
+<text class="value" text-anchor="middle" x="98.00" y="377.00">red</text>
+</g>
+<g data-component="R1" data-type="resistor">
+<g transform="translate(278.00 326.40) rotate(0) scale(-1 1)"><line x1="-48" y1="0" x2="-26.400000000000002" y2="0" class="symbol"/>
+<line x1="26.400000000000002" y1="0" x2="48" y2="0" class="symbol"/>
+<rect x="-26.400000000000002" y="-8.64" width="52.800000000000004" height="17.28" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="278.00" y="281.80">R1</text>
+<text class="value" text-anchor="middle" x="278.00" y="377.00">330 Ω</text>
+</g>
+<g data-component="S1" data-type="sensor_xyz">
+<g transform="translate(842.00 170.40) rotate(0) scale(-1 1)"><rect x="-52.800000000000004" y="-48.0" width="105.60000000000001" height="96.0" rx="4" class="symbol"/>
+<line x1="-76.80000000000001" y1="-12.0" x2="-52.800000000000004" y2="-12.0" class="symbol"/>
+<line x1="-76.80000000000001" y1="12.0" x2="-52.800000000000004" y2="12.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-12.0" x2="76.80000000000001" y2="-12.0" class="symbol"/>
+<line x1="52.800000000000004" y1="12.0" x2="76.80000000000001" y2="12.0" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="842.00" y="99.40">S1</text>
+<text class="value" text-anchor="middle" x="842.00" y="247.40">Generic I2C sensor</text>
+<text class="pin" text-anchor="end" x="888.80" y="161.40">VCC</text>
+<text class="pin" text-anchor="end" x="888.80" y="185.40">GND</text>
+<text class="pin" text-anchor="start" x="795.20" y="161.40">SDA</text>
+<text class="pin" text-anchor="start" x="795.20" y="185.40">SCL</text>
+</g>
+<g data-component="U1" data-type="arduino_uno">
+<g transform="translate(530.00 266.40) rotate(0)"><rect x="-52.800000000000004" y="-176.39999999999998" width="105.60000000000001" height="352.79999999999995" rx="4" class="symbol"/>
+<line x1="-76.80000000000001" y1="60.0" x2="-52.800000000000004" y2="60.0" class="symbol"/>
+<line x1="52.800000000000004" y1="-24.0" x2="76.80000000000001" y2="-24.0" class="symbol"/>
+<line x1="52.800000000000004" y1="0.0" x2="76.80000000000001" y2="0.0" class="symbol"/>
+<line x1="52.800000000000004" y1="48.0" x2="76.80000000000001" y2="48.0" class="symbol"/>
+<line x1="52.800000000000004" y1="96.0" x2="76.80000000000001" y2="96.0" class="symbol"/></g>
+<text class="name" text-anchor="middle" x="530.00" y="67.00">U1</text>
+<text class="value" text-anchor="middle" x="530.00" y="471.80">Arduino Uno</text>
+<text class="pin" text-anchor="start" x="483.20" y="329.40">D9</text>
+<text class="pin" text-anchor="end" x="576.80" y="245.40">A4</text>
+<text class="pin" text-anchor="end" x="576.80" y="269.40">A5</text>
+<text class="pin" text-anchor="end" x="576.80" y="317.40">5V</text>
+<text class="pin" text-anchor="end" x="576.80" y="365.40">GND</text>
+</g>
+</svg>

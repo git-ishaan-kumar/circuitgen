@@ -1,0 +1,12 @@
+{
+  "components": [
+    {"id": "V1", "type": "battery", "value": "9 V"},
+    {"id": "R1", "type": "resistor", "value": "360 Ω"},
+    {"id": "D1", "type": "led", "value": "red"}
+  ],
+  "nets": [
+    {"name": "SUPPLY", "pins": ["V1.p", "R1.a"]},
+    {"name": "LED_ANODE", "pins": ["R1.b", "D1.a"]},
+    {"name": "RETURN", "pins": ["D1.b", "V1.n"]}
+  ]
+}

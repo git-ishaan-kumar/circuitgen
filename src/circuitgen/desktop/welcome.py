@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu,
     QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -40,17 +40,17 @@ def _divider() -> QFrame:
 
 
 class _Row(QPushButton):
-    def __init__(self, title: str, description: str, icon: str) -> None:
+    def __init__(self, title: str, description: str, icon: str, *, entry: str = "") -> None:
         super().__init__()
-        self.setProperty("variant", "welcomeRow")
+        self.setProperty("variant", entry or "welcomeRow")
         self.setAccessibleName(title)
         self.setAccessibleDescription(description)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(SPACE, 2, SPACE, 2)
         layout.setSpacing(12)
-        self.mark = IconMark(icon, 18, 36 if description else 26)
-        if description:
+        self.mark = IconMark(icon, 18, 36 if description else 26, primary=entry == "welcomePrimary")
+        if description and not entry:
             self.mark.setObjectName("welcomeIcon")
         layout.addWidget(self.mark)
         text = QWidget()
@@ -65,11 +65,13 @@ class _Row(QPushButton):
             detail.setWordWrap(True)
             text_layout.addWidget(detail)
         layout.addWidget(text, 1, Qt.AlignmentFlag.AlignVCenter)
-        self.chevron = IconMark("chevron-right", 16, 16)
-        layout.addWidget(self.chevron)
-        for child in (self.mark, text, self.chevron):
+        if not entry:
+            self.chevron = IconMark("chevron-right", 16, 16)
+            layout.addWidget(self.chevron)
+            self.chevron.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        for child in (self.mark, text):
             child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setMinimumHeight(56 if description else 38)
+        self.setMinimumHeight(72 if entry else 56 if description else 38)
 
 
 def _column(heading: str) -> tuple[QWidget, QVBoxLayout]:
@@ -100,9 +102,19 @@ class Welcome(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        columns = QHBoxLayout(self)
+        columns = QGridLayout(self)
         columns.setContentsMargins(0, 0, 0, 0)
         columns.setSpacing(2 * SPACE)
+        columns.setColumnStretch(0, 1)
+        columns.setColumnStretch(1, 1)
+        columns.setRowStretch(1, 1)
+        self.new_circuit = _Row("New Circuit", "Start a blank circuit", "plus", entry="welcomePrimary")
+        self.open_netlist = _Row("Open Netlist", "Open a JSON file or paste a netlist", "folder-open",
+                                 entry="welcomeSecondary")
+        self.new_circuit.clicked.connect(lambda: self.action.emit("New Circuit"))
+        self.open_netlist.clicked.connect(lambda: self.action.emit("Open"))
+        columns.addWidget(self.new_circuit, 0, 0)
+        columns.addWidget(self.open_netlist, 0, 1)
         actions, body = _column("Get Started")
         self.action_rows = []
         for label, description, icon in ACTIONS:
@@ -114,7 +126,7 @@ class Welcome(QWidget):
             row.clicked.connect(lambda checked=False, name=label: self.action.emit(name))
             body.addWidget(row)
         body.addStretch()
-        columns.addWidget(actions, 1)
+        columns.addWidget(actions, 1, 0)
 
         recent, body = _column("Recent Circuits")
         self.empty = _label("Recently opened circuits will appear here.", muted=True)
@@ -149,7 +161,7 @@ class Welcome(QWidget):
         self.clear.clicked.connect(self.clear_recents)
         footer.addWidget(self.clear)
         body.addLayout(footer)
-        columns.addWidget(recent, 1)
+        columns.addWidget(recent, 1, 1)
         self.refresh([])
 
     def refresh(self, entries: list[tuple[Path, str]]) -> None:

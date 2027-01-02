@@ -190,6 +190,29 @@ def apply_theme(app: QApplication, *, dark: bool = True) -> None:
         QLabel#welcomeIcon {{ background: {hover}; border-radius: 6px; }}
         QListWidget#welcomeRecents {{ background: transparent; border: none; }}
         QListWidget#welcomeRecents::item:selected {{ background: {hover}; }}
+        QPushButton[variant="welcomePrimary"], QPushButton[variant="welcomeSecondary"] {{
+            border: 1px solid {border}; border-radius: 6px; background: {surface};
+        }}
+        QPushButton[variant="welcomePrimary"] {{ background: {primary}; }}
+        QPushButton[variant="welcomePrimary"] QLabel {{ color: {on_primary}; }}
+        QPushButton[variant="welcomePrimary"]:hover {{ background: {primary_hover}; }}
+        QPushButton[variant="welcomePrimary"]:pressed {{ background: {primary_pressed}; }}
+        QPushButton[variant="welcomeSecondary"]:hover {{ background: {hover}; }}
+        QPushButton[variant="welcomeSecondary"]:pressed {{ background: {border}; }}
+        QPushButton[variant="welcomePrimary"]:focus, QPushButton[variant="welcomeSecondary"]:focus {{
+            border: 2px solid {muted};
+        }}
+        QPushButton#exampleCard {{ text-align: left; }}
+        QListWidget#helpTopics {{
+            background: {surface}; border: 1px solid {border};
+            border-radius: 6px; padding: 4px;
+        }}
+        QListWidget#helpTopics::item {{ padding: 6px 8px; border-radius: 4px; }}
+        QListWidget#helpTopics::item:selected {{ background: {hover}; color: {text}; }}
+        QTextBrowser#helpContent {{
+            background: {surface}; border: 1px solid {border};
+            border-radius: 6px; padding: 8px;
+        }}
         QPushButton[variant="welcomeRow"] {{
             background: transparent; color: {text}; border: none;
             border-radius: 5px; padding: 5px 8px;

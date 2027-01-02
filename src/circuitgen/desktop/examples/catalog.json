@@ -1,0 +1,52 @@
+[
+  {
+    "id": "led",
+    "name": "LED Indicator",
+    "website": true
+  },
+  {
+    "id": "voltage_divider",
+    "name": "Voltage Divider",
+    "website": true
+  },
+  {
+    "id": "rc_low_pass",
+    "name": "RC Low-Pass Filter",
+    "website": true
+  },
+  {
+    "id": "bridge_rectifier",
+    "name": "Full-Wave Bridge Rectifier",
+    "website": true
+  },
+  {
+    "id": "transistor_switch",
+    "name": "Transistor Switch",
+    "website": true
+  },
+  {
+    "id": "wheatstone",
+    "name": "Wheatstone Bridge",
+    "website": true
+  },
+  {
+    "id": "noninverting_opamp",
+    "name": "Non-Inverting Amplifier",
+    "website": true
+  },
+  {
+    "id": "ne555",
+    "name": "NE555 Astable Oscillator",
+    "website": true
+  },
+  {
+    "id": "controller",
+    "name": "Arduino Uno Controller",
+    "website": true
+  },
+  {
+    "id": "erc_issues",
+    "name": "Electrical Rule Checks",
+    "website": false
+  }
+]

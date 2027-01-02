@@ -1,3 +1,4 @@
+import exampleCatalog from "../../src/circuitgen/desktop/examples/catalog.json";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type WheelEvent } from "react";
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod } from "monaco-editor";
@@ -37,18 +38,7 @@ type RenderResult = { bom_available?: boolean; netlist_exports?: boolean; svg: s
 type ApiError = { code: string; message: string; diagnostics?: { message: string; line?: number; column?: number; path?: string }[] };
 type IconName = "github" | "moon" | "sun" | "examples" | "upload" | "sliders" | "format" | "play" | "copy" | "download" | "zoomIn" | "zoomOut" | "hand" | "reset" | "file" | "close" | "chevron" | "keyboard" | "panelClose" | "panelOpen";
 
-const examples: Example[] = [
-  { id: "led", name: "LED Indicator" },
-  { id: "voltage_divider", name: "Voltage Divider" },
-  { id: "rc_low_pass", name: "RC Low-Pass Filter" },
-  { id: "bridge_rectifier", name: "Full-Wave Bridge Rectifier" },
-  { id: "transistor_switch", name: "Transistor Switch" },
-  { id: "wheatstone", name: "Wheatstone Bridge" },
-  { id: "noninverting_opamp", name: "Non-Inverting Amplifier" },
-  { id: "ne555", name: "NE555 Astable Oscillator" },
-  { id: "controller", name: "Arduino Uno Controller" },
-  { id: "erc_issues", name: "Electrical Rule Checks" },
-];
+const examples: Example[] = exampleCatalog;
 
 const initialSettings: Settings = {
   background: "theme", customBackground: "#ffffff", color: "",

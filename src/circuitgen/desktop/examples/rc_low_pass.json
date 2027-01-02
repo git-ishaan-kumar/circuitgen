@@ -1,0 +1,42 @@
+{
+  "components": [
+    {
+      "id": "V1",
+      "type": "ac_source",
+      "value": "1 V"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "value": "1.6 kΩ"
+    },
+    {
+      "id": "C1",
+      "type": "capacitor",
+      "value": "100 nF"
+    }
+  ],
+  "nets": [
+    {
+      "name": "INPUT",
+      "pins": [
+        "V1.p",
+        "R1.a"
+      ]
+    },
+    {
+      "name": "OUTPUT",
+      "pins": [
+        "R1.b",
+        "C1.a"
+      ]
+    },
+    {
+      "name": "RETURN",
+      "pins": [
+        "V1.n",
+        "C1.b"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import {copyFile, mkdir} from 'node:fs/promises';
+import {copyFile, mkdir, readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {dirname, resolve} from 'node:path';
 
@@ -10,11 +10,12 @@ const exampleDirectory = resolve(websiteRoot, 'static', 'examples');
 await mkdir(imageDirectory, {recursive: true});
 await mkdir(exampleDirectory, {recursive: true});
 
-for (const name of [
-  'led.json', 'voltage_divider.json', 'rc_low_pass.json', 'bridge_rectifier.json',
-  'transistor_switch.json', 'wheatstone.json', 'noninverting_opamp.json',
-  'ne555.json', 'controller.json',
-]) {
+const catalog = JSON.parse(await readFile(
+  resolve(repositoryRoot, 'src', 'circuitgen', 'desktop', 'examples', 'catalog.json'), 'utf8',
+));
+for (const {id, website} of catalog) {
+  if (!website) continue;
+  const name = id + '.json';
   await copyFile(resolve(repositoryRoot, 'examples', name), resolve(exampleDirectory, name));
 }
 
